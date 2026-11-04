@@ -1,0 +1,37 @@
+"""The email hooks the timesheet services call, inside their transaction (D-175).
+
+Each one only queues its emails (send.queue): they are built and sent after the action has
+committed, never while it can still roll back. The audit row the action has just written is
+the email's source and its once-only identity.
+"""
+
+from apps.notifications.services import messages
+from apps.notifications.services.send import queue
+
+
+def week_submitted(audit_row, *, resubmitted):
+    """weeks.save_week submitted a week; `resubmitted`: it had been unlocked or rejected."""
+    queue(messages.submitted_emails, audit_row.pk, resubmitted)
+
+
+def period_approved(audit_row):
+    """approvals.approve_period: one approval, bulk approve, HR for the CEO."""
+    queue(messages.approved_emails, audit_row.pk)
+
+
+def period_rejected(audit_row):
+    queue(messages.rejected_emails, audit_row.pk)
+
+
+def week_unlocked(audit_row):
+    """approvals.unlock_week: Unlock on a change request or on the approvals page."""
+    queue(messages.unlocked_emails, audit_row.pk)
+
+
+def change_request_raised(request):
+    queue(messages.change_request_emails, request.pk)
+
+
+def week_edited(audit_row):
+    """changes.edit_directly or changes.edit_for_approval changed the employee's week."""
+    queue(messages.edited_emails, audit_row.pk)

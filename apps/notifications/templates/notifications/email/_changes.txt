@@ -1,0 +1,6 @@
+{% autoescape off %}{% if unchanged %}No hours changed.
+{% else %}Hours by day (before → after):
+{% for c in days %}  {{ c.label }}: {{ c.before }} → {{ c.after }}
+{% endfor %}Hours by row (before → after):
+{% for c in rows %}  {{ c.label }}: {{ c.before }} → {{ c.after }}
+{% endfor %}{% endif %}{% endautoescape %}

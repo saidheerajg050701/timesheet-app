@@ -63,6 +63,21 @@ On an employee's page, **Pay** shows the current pay and the history.
 **Pending approvals** in the Admin header: which managers still have people to approve in a pay
 period, and why (read only; also available to payroll staff).
 
+## Email log and reminders
+
+**Admin → Notifications → Email logs** lists every email the app sent, skipped or failed to send:
+kind, recipient, subject, status and why (e.g. "No login account.", "Not a company address",
+"Connection refused" when the test inbox isn't running). Filter by kind and status, search by
+recipient. It is read-only: nothing can be added, changed or deleted.
+- **Send reminders now** shows who would get this week's Friday reminder, then sends it. Each
+  person gets it at most once a week, however often it is sent; the run is recorded in the audit
+  log with your name.
+- **Preview emails** shows every email filled with made-up names; nothing is saved or sent.
+
+As an admin you also get the approver's emails for people with no manager (e.g. the CEO), see
+the [manager guide](manager.md#emails-you-get). Setting email up and testing it:
+[email testing](../runbooks/email-testing.md).
+
 ## Read-only records
 
 Timesheets, period approvals, change requests, payroll records and the **audit log** can be

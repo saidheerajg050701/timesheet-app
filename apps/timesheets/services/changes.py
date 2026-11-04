@@ -78,6 +78,7 @@ def raise_request(employee, week_start, reason, *, now):
                 after={"week_start": week_start, "status": request.status, "reason": reason},
                 change_request=request,
             )
+            approvals.notifications().change_request_raised(request)
     except IntegrityError:  # someone raised one at the same moment (one OPEN per week)
         raise ValidationError("This week already has an open change request.") from None
     return request
@@ -171,7 +172,7 @@ def edit_directly(request, handler, entries, note="", *, now):
         sheet.status = Timesheet.Status.SUBMITTED
         sheet.reopen_until = None
         sheet.save(update_fields=["status", "submitted_at", "is_late", "reopen_until"])
-        record(
+        audit_row = record(
             AuditLog.Action.UPDATE,
             "Timesheet",
             sheet.pk,
@@ -181,6 +182,7 @@ def edit_directly(request, handler, entries, note="", *, now):
             change_request=request,
         )
         _resolve(request, handler, ChangeRequest.Status.EDITED, note, now)
+        approvals.notifications().week_edited(audit_row)
     return request
 
 
@@ -222,7 +224,7 @@ def edit_for_approval(viewer, employee, week_start, entries, *, now):
             )
         before = entries_snapshot(sheet.entries.select_related("project", "task"))
         replace_entries(sheet, entries)
-        record(
+        audit_row = record(
             AuditLog.Action.UPDATE,
             "Timesheet",
             sheet.pk,
@@ -230,6 +232,7 @@ def edit_for_approval(viewer, employee, week_start, entries, *, now):
             before={"status": status, "entries": before},
             after={"status": status, "entries": entries_snapshot(entries), "via": "approvals"},
         )
+        approvals.notifications().week_edited(audit_row)
     return sheet
 
 

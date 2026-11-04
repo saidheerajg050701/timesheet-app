@@ -1,0 +1,5 @@
+{% extends "admin/change_list.html" %}
+{% block object-tools-items %}
+  <li><a href="{{ send_reminders_url }}" id="send-reminders">Send reminders now</a></li>
+  <li><a href="{{ preview_url }}" id="preview-emails">Preview emails</a></li>
+{% endblock %}

@@ -11,12 +11,13 @@
 
 - **Audience:** You (the project owner), building the app with Claude Code inside the Google Antigravity IDE
 - **Target:** A web application that runs entirely on your Mac (localhost), with local databases
-- **Version:** 4.1 — October 30, 2026 (Refactor R3: documentation split; version 1 of the app was complete at 2.3, Phases 0–12)
+- **Version:** 4.2 — November 3, 2026 (Change 13: email notifications; version 1 of the app was complete at 2.3, Phases 0–12)
 
 ### What changed
 
 | Version | Change | Details |
 |---|---|---|
+| 4.2 | **Change 13 – Email notifications, tested locally with Mailpit** | New app **notifications**: nine emails (Friday reminder, Submitted, Team member submitted, Edited and resubmitted, Approved, Rejected, Unlocked, Change request raised, Edited by your manager), sent only after the action commits and at most once (the email log), never with pay data; off by default, the Terminal by default, only a mail server on this Mac allowed (`notifications.E001`) unless `EMAIL_ALLOW_EXTERNAL`; `send_timesheet_reminders` with a launchd schedule file; Admin → Email logs with Send reminders now and Preview emails; data commands never email. 375 tests, coverage 98.34 % (D-175, T-271–T-295) |
 | 4.1 | **Refactor R3 – Documentation a new team member can use (docs only)** | This guide is split into [architecture](architecture.md), [requirements](requirements.md), [decisions](decisions/README.md) (one file per decision), [testing](testing.md), [runbooks](runbooks/) and [user guides](user-guides/); new [CHANGELOG](../CHANGELOG.md), [CONTRIBUTING](../CONTRIBUTING.md) and [LICENSE](../LICENSE); a short README; CLAUDE.md points at the new docs. The guide keeps its history (What changed, Build progress, Part A, Part C, D.1, D.5); every moved section keeps its heading with a link. No code, template, migration or settings change |
 | 4.0 | **Refactor R2 – Own apps for projects, pay and reports; all apps in apps/ (no change in behaviour)** | Three new apps: **projects** (Project, Task, allowed tasks, budgets; their services and Admin), **compensation** (pay records, the Pay pages and Pay CSV, the salary permission helpers) and **reports** (Project hours and Project budget with their downloads). Every app now lives in `apps/` and is imported as `apps.<app>`, keeping its label, so tables, migrations and audit names are unchanged. Each app keeps its own templates and JavaScript (`apps/<app>/templates/<app>/`, `apps/<app>/static/<app>/`); only site-wide files stay at the top. Four state-only migrations (`projects/0001`, `timesheets/0010`, `compensation/0001`, `directory/0004`) move the models without touching a table or a row. Same pages, URLs and URL names, permissions, numbers, downloads and audit rows; the Admin pages of projects and tasks are now under Admin → Projects (`/admin/projects/…`) and the JS files are served from `/static/<app>/…`. Same 350 tests; coverage 98.25 % before, 98.27 % after (D-174) |
 | 3.9 | **Refactor R1 – Reorganized for long-term maintenance (no change in behaviour)** | Same pages, URLs, permissions, rules, tables, migrations, numbers and files. Settings are a package (`config/settings/`: base, local — the default — test for pytest, and a production skeleton that is not used yet); `apps/timesheets/views/` and `apps/analytics/views/` packages replace the `*_views.py` files; the largest services are packages that re-export their public names (`apps/directory/services/demo/`, `apps/reports/services/project_report/`, `apps/payroll/services/register/`; "who still has to approve" moved to `apps/timesheets/services/pending.py`); tests are grouped by app in `tests/<app>/unit` and `tests/<app>/integration`, with `tests/site/` for whole-site checks and one browser-test file per area; a `Makefile` with everyday commands. Before and after: the same 350 tests (270 catalogued IDs); coverage 98.24 % before, 98.25 % after (D-173) |
@@ -79,7 +80,8 @@
 | Change 12 | Employee pay, project budgets, labour cost and budget vs cost (post-release) | `062a78f` | Done |
 | Refactor R1 | Reorganized code and tests; settings package; Makefile — no behaviour change | `228eae6` | Done |
 | Refactor R2 | projects, compensation and reports apps; all apps in apps/; templates and JS per app — no behaviour change | `6421d8e` | Done |
-| Refactor R3 | Documentation split into architecture, requirements, decisions, testing, runbooks and user guides; CHANGELOG, CONTRIBUTING, LICENSE — docs only | (commit pending) | Done — ready to commit |
+| Refactor R3 | Documentation split into architecture, requirements, decisions, testing, runbooks and user guides; CHANGELOG, CONTRIBUTING, LICENSE — docs only | `4a9c7b7` | Done |
+| Change 13 | Email notifications (reminder, submitted, team, resubmitted, approved, rejected, unlocked, change request, edited), local only, tested with Mailpit (post-release) | (commit pending) | Done — ready to commit |
 
 ---
 
@@ -207,7 +209,7 @@ Every section of Part B moved in Refactor R3; the headings stay because code, sc
 
 ## B.4 Features (your requirements, made precise)
 
-**Moved (Refactor R3):** see [Requirements → Features (FR-1 … FR-13)](requirements.md#features).
+**Moved (Refactor R3):** see [Requirements → Features (FR-1 … FR-14)](requirements.md#features).
 
 ## B.5 Timesheet status flow
 
@@ -235,11 +237,11 @@ Every section of Part B moved in Refactor R3; the headings stay because code, sc
 
 ## B.11 Testing strategy (NEW)
 
-**Moved (Refactor R3):** see [Testing](testing.md); every catalogued test T-01 … T-270, how to run them and how to write new ones.
+**Moved (Refactor R3):** see [Testing](testing.md); every catalogued test T-01 … T-295, how to run them and how to write new ones.
 
 ## B.12 Decisions log
 
-**Moved (Refactor R3):** see [Decisions](decisions/README.md); one file per decision, D-01 … D-174.
+**Moved (Refactor R3):** see [Decisions](decisions/README.md); one file per decision, D-01 … D-175.
 
 # PART C — Building with Claude Code in Antigravity
 

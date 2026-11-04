@@ -1,0 +1,12 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px">{% if resubmitted %}You resubmitted{% else %}You submitted{% endif %} your timesheet for <strong>{{ week }}</strong>.</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 12px;font-size:14px">
+  <tr><td style="padding:4px 0">Hours worked</td><td style="text-align:right;padding:4px 0">{{ worked }}</td></tr>
+  <tr><td style="padding:4px 0">Leave</td><td style="text-align:right;padding:4px 0">{{ leave }}</td></tr>
+  <tr><td style="padding:4px 0">Submitted at</td><td style="text-align:right;padding:4px 0">{{ submitted_at }}</td></tr>
+</table>
+{% if late %}<p style="margin:0 0 12px;padding:8px 12px;background:#fff8e1;border-left:3px solid #f0b429"><strong>Late:</strong> submitted after the Saturday 12:00 PM deadline.</p>{% endif %}
+<p style="margin:0 0 12px">Your manager will review it with the rest of the pay period.</p>
+{% endblock %}
+{% block button %}Open my timesheet{% endblock %}

@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.1 | [Refactor R3 – Documentation](#41--refactor-r3--documentation) | not committed yet | 2026-10-30 |
+| 4.2 | [Change 13 – Email notifications](#42--change-13--email-notifications) | not committed yet | 2026-11-03 |
+| 4.1 | [Refactor R3 – Documentation](#41--refactor-r3--documentation) | `4a9c7b7` | 2026-10-30 |
 | 4.0 | [Refactor R2 – Own apps; everything in apps/](#40--refactor-r2--own-apps-everything-in-apps) | `6421d8e` | 2026-10-30 |
 | 3.9 | [Refactor R1 – Code layout](#39--refactor-r1--code-layout) | `228eae6` | 2026-10-30 |
 | 3.8 | [Change 12 – Employee pay, project budgets and labour cost](#38--change-12--employee-pay-project-budgets-and-labour-cost) | `062a78f` | 2026-10-28 |
@@ -26,6 +27,27 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.2 – Change 13 – Email notifications
+
+Email, tested locally with Mailpit; nothing ever leaves this Mac ([D-175](docs/decisions/D-175-change-13-email-notifications-local-only.md), FR-14,
+T-271 … T-295).
+- New app **notifications** (`apps/notifications`): nine emails from templates (plain text +
+  HTML) — Friday reminder, Submitted, Team member submitted, Edited and resubmitted, Approved,
+  Rejected, Unlocked, Change request raised, Edited by your manager; never pay data.
+- Sent only after the action commits, at most once per email (the **email log** with a unique
+  key per email and recipient); a mail failure is logged, never blocks or undoes the action.
+- Off by default (`NOTIFICATIONS_ENABLED`); the Terminal by default; only a mail server on this
+  Mac (Mailpit) is allowed unless `EMAIL_ALLOW_EXTERNAL=True` (system check
+  `notifications.E001`); only `COMPANY_EMAIL_DOMAIN` addresses of active employees.
+- `manage.py send_timesheet_reminders` (`--dry-run`, `--now`, `--scheduled`), audited (new audit
+  action NOTIFY); `scripts/launchd/com.timesheet.reminders.plist` (not installed);
+  `make reminders-dry-run`, `make reminders`.
+- Admin → **Email logs** (read-only) with **Send reminders now** and **Preview emails**.
+- `seed_demo`, `import_employees`, `sync_payroll` and `build_registers` never send email.
+- Migrations: `notifications/0001_initial` (the email log), `audit/0003_notify_action` (a new
+  choice; no data change).
+- 375 tests (350 + 25 browser); coverage 98.27 % → 98.34 %.
 
 ## 4.1 – Refactor R3 – Documentation
 

@@ -1,10 +1,10 @@
 # Everyday commands (D-173). Each one only runs what it says; none deletes or reseeds data.
 # Type `make help` to list them.
 
-.PHONY: help run test test-fast e2e lint backup migrate check
+.PHONY: help run test test-fast e2e lint backup migrate check reminders-dry-run reminders
 
 help:  ## List the commands
-	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-17s %s\n", $$1, $$2}'
 
 run:  ## Start the app on http://127.0.0.1:8000
 	uv run python manage.py runserver
@@ -31,3 +31,9 @@ migrate:  ## Apply migrations to both databases (main and payroll)
 check:  ## Django system check + no forgotten migrations
 	uv run python manage.py check
 	uv run python manage.py makemigrations --check --dry-run
+
+reminders-dry-run:  ## Who would get this week's timesheet reminder (sends nothing)
+	uv run python manage.py send_timesheet_reminders --dry-run
+
+reminders:  ## Send this week's timesheet reminder now (once per person per week)
+	uv run python manage.py send_timesheet_reminders

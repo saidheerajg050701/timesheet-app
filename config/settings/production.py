@@ -23,6 +23,10 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
+# A real mail server is expected here (EMAIL_HOST, EMAIL_PORT, …), so the "this Mac only" mail
+# rule of local use is off (D-175).
+EMAIL_LOCAL_ONLY = False
+
 # Log to standard output, where a hosting service collects it. Never log pay (D-167).
 LOGGING = {
     "version": 1,

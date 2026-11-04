@@ -57,6 +57,11 @@ If the page says so, ask whoever runs the app to run
 `uv run python manage.py sync_payroll` (safe to repeat; see the
 [payroll run](../runbooks/payroll-run.md#when-payroll-says-out-of-sync)).
 
+## Emails
+
+Payroll gets no extra emails; your own timesheet emails are in the
+[employee guide](employee.md#emails-you-get). Emails never contain pay, rates or costs.
+
 ## Reports → Project budget
 
 Payroll sees **everyone's** labour cost (view only): each approved project hour × the person's

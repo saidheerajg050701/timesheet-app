@@ -1,0 +1,6 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{% if submitted %}Your timesheet for {{ week }} is submitted ({{ status }}). Thank you!
+{% else %}Your timesheet for {{ week }} isn't submitted yet ({{ status }}).
+Please submit it by {{ deadline }}.
+{% endif %}
+Hours entered so far: {{ entered }} of {{ expected }} expected.
+{% endblock %}

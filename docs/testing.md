@@ -1,12 +1,12 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-270)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-295)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
-**Latest full run** (`bash scripts/test_all.sh`, October 30, 2026, after Refactor R2): **350
-tests, all passing** — 326 unit + integration, 24 browser (e2e); parametrised cases counted
-separately. Coverage of unit + integration tests: **98.27 %** (the script fails below 80 %).
-The 270 catalogued tests are the ones with an ID; the rest are small helper checks
+**Latest full run** (`bash scripts/test_all.sh`, November 3, 2026, after Change 13): **375
+tests, all passing** — 350 unit + integration, 25 browser (e2e); parametrised cases counted
+separately. Coverage of unit + integration tests: **98.34 %** (the script fails below 80 %).
+The 295 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -113,11 +113,22 @@ tests/
   audit/
     unit/
       test_audit.py       # exactly one of actor / system_actor (D-14)
+  notifications/          # email (Change 13, D-175); tests use the mail_on fixture
+    unit/
+      test_safety.py      # company addresses only, mail stays on this Mac, checks E001/E002 (T-271, T-272)
+      test_changes.py     # the "before → after" summary (T-273)
+    integration/
+      test_sending.py     # once per key, retries, skips and failures, after commit only (T-274–T-276)
+      test_triggers.py    # which action sends which email to whom, nothing on failure (T-277–T-284)
+      test_reminders.py   # the Friday reminder and send_timesheet_reminders (T-285–T-288)
+      test_suppressed.py  # seed_demo, import, sync_payroll, build_registers send nothing (T-289, T-290)
+      test_admin.py       # Email log, Send reminders now, Preview emails (T-291–T-293)
   site/                    # whole-site checks (D-173)
     test_first_run_checks.py # example secret key and demo password refused, doctor.sh parses (T-225, T-226)
     test_hardening.py     # DEBUG off: static files, friendly 404/500 (T-156)
     test_layout.py        # menus, header, placeholder pages, profile (FR-4, D-30)
     test_ui_theme.py      # theme stylesheet, one status badge component, WCAG AA contrast (T-157–T-159)
+    test_email_setup.py   # the launchd schedule, .env.example email settings, Makefile (T-294)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
     helpers.py             # shared helpers: addresses, grid cells and dialogs, project search, row menus, downloads
@@ -127,6 +138,7 @@ tests/
     test_approvals.py      # change requests, Edit directly, approvals, manager decisions
     test_payroll.py        # payroll records, export, registers
     test_reports.py        # Project hours, Project budget, employee pay
+    test_notifications.py  # submit → approve: the three emails in the test mailbox (T-295)
 ```
 
 ## Speed and screenshots
@@ -148,8 +160,12 @@ width, using the test databases only (D-105).
   for a real browser (shared helpers in `tests/e2e/helpers.py`).
 - Use the shared fixtures in `tests/conftest.py` (a small company `org`, `login_as`,
   `make_week`, `fixed_now`, …) and the factories in `tests/factories.py`.
-- If it checks a rule, give it the next ID (**T-271**, …): its docstring starts with the ID, e.g.
-  `"""T-271: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- Email is off in tests (`config/settings/test.py`). A test about email uses the `mail_on`
+  fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
+  wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
+  only after the action commits (D-175).
+- If it checks a rule, give it the next ID (**T-296**, …): its docstring starts with the ID, e.g.
+  `"""T-296: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -431,6 +447,31 @@ width, using the test databases only (D-105).
 | <a id="t-268"></a>T-268 | Data | Seed pay and budgets | After `seed_demo`: everyone has pay except one Data person; every salaried rate = salary ÷ 2,080; 5+ hourly people; one raise; Project budget (12 weeks, HR): I-002 Over budget, I-003 At risk, I-001 On track, I-008 not listed (no budget); a "Pay" CREATE audit row per record (D-172) | [`reports/integration/test_project_costs.py`](../tests/reports/integration/test_project_costs.py) `test_seed_pay_and_budgets` | ✅ Pass |
 | <a id="t-269"></a>T-269 | Costs | Fixed query count | ~500 people with pay, approved weeks, a budget: the CEO, a director and a manager, 12 weeks and 53 weeks — the same number of database reads every time (D-169) | [`reports/integration/test_project_costs.py`](../tests/reports/integration/test_project_costs.py) `test_cost_query_count_is_fixed` | ✅ Pass |
 | <a id="t-270"></a>T-270 | E2E | Pay and Project budget in a real browser | HR adds Salaried $104,000 for John (suggestion $50.00 used) from Sep 27 → current pay shows $50.00 an hour, audited; Dina (director) opens Reports → Project budget from the menu: I-001 Over budget with $3,600.00 to date; Group by Manager → Priya Shah: John Kim listed, Lena Park not; downloads `project-costs_…xlsx` and `project-hours_…csv`; HR sees Lena Park in By employee and Rate missing ("40.00 h have no pay rate") and the costs Excel has By employee and Rate missing (D-166–D-171) | [`e2e/test_reports.py`](../tests/e2e/test_reports.py) `test_pay_and_project_budget_in_a_real_browser` | ✅ Pass |
+| <a id="t-271"></a>T-271 | Notifications | Company addresses only | Only addresses ending in COMPANY_EMAIL_DOMAIN, of ACTIVE employees, are emailed — any other address or an inactive employee is skipped (D-175). | [`notifications/unit/test_safety.py`](../tests/notifications/unit/test_safety.py) `test_only_active_company_addresses_are_emailed` | ✅ Pass |
+| <a id="t-272"></a>T-272 | Notifications | Mail stays on this Mac | While EMAIL_LOCAL_ONLY is on, only the console, test, file and dummy backends and SMTP to localhost/127.0.0.1 (Mailpit) are allowed; any other mail server or backend is refused — at send time and by system check notifications.E001, which stops runserver — unless EMAIL_ALLOW_EXTERNAL=True; REMINDER_AUDIENCE must be unsubmitted or all (E002). | [`notifications/unit/test_safety.py`](../tests/notifications/unit/test_safety.py) `test_mail_never_leaves_this_mac` | ✅ Pass |
+| <a id="t-273"></a>T-273 | Notifications | What changed | The summary lists only the days and rows whose hours changed, before → after; project work by its charge code (I-001-DEV), other rows by category; nothing changed is "unchanged" (D-175). | [`notifications/unit/test_changes.py`](../tests/notifications/unit/test_changes.py) `test_changes_per_day_and_per_row` | ✅ Pass |
+| <a id="t-274"></a>T-274 | Notifications | Once per key | An email is sent once per key — repeating it sends nothing and says "already sent"; a failed attempt (mail server down) is recorded and may be retried; an attempt cut off mid-send is retried after 10 minutes; plain text + HTML both go out (D-175). | [`notifications/integration/test_sending.py`](../tests/notifications/integration/test_sending.py) `test_each_key_is_sent_at_most_once` | ✅ Pass |
+| <a id="t-275"></a>T-275 | Notifications | Skips and failures | A non-company address and an inactive person are SKIPPED, an external mail server is refused (FAILED, nothing sent), and one recipient failing doesn't stop the next (D-175). | [`notifications/integration/test_sending.py`](../tests/notifications/integration/test_sending.py) `test_skips_and_failures_never_stop_the_others` | ✅ Pass |
+| <a id="t-276"></a>T-276 | Notifications | After commit only | A queued email is built and sent only after the transaction commits — never if it rolls back; nothing is queued while NOTIFICATIONS_ENABLED is False or inside suppressed(); a broken email is logged and never undoes the saved action (D-175). | [`notifications/integration/test_sending.py`](../tests/notifications/integration/test_sending.py) `test_queued_emails_wait_for_the_commit` | ✅ Pass |
+| <a id="t-277"></a>T-277 | Notifications | Submitted | Submitting a week emails the employee (week, hours worked, leave, submitted at, a link to the week) and their manager ("John Kim submitted …", the hours, a link to Approvals), after the commit; refreshing or submitting again sends nothing more (D-175). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_submitting_emails_the_employee_and_the_approver` | ✅ Pass |
+| <a id="t-278"></a>T-278 | Notifications | Change request, unlock, resubmitted | A change request emails the manager (who, which week, the reason, a link); the unlock emails the employee (open until when, the manager's note); the resubmission emails the employee and, instead of "submitted", tells the manager what changed since the unlock (hours before → after per day and row) and which request it answers (D-175). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_change_request_unlock_and_resubmission` | ✅ Pass |
+| <a id="t-279"></a>T-279 | Notifications | Rejected and resubmitted | A rejection emails the employee the comment and how long each week is open; each resubmitted week tells the manager it answers that rejection — unchanged, or what changed (D-175). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_rejection_and_resubmission` | ✅ Pass |
+| <a id="t-280"></a>T-280 | Notifications | Approved | Approving emails the employee both weeks, the total, who approved and when; a locked week approved without the employee's submission says so; HR approving the CEO emails the CEO, and the CEO's own submission goes to HR, the admin approver (D-11, D-175). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_approval_emails_the_employee` | ✅ Pass |
+| <a id="t-281"></a>T-281 | Notifications | Bulk approve | Bulk approve emails each person it approved, and nobody it skipped (D-63). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_bulk_approval_emails_each_approved_person` | ✅ Pass |
+| <a id="t-282"></a>T-282 | Notifications | Nothing on failure or rollback | A refused action (entries that break a rule, an approval that isn't allowed yet) and an action whose transaction rolls back send nothing and log nothing; an email is sent only once the action has committed (D-175). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_nothing_is_sent_when_an_action_fails_or_rolls_back` | ✅ Pass |
+| <a id="t-283"></a>T-283 | Notifications | Edited by the manager | Edit directly on a change request, and the edit from Approvals, email the employee who changed their week and the hours before → after (D-49, D-140, D-175). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_manager_edits_email_the_employee` | ✅ Pass |
+| <a id="t-284"></a>T-284 | Notifications | Unlock button; switched off | Unlock on the approvals page emails the employee (no request to quote); with NOTIFICATIONS_ENABLED=False the same actions send and log nothing (D-175). | [`notifications/integration/test_triggers.py`](../tests/notifications/integration/test_triggers.py) `test_unlock_button_and_switched_off` | ✅ Pass |
+| <a id="t-285"></a>T-285 | Notifications | Reminder: who | Friday's reminder goes to every ACTIVE person with a login who is employed on a weekday of the week and hasn't submitted it (Not started, Draft, Reopened): the deadline, hours entered so far vs expected, a link. Submitted, inactive, not-employed people get nothing; people with no login account are logged as skipped (D-75, D-175). | [`notifications/integration/test_reminders.py`](../tests/notifications/integration/test_reminders.py) `test_reminder_goes_to_who_hasnt_submitted` | ✅ Pass |
+| <a id="t-286"></a>T-286 | Notifications | Reminder: everyone | With REMINDER_AUDIENCE=all, people who already submitted get it too, saying their week is submitted (D-175). | [`notifications/integration/test_reminders.py`](../tests/notifications/integration/test_reminders.py) `test_reminder_to_everyone` | ✅ Pass |
+| <a id="t-287"></a>T-287 | Notifications | Reminder: once per week, audited | A person gets the reminder once per week, however often it runs; each run writes one audit row with its counts (system actor "notifications"); next week's run sends again (D-14, D-175). | [`notifications/integration/test_reminders.py`](../tests/notifications/integration/test_reminders.py) `test_reminder_once_per_week_and_audited` | ✅ Pass |
+| <a id="t-288"></a>T-288 | Notifications | Reminder command | `send_timesheet_reminders` — --dry-run lists who would get it and sends and records nothing; --now pretends a company time; --scheduled sends only from Friday REMINDER_TIME until the Saturday 12:00 deadline; after the deadline nobody is reminded; with notifications off nothing is sent (D-175). | [`notifications/integration/test_reminders.py`](../tests/notifications/integration/test_reminders.py) `test_reminder_command` | ✅ Pass |
+| <a id="t-289"></a>T-289 | Notifications | Data commands send nothing | With notifications on, seed_demo (which approves through the real approvals service), import_employees, sync_payroll and build_registers send and log no email; neither does an action inside suppressed() (D-175). | [`notifications/integration/test_suppressed.py`](../tests/notifications/integration/test_suppressed.py) `test_data_commands_send_nothing` | ✅ Pass |
+| <a id="t-290"></a>T-290 | Notifications | suppressed() | An approval inside suppressed() queues no email; the same approval outside it does (D-175). | [`notifications/integration/test_suppressed.py`](../tests/notifications/integration/test_suppressed.py) `test_suppressed_blocks_an_action_email` | ✅ Pass |
+| <a id="t-291"></a>T-291 | Notifications | Email log read-only | The email log lists every email (filter by kind and status, search by recipient) for admins only — a manager gets 403 — and nothing can be added, changed or deleted (D-87, D-175). | [`notifications/integration/test_admin.py`](../tests/notifications/integration/test_admin.py) `test_email_log_is_read_only_and_for_admins` | ✅ Pass |
+| <a id="t-292"></a>T-292 | Notifications | Send reminders now | "Send reminders now" shows who would get this week's reminder (sending nothing), then sends it with the same once-per-week rule and an audit row naming the admin; with notifications off it says so and sends nothing (D-175). | [`notifications/integration/test_admin.py`](../tests/notifications/integration/test_admin.py) `test_send_reminders_now` | ✅ Pass |
+| <a id="t-293"></a>T-293 | Notifications | Preview emails | The admin previews every email with made-up names — subject, HTML and plain text — with no pay data, and nothing saved or sent (D-175). | [`notifications/integration/test_admin.py`](../tests/notifications/integration/test_admin.py) `test_preview_every_email` | ✅ Pass |
+| <a id="t-294"></a>T-294 | Site | Schedule and settings files | The launchd file runs `send_timesheet_reminders --scheduled` through uv in ~/Documents/timesheet-app every Friday at 09:00 (the default REMINDER_TIME) and logs to ~/Library/Logs; .env.example lists every email setting with the safe defaults (notifications off, the Terminal, Mailpit's address, no external mail); the Makefile has reminders-dry-run and reminders (D-175). | [`site/test_email_setup.py`](../tests/site/test_email_setup.py) `test_reminder_schedule_and_example_settings` | ✅ Pass |
+| <a id="t-295"></a>T-295 | E2E | Submit → approve in a real browser | E2E John submits his week in the browser and Priya approves the pay period: Django's test mailbox has John's "Submitted", Priya's "John Kim submitted" and John's "Approved" — each logged as sent, nothing really sent (D-175). | [`e2e/test_notifications.py`](../tests/e2e/test_notifications.py) `test_submit_then_approve_sends_three_emails` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

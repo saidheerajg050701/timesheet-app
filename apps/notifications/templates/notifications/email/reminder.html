@@ -1,0 +1,8 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+{% if submitted %}<p style="margin:0 0 12px">Your timesheet for <strong>{{ week }}</strong> is submitted ({{ status }}). Thank you!</p>
+{% else %}<p style="margin:0 0 12px">Your timesheet for <strong>{{ week }}</strong> isn't submitted yet ({{ status }}).</p>
+<p style="margin:0 0 12px">Please submit it by <strong>{{ deadline }}</strong>.</p>{% endif %}
+<p style="margin:0 0 12px">Hours entered so far: <strong>{{ entered }}</strong> of {{ expected }} expected.</p>
+{% endblock %}
+{% block button %}Open my timesheet{% endblock %}

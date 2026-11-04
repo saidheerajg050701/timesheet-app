@@ -1,0 +1,5 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ manager_name }} unlocked your timesheet for {{ week }}. You can change it and submit it again until {{ until }}.
+{% if request_reason %}
+Your request: "{{ request_reason }}"{% endif %}{% if note %}
+Note from {{ manager_name }}: "{{ note }}"{% endif %}
+{% endblock %}

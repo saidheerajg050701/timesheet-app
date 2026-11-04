@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-174, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-175, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -14,11 +14,12 @@ Python 3.13 via uv; Django 5.2 LTS; two SQLite databases (default = db.sqlite3, 
 with a database router for the payroll app; django-environ; argon2-cffi (Argon2 password hashing);
 django-axes; Faker; Django templates + Bootstrap 5 + HTMX + Chart.js
 (vendored in static/vendor, no JS build step); pytest, pytest-django, factory_boy, time-machine,
-pytest-cov, Playwright for Python; Ruff. Notifications are OUT of scope for version 1.
+pytest-cov, Playwright for Python; Ruff. Email uses Django's own mail framework (no extra
+package); Mailpit (installed by the owner, never by you) is the local test inbox.
 
 ## Conventions
 - Apps (in apps/): directory, timesheets, projects, compensation, payroll, audit, analytics,
-  reports. Settings package: config/settings/.
+  reports, notifications. Settings package: config/settings/.
 - Every app uses a services package: <app>/services/<module>.py (e.g. apps/payroll/services/publish.py,
   apps/analytics/services/metrics.py); never a single services.py. Business rules live there as plain,
   tested functions. Views stay thin.
@@ -58,9 +59,23 @@ pytest-cov, Playwright for Python; Ruff. Notifications are OUT of scope for vers
   history (can_manage_pay); never log an amount. Costs (D-169–D-171): only from
   apps/reports/services/project_costs.py, APPROVED hours only, rounded per entry; managers see
   their tree, payroll and admins everyone (can_see_costs / can_see_everyones_costs).
+- Email (D-175): only through apps/notifications. A service calls its hook
+  (approvals.notifications().<event>, which imports notifications/services/events.py on use)
+  inside its transaction; the email is built from the action's audit row and sent only after
+  the commit (send.queue → transaction.on_commit), at most once per EmailLog key; a mail error
+  is logged and never blocks or undoes the action. The approver(s) are
+  permissions.approvers_for. Never pay, rates or costs in an email. NOTIFICATIONS_ENABLED is off
+  by default; seed_demo, import_employees, sync_payroll and build_registers run inside
+  switch.suppressed(). Safety: only COMPANY_EMAIL_DOMAIN addresses of active employees; while
+  EMAIL_LOCAL_ONLY is on, only the console/locmem/file/dummy backends or SMTP on
+  localhost/127.0.0.1 (Mailpit) — anything else is refused (check notifications.E001 and at
+  send time) unless EMAIL_ALLOW_EXTERNAL=True; never set that, never send real email, never
+  install Mailpit or the launchd job (scripts/launchd/com.timesheet.reminders.plist). The
+  reminder is manage.py send_timesheet_reminders (reminders.send_reminders, also Admin → Email
+  logs → Send reminders now). Tests use the mail_on fixture (in-memory mailbox).
 - Layout (D-173, D-174): every app is in apps/ and imported as apps.<app>, with its label
   unchanged (directory, timesheets, projects, compensation, payroll, audit, analytics,
-  reports). Projects and tasks are apps.projects; pay is apps.compensation (salary permissions
+  reports, notifications). Projects and tasks are apps.projects; pay is apps.compensation (salary permissions
   in apps/compensation/services/access.py); Project hours and Project budget are apps.reports.
   Each app keeps its templates in apps/<app>/templates/<app>/ and its JS in
   apps/<app>/static/<app>/; only site-wide files stay in templates/ and static/. A model moved
@@ -74,9 +89,9 @@ pytest-cov, Playwright for Python; Ruff. Notifications are OUT of scope for vers
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-271 and get a row in the
+  tests in the same change. New catalogued tests continue at T-296 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-175 …) as a new file
+- Decisions: a new decision takes the next number (D-176 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -97,6 +112,7 @@ pytest-cov, Playwright for Python; Ruff. Notifications are OUT of scope for vers
 - uv run python manage.py backup_db
 - uv run python manage.py build_registers                 # registers for periods exported before Change 8
 - uv run python manage.py sync_payroll                    # repair payroll (records, adjustments, registers)
+- uv run python manage.py send_timesheet_reminders --dry-run   # who gets this week's reminder (make reminders-dry-run)
 
 ## Definition of done for each change
 1. `bash scripts/test_all.sh` passes (once it exists; before that: ruff + pytest).

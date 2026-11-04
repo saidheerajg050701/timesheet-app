@@ -1,0 +1,9 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{% if resubmitted %}You resubmitted{% else %}You submitted{% endif %} your timesheet for {{ week }}.
+
+  Hours worked: {{ worked }}
+  Leave: {{ leave }}
+  Submitted at: {{ submitted_at }}{% if late %}
+  Late: submitted after the Saturday 12:00 PM deadline{% endif %}
+
+Your manager will review it with the rest of the pay period.
+{% endblock %}

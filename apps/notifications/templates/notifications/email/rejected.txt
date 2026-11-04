@@ -1,0 +1,6 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ approver_name }} rejected your pay period {{ period }}. Their comment:
+  "{{ comment }}"
+
+Fix the week(s) and submit again:
+{% for w in weeks %}  {{ w.range }}: open until {{ w.until }}
+{% endfor %}{% endblock %}

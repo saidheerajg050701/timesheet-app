@@ -16,6 +16,7 @@ class AuditLog(models.Model):
         EXPORT = "EXPORT"
         PAY = "PAY"
         SYNC = "SYNC"
+        NOTIFY = "NOTIFY"  # a reminder run (Change 13, D-175)
 
     actor = models.ForeignKey("directory.Employee", null=True, blank=True, on_delete=models.PROTECT)
     system_actor = models.CharField(max_length=40, blank=True)  # e.g. "seed_demo" (D-14)

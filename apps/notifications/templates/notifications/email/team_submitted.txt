@@ -1,0 +1,8 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ employee_name }} submitted the timesheet for {{ week }}.
+
+  Hours worked: {{ worked }}
+  Leave: {{ leave }}
+  Total: {{ total }}
+  Submitted at: {{ submitted_at }}{% if late %}
+  Late: submitted after the Saturday 12:00 PM deadline{% endif %}
+{% endblock %}

@@ -188,3 +188,12 @@ def approve_everyone(django_capture_on_commit_callbacks):
                 approve_period(approver, person, period_start, now=now, confirm_unsubmitted=True)
 
     return _approve
+
+
+
+@pytest.fixture
+def mail_on(settings, mailoutbox):
+    """Email notifications on for this test (Change 13, D-175); off everywhere else
+    (config/settings/test.py). Returns Django's in-memory mailbox — nothing is really sent."""
+    settings.NOTIFICATIONS_ENABLED = True
+    return mailoutbox

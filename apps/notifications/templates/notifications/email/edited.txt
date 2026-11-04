@@ -1,0 +1,7 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ editor_name }} edited your timesheet for {{ week }}{% if from_approvals %} while reviewing it in Approvals{% else %} on your change request{% endif %}.
+{% if request_reason %}
+Your request: "{{ request_reason }}"{% endif %}{% if note %}
+Note from {{ editor_name }}: "{{ note }}"{% endif %}
+
+What changed:
+{% include "notifications/email/_changes.txt" %}{% endblock %}

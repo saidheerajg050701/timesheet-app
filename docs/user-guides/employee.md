@@ -83,6 +83,22 @@ you (your manager; HR if you have none). `/requests/` lists your requests and th
 If your manager **rejects** a pay period, both weeks reopen the same way and their comment is
 shown on the week.
 
+## Emails you get
+
+Emails are sent only when the app's owner has turned them on (`NOTIFICATIONS_ENABLED`); on this app they stay on this computer (the Terminal or the Mailpit test inbox). Each email greets you by first name, names the week (Sunday – Saturday), gives times in
+company time and links straight to the page. They never contain pay.
+
+| Email | When |
+|---|---|
+| **Reminder: submit your timesheet …** | Friday morning, if you haven't submitted this week yet: the Saturday 12:00 PM deadline and the hours you've entered so far vs expected. At most once a week. |
+| **Submitted: your timesheet for …** | right after you submit (or resubmit) a week: hours worked, leave, when, and "Late" if after the deadline |
+| **Approved: your pay period …** | your manager approved both weeks: the hours of each week and the total, who and when. If a week was approved although you never submitted it, it says so. |
+| **Changes needed: your pay period … was rejected** | your manager rejected the period: their comment and until when you can fix and resubmit each week |
+| **Unlocked: your timesheet for … until …** | your manager unlocked a week (your change request or from Approvals): until when it is open, and their note |
+| **… edited your timesheet for …** | your manager changed a week for you (Edit directly, or while reviewing it in Approvals): the hours before → after |
+
+Emails go only to company addresses. More: [email testing](../runbooks/email-testing.md).
+
 ## Dashboard
 
 The home page (`/`) shows your last 4, 12 or 26 weeks:

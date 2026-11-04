@@ -3,6 +3,7 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from apps.notifications.services.switch import suppressed
 from apps.payroll.services.register import build_registers
 
 
@@ -13,7 +14,8 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args, **options):
-        created = build_registers(at=timezone.now())
+        with suppressed():  # never emails anyone (D-175)
+            created = build_registers(at=timezone.now())
         for register in created:
             self.stdout.write(
                 f"{register.period_start} – {register.period_end}: {register.get_status_display()}"

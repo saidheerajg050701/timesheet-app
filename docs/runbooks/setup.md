@@ -118,6 +118,9 @@ Start the app again and reload the browser page once with ⌘⇧R. What changed 
 - Employee pay and project budgets start empty on an existing database (Change 12): HR enters
   them in Admin, or [rebuild the demo data](demo-data.md#start-over-with-fresh-demo-data).
 - Refactor R2 adds four bookkeeping migrations that change no table and no row.
+- Change 13 adds the email log table and a new audit action (`notifications/0001`,
+  `audit/0003`; no data changes). Email stays **off** until you add the lines in
+  [email testing](email-testing.md#2-point-the-app-at-mailpit) to `.env`.
 - **Only once**, if you exported payroll with a version from before the pay period registers
   (Change 8): `uv run python manage.py build_registers` (safe to repeat; see
   [payroll run](payroll-run.md#registers-for-older-exports)).

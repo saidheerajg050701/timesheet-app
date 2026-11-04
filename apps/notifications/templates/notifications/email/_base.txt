@@ -1,0 +1,8 @@
+{% autoescape off %}Hi {{ first_name }},
+
+{% block body %}{% endblock %}
+Open it: {{ link }}
+
+--
+This is an automated message from Timesheets. Please don't reply.
+{% endautoescape %}

@@ -1,0 +1,5 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ employee_name }} asked for a change to the timesheet for {{ week }} ({{ raised_at }}):
+  "{{ reason }}"
+
+Reject it, unlock the week for them, or edit it directly from the request.
+{% endblock %}

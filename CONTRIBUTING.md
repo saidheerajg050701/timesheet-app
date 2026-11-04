@@ -7,16 +7,16 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 
 ## How a change is made
 
-1. **One change at a time.** Describe the change; it gets a name (Change 13, Refactor R4, …).
+1. **One change at a time.** Describe the change; it gets a name (Change 14, Refactor R4, …).
 2. **Plan first.** Before any code: explain how the app works today in that area, ask the open
    questions, and agree the plan. Rules that are unclear are asked about, never guessed.
-3. **Record the decisions.** Every new rule is a decision with the next number (**D-175**, …):
+3. **Record the decisions.** Every new rule is a decision with the next number (**D-176**, …):
    a new file in [docs/decisions/](docs/decisions/README.md) (copy the shape of the latest one;
-   file name padded, e.g. `D-175-short-title.md`) and a row in the index. A decision that changes
+   file name padded, e.g. `D-176-short-title.md`) and a row in the index. A decision that changes
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
-   (**T-271**, …): the test's docstring starts with its ID, and it gets a row in the table in
+   (**T-296**, …): the test's docstring starts with its ID, and it gets a row in the table in
    [docs/testing.md](docs/testing.md).
 6. **Update the docs**: the user guides and runbooks it affects, the
    [requirements](docs/requirements.md), [architecture](docs/architecture.md) if the structure
@@ -45,6 +45,9 @@ How changes are made to the Employee Timesheet App. This is a private project (s
   `COMPANY_TZ`; weeks and pay periods come from `apps/timesheets/services/calendar.py`, never
   `weekday()` arithmetic.
 - **Statuses** are `TextChoices`. **Money** is `Decimal`.
+- **Email** goes only through `apps/notifications`: a service calls an `events` hook inside its
+  transaction, and the email is sent after the commit, at most once (the email log key). Never
+  pay data in an email. Data-building commands run inside `suppressed()`.
 - **Front end:** Django templates, Bootstrap 5, HTMX and Chart.js from `static/vendor/`; no
   JavaScript build step. Each app keeps its templates in `apps/<app>/templates/<app>/` and its JS
   in `apps/<app>/static/<app>/`.
@@ -57,6 +60,8 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 - Never delete, flush or reset the databases. To start over, move them aside
   ([demo data](docs/runbooks/demo-data.md#start-over-with-fresh-demo-data)).
 - Never log, print or store a plain password.
+- Never point email at a mail server off this Mac or set `EMAIL_ALLOW_EXTERNAL=True` here: the
+  demo addresses are fake but their domain may be real (D-175).
 - If you change the example `DJANGO_SECRET_KEY` or `DEMO_PASSWORD` in `.env.example`, also update
   `apps/directory/checks.py` and `seed_demo`, which refuse those values.
 

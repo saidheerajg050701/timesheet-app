@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-175, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-176, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-174).
+and the guide write it (D-01 … D-175).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -185,3 +185,4 @@ and the guide write it (D-01 … D-174).
 | [D-172](D-172-demo-pay-and-budgets.md) | Demo pay and budgets | Data | Change 12 – Employee pay, project budgets and labour cost | Accepted |
 | [D-173](D-173-refactor-r1-the-code-layout.md) | Refactor R1 – the code layout | Layout | Refactor R1 – Code layout | Accepted |
 | [D-174](D-174-refactor-r2-own-apps-everything-in-apps.md) | Refactor R2 – own apps; everything in apps/ | Layout | Refactor R2 – Own apps; everything in apps/ | Accepted |
+| [D-175](D-175-change-13-email-notifications-local-only.md) | Change 13 – email notifications, local only | Notifications | Change 13 – Email notifications | Accepted |

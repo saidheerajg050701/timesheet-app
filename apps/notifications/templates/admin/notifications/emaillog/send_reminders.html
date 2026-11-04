@@ -1,0 +1,25 @@
+{% extends "admin/notifications/emaillog/_page.html" %}
+{% block content %}
+<p>The Friday reminder for the week of <strong>{{ week }}</strong>, to the people who must submit it{% if run.audience == "all" %} (everyone: REMINDER_AUDIENCE=all){% else %} and haven't yet{% endif %}. Each person gets it at most once per week, however often it is sent. Sending is recorded in the audit log.</p>
+{% if not enabled %}
+  <p class="errornote" id="notifications-off">Notifications are off: set <code>NOTIFICATIONS_ENABLED=True</code> in .env and restart the app to send.</p>
+{% endif %}
+{% if run.people %}
+  <table id="reminder-list">
+    <thead><tr><th>Employee</th><th>Email</th><th>Status</th><th>Hours entered</th><th>Will be</th></tr></thead>
+    <tbody>
+    {% for c in run.people %}
+      <tr><td>{{ c.employee.first_name }} {{ c.employee.last_name }}</td><td>{{ c.employee.email }}</td><td>{{ c.status_label }}</td><td>{{ c.entered_hours }}</td><td>{{ c.outcome }}{% if c.outcome == "skipped" and not c.has_account %} — no login account{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p id="reminder-none">Nobody needs a reminder for this week: everyone has submitted, or the Saturday 12:00 PM deadline has passed.</p>
+{% endif %}
+{% if enabled and sendable %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="submit-row"><input type="submit" value="Send {{ sendable }} reminder{{ sendable|pluralize }} now" class="default" id="send-now"></div>
+  </form>
+{% endif %}
+{% endblock %}

@@ -3,6 +3,7 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from apps.notifications.services.switch import suppressed
 from apps.payroll.services.sync import sync_payroll_report
 
 
@@ -13,7 +14,8 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args, **options):
-        result = sync_payroll_report(at=timezone.now())
+        with suppressed():  # repairing payroll never emails anyone (D-175)
+            result = sync_payroll_report(at=timezone.now())
         self.stdout.write(
             self.style.SUCCESS(
                 f"Payroll in sync: {result.published} record(s) published, "

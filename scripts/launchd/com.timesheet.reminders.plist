@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Friday timesheet reminder (Change 13, D-175): every Friday at 09:00 (REMINDER_TIME) this Mac
+  runs the send_timesheet_reminders command (scheduled mode) in ~/Documents/timesheet-app. If the Mac is
+  asleep or off at 09:00, macOS runs it when it wakes; the command still sends only until the
+  Saturday 12:00 deadline, and each person gets it at most once per week. Output is appended to
+  ~/Library/Logs/timesheet-reminders.log.
+
+  Install, check, run once and remove: README.md → Email notifications. If you change
+  REMINDER_TIME in .env, change Hour and Minute below to match.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.timesheet.reminders</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-lc</string>
+        <string>cd "$HOME/Documents/timesheet-app" &amp;&amp; uv run python manage.py send_timesheet_reminders --scheduled &gt;&gt; "$HOME/Library/Logs/timesheet-reminders.log" 2&gt;&amp;1</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Weekday</key>
+        <integer>5</integer>
+        <key>Hour</key>
+        <integer>9</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>RunAtLoad</key>
+    <false/>
+</dict>
+</plist>

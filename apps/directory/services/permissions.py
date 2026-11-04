@@ -88,6 +88,16 @@ def can_approve(viewer, target):
     return viewer.is_admin
 
 
+def approvers_for(target):
+    """Everyone for whom can_approve(…, target) is true and who can act: the direct manager, or
+    every ACTIVE admin except the target for someone with no manager — HR for the CEO (D-11).
+    Who gets the approver's emails (D-175)."""
+    if target.manager_id is not None:
+        return [target.manager]
+    admins = Employee.objects.filter(is_admin=True, status=Employee.Status.ACTIVE)
+    return list(admins.exclude(pk=target.pk).order_by("employee_code"))
+
+
 def can_edit(viewer, target):
     """Who may change the target's timesheets: the employee, or their approver (B.3).
 

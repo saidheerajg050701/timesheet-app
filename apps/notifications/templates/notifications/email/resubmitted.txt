@@ -1,0 +1,12 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ employee_name }} edited and resubmitted the timesheet for {{ week }} at {{ submitted_at }}.
+{% if answers %}
+{% if answers.by_rejection %}It answers the rejection by {{ answers.who }}:
+  "{{ answers.reason }}"
+{% else %}It answers the change request unlocked by {{ answers.who }}:
+  Reason: "{{ answers.reason }}"{% if answers.note %}
+  Note: "{{ answers.note }}"{% endif %}
+{% endif %}{% endif %}
+What changed:
+{% include "notifications/email/_changes.txt" %}
+Now: {{ worked }} worked, {{ leave }} leave, {{ total }} in total.
+{% endblock %}

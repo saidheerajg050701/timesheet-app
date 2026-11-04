@@ -52,6 +52,21 @@ Every step is in the audit log. Changing a week of an **approved** period puts t
 to pending (approve it again) and supersedes its payroll record; if it was already paid, payroll
 pays the difference in the next register.
 
+## Emails you get
+
+Emails are sent only when the app's owner has turned them on (`NOTIFICATIONS_ENABLED`); on this app they stay on this computer (the Terminal or the Mailpit test inbox). For each person you approve (your direct reports; as an admin, also people with no
+manager, such as the CEO):
+
+| Email | When |
+|---|---|
+| **… submitted the timesheet for …** | they submitted a week: worked, leave, total, late flag, a link to Approvals |
+| **… edited and resubmitted the timesheet for …** | they resubmitted a week you unlocked or rejected: hours **before → after** per day and per row (project-task or category), and the change request or rejection comment it answers |
+| **… asked for a change to the week of …** | they raised a change request: the reason and a link to it |
+
+Your own timesheet emails (reminder, submitted, approved, …) are in the
+[employee guide](employee.md#emails-you-get). Approving, rejecting, unlocking and editing send the
+employee an email; nothing is sent if the action is refused.
+
 ## Team
 
 **Team** (`/team/`) shows the people under you (admins: everyone). Filters: whole tree or direct

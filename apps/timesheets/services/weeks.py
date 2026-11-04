@@ -79,10 +79,11 @@ def save_week(employee, week_start, entries, *, now, submit=False):
                 after={"entries": after},
             )
         if submit:
+            reopened = sheet.status == Timesheet.Status.REOPENED  # by an unlock or a rejection
             mark_submitted(sheet, now, state.deadline)
             approvals.period_resubmitted(employee, week_start, at=now)  # D-60
             summary = summarize(entries, employee, week_start)
-            record(
+            audit_row = record(
                 AuditLog.Action.SUBMIT,
                 "Timesheet",
                 sheet.pk,
@@ -97,6 +98,7 @@ def save_week(employee, week_start, entries, *, now, submit=False):
                     "leave_minutes": summary.leave,
                 },
             )
+            approvals.notifications().week_submitted(audit_row, resubmitted=reopened)
     return sheet
 
 

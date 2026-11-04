@@ -34,6 +34,24 @@ BUDGET_AT_RISK_PERCENT = env.int("BUDGET_AT_RISK_PERCENT", default=80)
 BUDGET_OVER_PERCENT = env.int("BUDGET_OVER_PERCENT", default=100)
 DEMO_PASSWORD = env("DEMO_PASSWORD", default="")
 
+# Email notifications (Change 13, D-175): off unless NOTIFICATIONS_ENABLED=True. By default an
+# email is only printed in the Terminal (console); Mailpit on this Mac is EMAIL_BACKEND=smtp with
+# EMAIL_HOST=localhost and EMAIL_PORT=1025. While EMAIL_LOCAL_ONLY is on, any other mail server
+# is refused unless EMAIL_ALLOW_EXTERNAL=True (notifications/services/safety.py).
+NOTIFICATIONS_ENABLED = env.bool("NOTIFICATIONS_ENABLED", default=False)
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=5)  # seconds; a mail server never holds a page
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default=f"timesheets{COMPANY_EMAIL_DOMAIN}")
+SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000")  # the links in emails
+# The Friday reminder: from this time company time until the Saturday 12:00 deadline, to the
+# people who haven't submitted ("unsubmitted") or to everyone who must submit ("all").
+REMINDER_TIME = time.fromisoformat(env("REMINDER_TIME", default="09:00"))
+REMINDER_AUDIENCE = env("REMINDER_AUDIENCE", default="unsubmitted")
+EMAIL_LOCAL_ONLY = True  # this Mac only; production.py turns it off
+EMAIL_ALLOW_EXTERNAL = env.bool("EMAIL_ALLOW_EXTERNAL", default=False)
+
 INSTALLED_APPS = [
     # "directory" comes before django.contrib.auth so its createsuperuser command
     # (employee_code flow, D-02) replaces Django's built-in one.
@@ -52,6 +70,7 @@ INSTALLED_APPS = [
     "apps.payroll",
     "apps.analytics",
     "apps.reports",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [

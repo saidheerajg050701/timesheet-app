@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from apps.directory.services.demo import DemoDataExists, seed_demo
+from apps.notifications.services.switch import suppressed
 
 EXAMPLE_DEMO_PASSWORD = "choose-a-strong-demo-password"  # the value in .env.example (D-146)
 
@@ -35,7 +36,8 @@ class Command(BaseCommand):
         except ValidationError as exc:  # messages never contain the password itself
             raise CommandError("DEMO_PASSWORD is not allowed: " + " ".join(exc.messages)) from None
         try:
-            summary = seed_demo(now=timezone.now(), password=password, large=options["large"])
+            with suppressed():  # building the demo company never emails anyone (D-175)
+                summary = seed_demo(now=timezone.now(), password=password, large=options["large"])
         except DemoDataExists as exc:
             raise CommandError(str(exc)) from None
         self.stdout.write(self.style.SUCCESS("Demo company created:"))

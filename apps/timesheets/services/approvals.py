@@ -42,6 +42,15 @@ def supersede_payroll_week(timesheet, *, actor, at):
     supersede_after_commit(timesheet, actor=actor, at=at)
 
 
+def notifications():
+    """Email hooks (Change 13, D-175): notifications/services/events.py, looked up on use because
+    notifications builds on this app. Each hook only queues its email to be sent after the
+    current transaction commits."""
+    from apps.notifications.services import events
+
+    return events
+
+
 def reset_approval(employee, period_start, *, actor, change_request=None, at):
     """An approved period goes back to PENDING; its approved weeks back to SUBMITTED.
 
@@ -98,7 +107,7 @@ def unlock_week(timesheet, *, actor, change_request=None, at):
         timesheet.status = Timesheet.Status.REOPENED
         timesheet.reopen_until = reopen_until_for(timesheet.week_start, at)
         timesheet.save(update_fields=["status", "reopen_until"])
-        record(
+        audit_row = record(
             AuditLog.Action.UNLOCK,
             "Timesheet",
             timesheet.pk,
@@ -107,6 +116,7 @@ def unlock_week(timesheet, *, actor, change_request=None, at):
             after={"status": timesheet.status, "reopen_until": timesheet.reopen_until},
             change_request=change_request,
         )
+        notifications().week_unlocked(audit_row)
     return timesheet
 
 
@@ -417,7 +427,7 @@ def approve_period(viewer, employee, period_start, *, now, confirm_unsubmitted=F
         }
         if unsubmitted:
             after["not_submitted_by_employee"] = unsubmitted
-        record(
+        audit_row = record(
             AuditLog.Action.APPROVE,
             "PeriodApproval",
             approval.pk,
@@ -427,6 +437,7 @@ def approve_period(viewer, employee, period_start, *, now, confirm_unsubmitted=F
             at=now,  # the decision time, as PeriodApproval.decided_at
         )
         publish_payroll_period(approval, actor=viewer, at=now)
+        notifications().period_approved(audit_row)
     return approval
 
 
@@ -458,7 +469,7 @@ def reject_period(viewer, employee, period_start, comment, *, now):
                 sheet.manager_note = comment
                 sheet.save(update_fields=["status", "reopen_until", "manager_note"])
                 reopened[sheet.week_start.isoformat()] = sheet.reopen_until
-        record(
+        audit_row = record(
             AuditLog.Action.REJECT,
             "PeriodApproval",
             approval.pk,
@@ -466,6 +477,7 @@ def reject_period(viewer, employee, period_start, comment, *, now):
             before=before,
             after={"status": approval.status, "comment": comment, "reopen_until": reopened},
         )
+        notifications().period_rejected(audit_row)
     return approval
 
 

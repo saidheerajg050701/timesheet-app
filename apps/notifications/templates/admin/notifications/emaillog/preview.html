@@ -1,0 +1,16 @@
+{% extends "admin/notifications/emaillog/_page.html" %}
+{% block content %}
+<p>Every email the app sends, filled with made-up names. Nothing is saved or sent from this page.</p>
+<form method="get" id="preview-kind">
+  <label for="kind">Email:</label>
+  <select name="kind" id="kind" onchange="this.form.submit()">
+    {% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <noscript><input type="submit" value="Show"></noscript>
+</form>
+<h2 id="preview-subject">Subject: {{ subject }}</h2>
+<h3>HTML version</h3>
+<iframe title="HTML version" srcdoc="{{ html|force_escape }}" sandbox="" style="width:100%;max-width:640px;height:560px;border:1px solid #ccc;background:#fff"></iframe>
+<h3>Plain-text version</h3>
+<pre id="preview-text" style="white-space:pre-wrap;max-width:640px">{{ text|force_escape }}</pre>
+{% endblock %}

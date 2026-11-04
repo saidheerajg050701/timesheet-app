@@ -12,6 +12,7 @@ Decisions are linked as D-xx ([index](decisions/README.md)); a decision wins ove
 - [Permissions](#permissions)
 - [Timesheet status flow](#timesheet-status-flow)
 - [Payroll: append-only by design](#payroll-append-only-by-design)
+- [Notifications (email)](#notifications-email)
 - [Data model](#data-model)
 - [Pages](#pages)
 - [Settings and configuration](#settings-and-configuration)
@@ -57,6 +58,7 @@ Every app lives in `apps/` and is imported as `apps.<app>`; its **label** is the
 | `audit` | The audit log (who did what, before/after) | `services/log.py` |
 | `analytics` | Personal Dashboard and Team pages (no tables) | `services/metrics.py`, `services/team.py` |
 | `reports` | Reports → Project hours and Project budget, with Excel/CSV downloads (no tables) | `services/project_report/`, `services/project_costs.py`, `services/report_files.py`, `services/cost_files.py` |
+| `notifications` | Email: the nine emails and their templates, the email log, the Friday reminder, the mail-safety rules | `services/events.py`, `services/send.py`, `services/messages.py`, `services/reminders.py`, `services/safety.py`, `services/switch.py`, `checks.py` |
 
 ```mermaid
 flowchart TD
@@ -69,6 +71,9 @@ flowchart TD
     timesheets --> projects
     projects -- "TimeEntry: is a project in use?" --> timesheets
     timesheets -. "after-commit hooks only" .-> payroll
+    timesheets -. "email hooks only" .-> notifications
+    notifications --> timesheets
+    notifications --> directory
     timesheets --> directory
     payroll --> directory
     compensation --> directory
@@ -80,7 +85,8 @@ An arrow means "imports from"; the main ones are shown. Every app writes audit r
 `apps/audit/services/log.py`, and the demo seed (`apps/directory/services/demo/`) uses every app.
 `timesheets` calls payroll only through two hooks (`publish_after_commit`,
 `supersede_after_commit`, imported inside the functions that use them) so that payroll depends on
-timesheets and not the other way round. Site-wide pieces stay outside the apps:
+timesheets and not the other way round; it calls notifications the same way, through
+`approvals.notifications()`. Site-wide pieces stay outside the apps:
 `config/` (settings, URLs), `templates/` (base page, error pages, login, shared includes) and
 `static/` (`css/theme.css` and the vendored libraries).
 
@@ -92,7 +98,7 @@ over or moved on its own (FR-11, [D-65](decisions/D-065-two-databases-fixed-orde
 ```mermaid
 flowchart LR
     subgraph default["db.sqlite3 (alias: default)"]
-        d1[directory · timesheets · projects<br/>compensation · audit · axes · auth · sessions]
+        d1[directory · timesheets · projects<br/>compensation · audit · notifications<br/>axes · auth · sessions]
     end
     subgraph payroll["payroll.sqlite3 (alias: payroll)"]
         p1[PayrollWeek · PayrollAdjustment<br/>PayrollRegister · PayrollRegisterLine]
@@ -161,6 +167,7 @@ a service, render. One rule lives in one place; for example:
 | Pay in force and labour cost | `apps/compensation/services/pay.py` (`record_on`, `labour_cost`) |
 | Report numbers | `apps/reports/services/project_report/` (hours) and `apps/reports/services/project_costs.py` (money) |
 | Audit rows | `apps/audit/services/log.py` (`record`, `build`) |
+| Emails: who gets what, once, after commit, never off this Mac | `apps/notifications/services/` (`events.py`, `send.py`, `messages.py`, `reminders.py`, `safety.py`); the approver(s): `permissions.approvers_for` |
 
 Every manager, admin and payroll action writes an `AuditLog` row; actions by the app itself use
 `system_actor` instead of `actor` ([D-14](decisions/D-014-auditlog-actor-becomes-nullable-plus-a-new.md)). Large services are packages whose `__init__.py`
@@ -197,6 +204,7 @@ specification).
 | 22 | `project_report(viewer, params, now)` → the one ProjectReport the page, the Excel and the CSV use (D-160–D-164): `read_filters` (period → whole Sunday–Saturday weeks with calendar.py, projects, Hours, scope, group), `report_people` (own hours, or the viewer + tree / direct reports / one manager's group via `manager_map` / `reporting_tree_ids`; 403 outside), `build_report` (project hours, non-project time, total time, by project / task / project × task / week / team / manager with roll-up, By employee with 0.00 notes, the Detail); `report_files.workbook` / `detail_csv` / `file_name` / `audit_download` (layout only; `safe_cell`) | `apps/reports/services/project_report/` (constants, filters, scope, rows, aggregate, queries), `apps/reports/services/report_files.py` |
 | 23 | `suggested_hourly(salary)` (÷ 2,080, half-up to cents), `labour_cost(minutes, rate)` (hours × rate, cents), `rate_index(ids)` / `record_on(records, day)` (the pay in force: latest effective_from ≤ day, newest for a tie), `check_pay`, `add_pay` (audited) — the only pay rules (D-166); `pay_import.export_pay` / `import_pay` (D-167) | `apps/compensation/services/pay.py`, `apps/compensation/services/pay_import.py` |
 | 24 | `project_costs(viewer, params, now)` → the one CostReport the Project budget page, the costs Excel and CSV use: the Project hours report with Approved only (`everyone` for payroll and admins), each Project-work entry priced, per-project budget figures from the whole project's approved cost since costs_from, breakdowns, Rate missing; `budget_status(budget, cost)` with BUDGET_AT_RISK_PERCENT / BUDGET_OVER_PERCENT; `cost_files.workbook` / `detail_csv` (layout only) | `apps/reports/services/project_costs.py`, `apps/reports/services/cost_files.py` |
+| 25 | `events.*` (one hook per action: `week_submitted`, `period_approved`, `period_rejected`, `week_unlocked`, `change_request_raised`, `week_edited`) → `send.queue` (after commit, only while `switch.enabled()`); `send.deliver(email)` → SENT / SKIPPED / FAILED / already sent, at most once per key; `messages.*_emails(audit_pk)` (recipients, subject, text + HTML); `reminders.candidates` / `send_reminders`; `safety.recipient_problem` / `transport_problem`; `permissions.approvers_for` (D-175) | `apps/notifications/services/`, `apps/directory/services/permissions.py` |
 
 ## Permissions
 
@@ -288,6 +296,44 @@ flowchart TD
 - Pay amounts (salaries, rates) are **not** payroll records: they live in `compensation` and are
   used only for project costs ([D-169](decisions/D-169-cost-rules.md)).
 
+## Notifications (email)
+
+Nine emails tell people what happened: the Friday reminder, Submitted, Team member submitted,
+Edited and resubmitted, Approved, Rejected, Unlocked, Change request raised and Edited by your
+manager (FR-14, [D-175](decisions/D-175-change-13-email-notifications-local-only.md)). The timesheet services decide; email follows — the same
+shape as payroll:
+
+```mermaid
+sequenceDiagram
+    participant S as timesheets service<br/>(e.g. approve_period)
+    participant DB as db.sqlite3
+    participant E as notifications<br/>events · send · messages
+    participant M as mail backend<br/>(Terminal or Mailpit)
+    S->>DB: save the action + its audit row (one transaction)
+    S->>E: hook: queue the email (transaction.on_commit)
+    DB-->>E: committed (a rollback drops the queued email)
+    E->>DB: read the audit row; EmailLog row per recipient (unique key)
+    alt key already sent
+        E-->>E: skip (never twice)
+    else not a company address / inactive / no login
+        E->>DB: SKIPPED + why
+    else
+        E->>M: send (text + HTML, 5 s timeout)
+        E->>DB: SENT, or FAILED + the error (the action stands)
+    end
+```
+
+- **Switches:** `NOTIFICATIONS_ENABLED` (off by default); `switch.suppressed()` around
+  `seed_demo`, `import_employees`, `sync_payroll` and `build_registers`; tests run with mail off
+  unless they use the `mail_on` fixture.
+- **Never off this Mac:** while `EMAIL_LOCAL_ONLY` is on (local and test settings) only the
+  console, test, file and dummy backends or SMTP on `localhost` / `127.0.0.1` (Mailpit) are
+  allowed; anything else stops the app (system check `notifications.E001`) and is refused again
+  at send time, unless `EMAIL_ALLOW_EXTERNAL=True`.
+- **The reminder** is `manage.py send_timesheet_reminders` (also Admin → Email logs → Send
+  reminders now), run on Fridays by `scripts/launchd/com.timesheet.reminders.plist`; each run is
+  audited (action NOTIFY).
+
 ## Data model
 
 Main database (`db.sqlite3`):
@@ -304,6 +350,7 @@ Main database (`db.sqlite3`):
 | timesheets | `ChangeRequest` | a request to change a week: OPEN / REJECTED / UNLOCKED / EDITED |
 | compensation | `PayRecord` | pay history, append-only: SALARIED or HOURLY, salary, hourly rate, effective from; table `directory_payrecord` ([D-166](decisions/D-166-employee-pay-is-history.md)) |
 | audit | `AuditLog` | action, entity, actor or system actor, before/after, linked change request |
+| notifications | `EmailLog` | one row per email per recipient: kind, unique key, recipient, subject, related week / pay period / change request, status QUEUED / SENT / SKIPPED / FAILED, error, created and sent times ([D-175](decisions/D-175-change-13-email-notifications-local-only.md)) |
 
 Payroll database (`payroll.sqlite3`): `PayrollWeek` (one live record per employee and week;
 versions), `PayrollAdjustment`, `PayrollRegister` and `PayrollRegisterLine` — all append-only.
@@ -326,7 +373,7 @@ moments are stored in UTC and shown in company time; money is `Decimal`, never f
 | `/reports/project-hours/` (+ `excel/`, `csv/`) | everyone (own); managers (tree); admins (all) | Project hours report |
 | `/reports/project-budget/` (+ `excel/`, `csv/`) | managers, payroll, admins | Project budget and labour cost |
 | `/payroll/`, `/payroll/periods/<period>/` (+ `finalize/`, `paid/`, `register.csv`, `detail.csv`), `/payroll/registers.csv`, `/payroll/pending/` (+ `.csv`), `/payroll/corrections/`, `/payroll/batches/<batch>.csv` | payroll, admins | registers, downloads, who is pending, corrections |
-| `/admin/` | admins | Django Admin; projects and tasks under **Projects**; pay on each employee (`/admin/directory/employee/<id>/pay/`) |
+| `/admin/` | admins | Django Admin; projects and tasks under **Projects**; pay on each employee (`/admin/directory/employee/<id>/pay/`); the read-only **Email logs** (`/admin/notifications/emaillog/`, + `send-reminders/`, `preview/`) |
 
 HTMX helpers (not pages): `…/row/`, `…/rows/`, `…/totals/`, `…/projects/` under each week editor,
 and `/reports/projects/` (the report's project search).
@@ -349,6 +396,12 @@ Settings are a package ([D-173](decisions/D-173-refactor-r1-the-code-layout.md))
 | `APPROVAL_DEADLINE_DAYS`, `APPROVAL_DEADLINE_TIME` | managers approve by this many days after a period ends, at this time ([D-133](decisions/D-133-approval-deadline-and-ready.md)) | `2`, `12:00` (Monday noon) |
 | `BUDGET_AT_RISK_PERCENT`, `BUDGET_OVER_PERCENT` | budget status thresholds ([D-169](decisions/D-169-cost-rules.md)) | `80`, `100` |
 | `DEMO_PASSWORD` | password of every `seed_demo` account; the example value is refused ([D-146](decisions/D-146-seed-demo-refuses-the-example-demo-password.md)) | — |
+| `NOTIFICATIONS_ENABLED` | send the emails at all ([D-175](decisions/D-175-change-13-email-notifications-local-only.md)) | `False` |
+| `EMAIL_BACKEND` | where email goes: the Terminal, or `django.core.mail.backends.smtp.EmailBackend` for Mailpit | `django.core.mail.backends.console.EmailBackend` |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_TIMEOUT` | the mail server (only this Mac) and how long to wait for it | `localhost`, `1025`, `5` |
+| `EMAIL_ALLOW_EXTERNAL` | allow a mail server off this Mac — leave `False` | `False` |
+| `DEFAULT_FROM_EMAIL`, `SITE_URL` | the sender, and the start of the links in emails | `timesheets@yourcompany.com`, `http://127.0.0.1:8000` |
+| `REMINDER_TIME`, `REMINDER_AUDIENCE` | the Friday reminder's time (company time) and who gets it: `unsubmitted` or `all` | `09:00`, `unsubmitted` |
 
 ## Folder layout
 
@@ -360,11 +413,13 @@ config/
 apps/             the Django apps, imported as apps.<app>; business rules in each app's
                   services/; each app has its own templates/<app>/ and static/<app>/
   directory/  timesheets/  projects/  compensation/  payroll/  audit/  analytics/  reports/
+  notifications/
 templates/        site-wide pages: base, errors, login, shared includes (status badge, fields)
 static/           css/theme.css · vendor/ (Bootstrap 5, HTMX, Chart.js — no JS build step)
 data/             employees_core.csv (the 13 core demo people)
 tests/            conftest.py · factories.py · <app>/unit/ · <app>/integration/ · site/ · e2e/
 scripts/          test_all.sh · doctor.sh · visual_review/ (screenshots)
+                  · launchd/com.timesheet.reminders.plist (the Friday reminder schedule)
 docs/             this documentation
 Makefile          everyday commands (make help)
 ```
@@ -383,4 +438,5 @@ Python 3.13 (managed by uv), Django 5.2 LTS, two SQLite databases, django-enviro
 (`argon2-cffi`) password hashing, django-axes (login lockout), Faker (demo data), openpyxl (Excel
 downloads); Django templates + Bootstrap 5 + HTMX + Chart.js (saved locally, no build step);
 pytest, pytest-django, factory_boy, time-machine, pytest-cov and Playwright for tests; Ruff for
-lint. Notifications are out of scope for version 1.
+lint. Email uses Django's own mail framework (no extra package); Mailpit, installed separately,
+is the local test inbox.

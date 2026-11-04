@@ -1,0 +1,8 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px"><strong>{{ approver_name }}</strong> rejected your pay period <strong>{{ period }}</strong>. Their comment:</p>
+<p style="margin:0 0 12px;padding:8px 12px;background:#f4f5f7;border-left:3px solid #9aa5b1;white-space:pre-line">{{ comment }}</p>
+<p style="margin:0 0 12px">Fix the week(s) and submit again:</p>
+<ul style="margin:0 0 12px;padding-left:20px">{% for w in weeks %}<li>{{ w.range }}: open until <strong>{{ w.until }}</strong></li>{% endfor %}</ul>
+{% endblock %}
+{% block button %}Open my timesheet{% endblock %}

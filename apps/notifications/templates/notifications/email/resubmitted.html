@@ -1,0 +1,12 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px"><strong>{{ employee_name }}</strong> edited and resubmitted the timesheet for <strong>{{ week }}</strong> at {{ submitted_at }}.</p>
+{% if answers %}{% if answers.by_rejection %}<p style="margin:0 0 12px">It answers the rejection by {{ answers.who }}:</p>
+<p style="margin:0 0 12px;padding:8px 12px;background:#f4f5f7;border-left:3px solid #9aa5b1;white-space:pre-line">{{ answers.reason }}</p>
+{% else %}<p style="margin:0 0 12px">It answers the change request unlocked by {{ answers.who }}:</p>
+<p style="margin:0 0 12px;padding:8px 12px;background:#f4f5f7;border-left:3px solid #9aa5b1;white-space:pre-line">{{ answers.reason }}{% if answers.note %}<br><em>Note: {{ answers.note }}</em>{% endif %}</p>{% endif %}{% endif %}
+<p style="margin:0 0 8px;font-weight:600">What changed</p>
+{% include "notifications/email/_changes.html" %}
+<p style="margin:0 0 12px">Now: {{ worked }} worked, {{ leave }} leave, {{ total }} in total.</p>
+{% endblock %}
+{% block button %}Open in Approvals{% endblock %}

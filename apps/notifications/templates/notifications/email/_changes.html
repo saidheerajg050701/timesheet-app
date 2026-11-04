@@ -1,0 +1,9 @@
+{% if unchanged %}<p style="margin:0 0 12px">No hours changed.</p>{% else %}
+<table role="presentation" style="border-collapse:collapse;width:100%;margin:0 0 12px;font-size:14px">
+  <tr><th style="text-align:left;border-bottom:1px solid #dde1e6;padding:4px 0">Day</th><th style="text-align:right;border-bottom:1px solid #dde1e6;padding:4px 0">Before</th><th style="text-align:right;border-bottom:1px solid #dde1e6;padding:4px 0">After</th></tr>
+  {% for c in days %}<tr><td style="padding:4px 0">{{ c.label }}</td><td style="text-align:right;padding:4px 0">{{ c.before }}</td><td style="text-align:right;padding:4px 0">{{ c.after }}</td></tr>{% endfor %}
+</table>
+<table role="presentation" style="border-collapse:collapse;width:100%;margin:0 0 12px;font-size:14px">
+  <tr><th style="text-align:left;border-bottom:1px solid #dde1e6;padding:4px 0">Row</th><th style="text-align:right;border-bottom:1px solid #dde1e6;padding:4px 0">Before</th><th style="text-align:right;border-bottom:1px solid #dde1e6;padding:4px 0">After</th></tr>
+  {% for c in rows %}<tr><td style="padding:4px 0">{{ c.label }}</td><td style="text-align:right;padding:4px 0">{{ c.before }}</td><td style="text-align:right;padding:4px 0">{{ c.after }}</td></tr>{% endfor %}
+</table>{% endif %}

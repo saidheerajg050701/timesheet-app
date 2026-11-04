@@ -9,6 +9,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.directory.services.importer import EmployeeImportError, import_employees, read_csv
+from apps.notifications.services.switch import suppressed
 
 
 class Command(BaseCommand):
@@ -23,7 +24,8 @@ class Command(BaseCommand):
             raise CommandError(f"File not found: {path}")
         columns, rows = read_csv(path.read_text(encoding="utf-8-sig"))  # utf-8-sig: Excel
         try:
-            result = import_employees(rows, columns=columns, system_actor="import_employees")
+            with suppressed():  # never emails anyone (D-175)
+                result = import_employees(rows, columns=columns, system_actor="import_employees")
         except EmployeeImportError as exc:
             for error in exc.errors:
                 self.stderr.write(error)

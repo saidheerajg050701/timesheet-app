@@ -1,13 +1,13 @@
 # Requirements
 
-What the app must do, as it works today (after Change 12 and Refactor R2). The detailed rules
+What the app must do, as it works today (after Change 13). The detailed rules
 are the decisions in [decisions/](decisions/README.md) — **a decision file wins over this page**.
 How it is built: [architecture.md](architecture.md). How it is tested: [testing.md](testing.md).
 How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD_GUIDE.md).
 
 - [Defaults](#defaults)
 - [Roles and permissions](#roles-and-permissions)
-- [Features](#features) — FR-1 … FR-13
+- [Features](#features) — FR-1 … FR-14
 - [Timesheet status flow](#timesheet-status-flow)
 - [Quality rules](#quality-rules)
 - [Out of scope for version 1](#out-of-scope-for-version-1)
@@ -21,7 +21,7 @@ How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD
 | 1 | Tech stack | Python + Django ([architecture](architecture.md#tech-stack)) | Decided |
 | 2 | Company email domain | `@yourcompany.com` — `.env` → `COMPANY_EMAIL_DOMAIN` | Decided |
 | 3 | Demo data | ~50 fake employees, most with accounts and history ([demo data](runbooks/demo-data.md)) | Decided |
-| 4 | Notifications | **Not in version 1** | Decided |
+| 4 | Notifications | **Email, on this Mac only** (Change 13): off until `NOTIFICATIONS_ENABLED=True`; printed in the Terminal or delivered to Mailpit; no other mail server ([FR-14](#fr-14-email-notifications), [D-175](decisions/D-175-change-13-email-notifications-local-only.md)) | Decided |
 | 5 | Payroll data | Approved hours per week copied to a **separate payroll database**, seen only by Payroll and Admin | Decided |
 | 6 | Password storage | **Argon2** one-way hashing | Decided |
 | 7 | Testing | Automated tests for every change, plus browser tests ([testing](testing.md)) | Decided |
@@ -58,6 +58,8 @@ All `.env` settings: [architecture → Settings and configuration](architecture.
 | Manage employees, teams, projects, tasks, budgets; read the audit log (Django Admin) | — | — | — | ✅ |
 | **Employee pay** — salaries, pay types, history, Pay CSV ([D-167](decisions/D-167-only-admins-see-or-change-pay.md)) | — | — | — | ✅ only |
 | Reports → Project budget: labour cost, budget vs cost, per-person hourly rate and cost ([D-170](decisions/D-170-reports-project-budget-who-sees-what.md)) | — | ✅ own + tree (never salaries) | ✅ everyone (view only) | ✅ everyone |
+| Email log (read-only), Send reminders now, Preview emails ([FR-14](#fr-14-email-notifications)) | — | — | — | ✅ |
+| Receives emails ([FR-14](#fr-14-email-notifications)) | ✅ own weeks and periods | ✅ + their people's submissions and change requests | ✅ own | ✅ + people with no manager |
 
 - **Manager** is automatic: anyone with at least one person reporting to them.
 - **Payroll** is the `is_payroll` flag on the employee; **Admin** is the `is_admin` flag.
@@ -261,6 +263,40 @@ admins (everyone).
 - **Downloads:** Costs Excel / CSV and, separately, Hours Excel / CSV (the Project hours report
   with Approved); each is audited.
 
+### FR-14 Email notifications
+Rules: [D-175](decisions/D-175-change-13-email-notifications-local-only.md). Off until `NOTIFICATIONS_ENABLED=True`.
+1. **Nine emails**, plain text + HTML, first-name greeting, week dates, company-time times, a
+   link to the page, an "automated message" footer, **no pay or cost data**:
+   - **Friday reminder** to each active employee with a login who must submit the current week
+     (employed on a weekday of it) and hasn't (Not started, Draft, Reopened): the Saturday
+     12:00 PM deadline and hours entered vs expected. `REMINDER_AUDIENCE=all` reminds everyone
+     who must submit it. Once per person per week.
+   - **Submitted** to the employee (week, hours worked, leave, submitted at, late) and **Team
+     member submitted** to the approver — the direct manager, or the admins for someone with no
+     manager (HR for the CEO).
+   - **Edited and resubmitted** to the approver instead, when an unlocked or rejected week is
+     submitted again: hours before → after per day and row, and the change request or
+     rejection comment it answers.
+   - **Approved** to the employee (both weeks, total, approver, time; also bulk and HR for the
+     CEO; a locked week approved without a submission says so), **Rejected** (the comment,
+     open until when), **Unlocked** (open until when, the note), **Change request raised** (to
+     the approver) and **Edited by your manager** (Edit directly or the edit from Approvals,
+     hours before → after).
+2. **Only after the action is saved, at most once:** emails are queued until the action's
+   transaction commits; an action that fails or rolls back sends nothing; every email per
+   recipient is logged with a fixed key and never sent twice (a failed one may be retried); a
+   mail error is logged and never blocks or undoes the action; 5-second timeout.
+3. **Safety:** only addresses ending in `COMPANY_EMAIL_DOMAIN`, of active employees; on this Mac
+   only the Terminal (default) or a mail server on `localhost` / `127.0.0.1` (Mailpit) — any
+   other is refused (the app won't start, `notifications.E001`) unless `EMAIL_ALLOW_EXTERNAL=True`.
+   `seed_demo`, `import_employees`, `sync_payroll` and `build_registers` never email.
+4. **Reminder command:** `manage.py send_timesheet_reminders [--dry-run] [--now "YYYY-MM-DD HH:MM"]
+   [--scheduled]`, audited (system actor `notifications`); a ready-made launchd schedule runs it
+   Fridays at `REMINDER_TIME` (09:00) until the Saturday deadline; `make reminders-dry-run`,
+   `make reminders`.
+5. **Admin (HR):** a read-only **Email log** (kind, recipient, subject, status SENT / SKIPPED /
+   FAILED with the reason), **Send reminders now** (audited) and **Preview emails**.
+
 ## Timesheet status flow
 
 | From | Event | To |
@@ -300,7 +336,8 @@ transaction as its `PeriodApproval` ([D-10](decisions/D-010-periodapproval-is-th
 ([D-99](decisions/D-099-known-limitations-of-version-1.md))
 - Runs on one computer with SQLite over plain HTTP: fine for one person or a trusted office
   network, not for the internet (no HTTPS, [D-97](decisions/D-097-manage-py-check-deploy-https-only-warnings.md)).
-- No notifications or email, so no "forgot password" link.
+- Email only on this Mac (the Terminal or Mailpit, FR-14): no real mail delivery, so no
+  "forgot password" link (HR resets passwords).
 - No holiday calendar and no delegated approvals.
 - One company time zone for all deadlines.
 - The payroll CSV is the app's own format, not a payroll provider's.

@@ -42,8 +42,8 @@ see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + 
 | For | Read |
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
-| **Running it** | [Setup and updating](docs/runbooks/setup.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-174)](docs/decisions/README.md) · [Testing (T-01 … T-270)](docs/testing.md) |
+| **Running it** | [Setup and updating](docs/runbooks/setup.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-175)](docs/decisions/README.md) · [Testing (T-01 … T-295)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data):
@@ -53,13 +53,69 @@ make test         # everything: lint, checks, tests with coverage, browser tests
 make test-fast    # unit + integration tests
 make backup       # back up both databases
 make migrate      # migrate both databases
+make reminders-dry-run   # who would get this week's timesheet reminder (sends nothing)
 ```
+
+## Email notifications
+
+The app can email a **Friday reminder** to people who haven't submitted their week, a
+**confirmation** when someone submits, a notice to their **manager** (submitted, or edited and
+resubmitted after an unlock or a rejection), and the **approved / rejected / unlocked / change
+request / edited by your manager** emails. Each is sent once, only after the action is saved;
+a mail problem never stops the action. Pay and costs never appear in an email. Full list and
+a step-by-step test: [Email testing](docs/runbooks/email-testing.md).
+
+**It is off until you turn it on, and it never leaves this Mac.** The demo addresses are fake,
+but `@yourcompany.com` may be a real domain on the internet, so:
+- only addresses ending in `COMPANY_EMAIL_DOMAIN`, of active employees, are emailed;
+- by default an email is only **printed in the Terminal** where the app runs;
+- the only mail server allowed is one on this Mac (`localhost` / `127.0.0.1`), i.e. **Mailpit**.
+  Any other server makes the app refuse to start (`notifications.E001`) and every send is
+  checked again — unless `EMAIL_ALLOW_EXTERNAL=True`, which you should never set here;
+- `seed_demo`, `import_employees`, `sync_payroll` and `build_registers` never send email.
+
+**Test it with Mailpit** (a pretend mail server with an inbox at http://localhost:8025):
+```bash
+brew install mailpit
+mailpit                                   # keep this window open
+```
+In `.env` set these four lines, then restart the app (`make run`):
+```
+NOTIFICATIONS_ENABLED=True
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=localhost
+EMAIL_PORT=1025
+```
+HR sees every email in **Admin → Email logs** (read-only), with **Send reminders now** and
+**Preview emails**.
+
+### The Friday schedule
+
+`scripts/launchd/com.timesheet.reminders.plist` runs the reminder every Friday at 09:00
+(`REMINDER_TIME`) while you are logged in on this Mac; if the Mac was asleep, it runs on
+waking, but only until the Saturday 12:00 PM deadline. Nothing is installed until you run:
+```bash
+# install
+mkdir -p ~/Library/LaunchAgents ~/Library/Logs
+cp scripts/launchd/com.timesheet.reminders.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.timesheet.reminders.plist
+# check that it is loaded
+launchctl print gui/$(id -u)/com.timesheet.reminders | head -20
+# run it once now (outside Friday 09:00 – Saturday 12:00 it only logs "Not sent")
+launchctl kickstart gui/$(id -u)/com.timesheet.reminders
+tail ~/Library/Logs/timesheet-reminders.log
+# remove it
+launchctl bootout gui/$(id -u)/com.timesheet.reminders
+rm ~/Library/LaunchAgents/com.timesheet.reminders.plist
+```
+Without the schedule: `make reminders-dry-run` lists who would get it, `make reminders` sends it.
 
 ## Known limitations (version 1)
 
 Runs on one computer over plain HTTP — fine for one person or a trusted office network, not the
-internet. No notifications or email (HR resets passwords), no holiday calendar, no delegated
-approvals, one company time zone. More in [requirements](docs/requirements.md#out-of-scope-for-version-1).
+internet. Email only on this Mac (the Terminal or Mailpit) — no real mail delivery and no
+password-reset email (HR resets passwords); no holiday calendar, no delegated approvals, one
+company time zone. More in [requirements](docs/requirements.md#out-of-scope-for-version-1).
 
 ## License
 

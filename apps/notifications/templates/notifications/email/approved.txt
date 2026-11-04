@@ -1,0 +1,7 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ approver_name }} approved your pay period {{ period }} on {{ approved_at }}.
+
+{% for w in weeks %}  {{ w.range }}: {{ w.worked }} worked, {{ w.leave }} leave ({{ w.total }}){% if w.not_submitted %}
+    You didn't submit this week: it was locked and your manager approved it with the hours entered.{% endif %}
+{% endfor %}
+Total: {{ total }} ({{ worked }} worked, {{ leave }} leave)
+{% endblock %}
