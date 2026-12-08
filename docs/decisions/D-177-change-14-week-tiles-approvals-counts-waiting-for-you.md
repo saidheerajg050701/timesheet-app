@@ -44,7 +44,11 @@ people with no manager) — `apps/timesheets/services/pending.py` → `waiting_f
   is not approved yet, counted once per finished pay period, over the periods the Approvals
   picker offers (`calendar.recent_periods`) whose last day has passed — from the first period
   the app has a timesheet or an approval for (`first_known_period`; periods from before the app
-  was in use never wait, as payroll lists periods, D-138). The period in progress never
+  was in use never wait). This is the same idea as the start of payroll's period list
+  (D-138), but separate code reading different data: payroll's list starts at the oldest
+  payroll record, adjustment, register or approval (`register.ended_periods`); the tile
+  starts at the oldest timesheet or approval. The two can start at different periods; that
+  only affects the number on the tile, never payroll's list. The period in progress never
   counts. The tile links to Approvals at the oldest period with someone waiting.
 - **Change requests**: the open requests in their inbox (`changes.open_request_count`), linking
   to Change requests.
