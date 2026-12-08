@@ -123,6 +123,13 @@ def week_grid(sheet, week_start, attempt=None, *, editable):
     return build_grid(entry_rows(sheet), week_start, editable=editable)
 
 
+def today_column(week_start, now):
+    """Which day column of this week is today, company time: 0 (Sunday) … 6, or None when
+    today is in another week (D-177). The grid highlights it."""
+    offset = (now.astimezone(company_tz()).date() - week_start).days
+    return offset if 0 <= offset < 7 else None
+
+
 def _week_context(me, state, attempt, now):
     sheet = state.timesheet
     entries = attempt.entries if attempt else list(sheet.entries.all()) if sheet else []
@@ -145,6 +152,9 @@ def _week_context(me, state, attempt, now):
         "errors": grid.errors,
         "open_until": open_until,
         "now": now,
+        "today_col": today_column(state.week_start, now),
+        "tiles_state": state,  # the four tiles under the grid (D-177)
+        "tiles_label": STATUS_LABELS[state.status],
         "previous_week": state.week_start - timedelta(weeks=1),
         "next_week": state.week_start + timedelta(weeks=1)
         if state.week_start < current_week
@@ -180,7 +190,7 @@ def project_list(request, employee, week_start):
     return render(request, "projects/_project_options.html", {"groups": groups})
 
 
-def row_action(request, week_start, urls):
+def row_action(request, week_start, urls, **extra):
     """HTMX: the grid as typed with one row changed or deleted (D-129, D-130). Never saves:
     the caller has already checked that this user may edit this week."""
     parsed = parse_entries(request.POST, week_start)
@@ -201,6 +211,7 @@ def row_action(request, week_start, urls):
         "grid": build_grid(result.rows, week_start, editable=True, keys=result.keys),
         "notice": row_notice(action, source, result),
         **grid_choices(week_start, urls),
+        **extra,
     }
     return render(request, "timesheets/_grid.html", context)
 
@@ -211,7 +222,8 @@ def timesheet_rows(request, week):
     me, week_start = _own_week(request, week)
     if not week_state(me, week_start, load_sheet(me, week_start), timezone.now()).editable:
         raise WeekLocked("This week can't be changed.")
-    return row_action(request, week_start, editor_urls("timesheet", week_start))
+    today = today_column(week_start, timezone.now())
+    return row_action(request, week_start, editor_urls("timesheet", week_start), today_col=today)
 
 
 @require_GET
@@ -228,10 +240,13 @@ def timesheet_totals(request, week):
     """HTMX: the day summary recomputed on the server from the rows as typed. Never saves."""
     me, week_start = _own_week(request, week)
     entries = parse_entries(request.POST, week_start).entries
+    state = week_state(me, week_start, load_sheet(me, week_start), timezone.now())
     context = {
         "summary": summarize(entries, me, week_start),
         "summary_url": request.path,
         "live": True,
+        "tiles_state": state,
+        "tiles_label": STATUS_LABELS[state.status],
     }
     return render(request, "timesheets/_summary.html", context)
 

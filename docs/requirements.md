@@ -1,6 +1,6 @@
 # Requirements
 
-What the app must do, as it works today (after Change 13). The detailed rules
+What the app must do, as it works today (after Change 14 Part B). The detailed rules
 are the decisions in [decisions/](decisions/README.md) — **a decision file wins over this page**.
 How it is built: [architecture.md](architecture.md). How it is tested: [testing.md](testing.md).
 How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD_GUIDE.md).
@@ -99,6 +99,13 @@ Main data in `db.sqlite3`, payroll data in `payroll.sqlite3`. No cloud services
 The header and `/profile/` show full name, employee ID, job title, team, department, manager,
 location and hire date — read-only, from the directory. Pay is never shown on a profile.
 
+**Layout and look** ([D-176](decisions/D-176-change-14-design-system-sidebar-layout-and-dark-mode.md)): a left sidebar grouped My work / Team / Reports / Payroll /
+Admin with only the items the person may open (a slide-in menu on phones, collapsible on
+desktop); a top bar with the breadcrumb and the user menu (Profile, Theme, Log out); a light
+and a dark theme that follow the system setting or the person's choice (System / Light / Dark,
+remembered per browser); messages after an action as toasts. WCAG 2.1 AA contrast in both
+themes; everything usable by keyboard.
+
 ### FR-5 Dashboard (own analytics)
 Rules: [D-74](decisions/D-074-dashboard-range-the-last-n-weeks-ending.md)–[D-80](decisions/D-080-charts-use-the-vendored-chart-js-with.md), [D-153](decisions/D-153-hours-by-task-and-by-charge-code.md). Range: last 4 / 12 / 26 weeks.
 - This week's status with a live countdown to Saturday 12:00
@@ -109,6 +116,9 @@ Rules: [D-74](decisions/D-074-dashboard-range-the-last-n-weeks-ending.md)–[D-8
 - Approval outcome of each pay period
 - Every chart also lists its numbers. A week never submitted counts as missed, even if it was
   approved later ([D-141](decisions/D-141-not-submitted-by-employee.md)).
+- For people who approve others: **Waiting for you** — how many people are still to approve in
+  finished pay periods (from the first period with data; never the period in progress) and
+  how many change requests are open, each a link to its page ([D-177](decisions/D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md)).
 
 ### FR-6 Team (hierarchy analytics)
 Rules: [D-81](decisions/D-081-who-is-on-team-whole-tree-the.md)–[D-86](decisions/D-086-performance.md), [D-153](decisions/D-153-hours-by-task-and-by-charge-code.md). For managers (their tree) and admins (everyone). Filters:
@@ -129,6 +139,9 @@ Pay periods are 14 days, two Sunday→Saturday weeks counted from `PAY_PERIOD_AN
 - Pick a pay period (default: the most recent finished one). One row per person: both weeks'
   status, hours worked, leave and flags (Late, Overtime, Missing days). Rows not approved after
   the approval deadline are marked **Overdue**.
+- Above the list: counts of **Team members**, **Ready to approve**, **Locked** and **Overdue**,
+  and tabs **All / Ready / Locked / Change requested / Overtime** that only show or hide rows
+  on screen — they never change who can be approved ([D-177](decisions/D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md)).
 - Open a row → both weeks in the read-only grid → **Approve** or **Reject** (comment required).
 - A period can be decided once every **required** week (one with at least one employed day) is
   **SUBMITTED or LOCKED**. A **REOPENED** week waits until its window ends; a running week that
@@ -150,7 +163,9 @@ Rules: [D-32](decisions/D-032-submitting-requires-at-least-one-entry-add.md)–[
 - A week is a **grid**: one row per category, or per **project + task** for Project work (e.g.
   "I-001 Customer Portal · DEV Development", charge code I-001-DEV); columns Sun–Sat; a
   **Total worked hours** column and footer (work only; Break shown but never counted; leave
-  shown separately).
+  shown separately). In the current week **today's column is highlighted**; under the grid
+  four tiles show Hours worked, Leave, Break (unpaid) and Status — the Day summary's numbers
+  ([D-177](decisions/D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md)).
 - **+ Add row** picks a category; Project work also asks for a project (a search box: I-code or
   name; "Your recent projects" first — the week owner's projects of the 4 weeks before — then all
   active projects by I-code) and then one of that project's active allowed tasks. One row per
@@ -327,7 +342,8 @@ transaction as its `PeriodApproval` ([D-10](decisions/D-010-periodapproval-is-th
 - **Audit:** every manager, admin and payroll action writes an audit row ([D-22](decisions/D-022-auditlog-actions-full-list.md)).
 - **Speed:** the Team page and reports stay quick for ~500 employees and a year of data
   ([D-86](decisions/D-086-performance.md), [D-164](decisions/D-164-speed.md)).
-- **Accessibility:** keyboard use, labels and focus on the grid and dialogs ([D-110](decisions/D-110-comfort-and-accessibility.md)).
+- **Accessibility:** keyboard use, labels and focus on the grid and dialogs ([D-110](decisions/D-110-comfort-and-accessibility.md)); AA
+  contrast in the light and the dark theme, reduced motion respected ([D-176](decisions/D-176-change-14-design-system-sidebar-layout-and-dark-mode.md)).
 - **Tests:** every rule has a catalogued test; `bash scripts/test_all.sh` passes before every
   commit ([testing](testing.md)).
 

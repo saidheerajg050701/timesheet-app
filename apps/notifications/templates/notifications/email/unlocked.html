@@ -1,7 +1,7 @@
 {% extends "notifications/email/_base.html" %}
 {% block body %}
 <p style="margin:0 0 12px"><strong>{{ manager_name }}</strong> unlocked your timesheet for <strong>{{ week }}</strong>. You can change it and submit it again until <strong>{{ until }}</strong>.</p>
-{% if request_reason %}<p style="margin:0 0 12px">Your request:</p><p style="margin:0 0 12px;padding:8px 12px;background:#f4f5f7;border-left:3px solid #9aa5b1;white-space:pre-line">{{ request_reason }}</p>{% endif %}
-{% if note %}<p style="margin:0 0 12px">Note from {{ manager_name }}:</p><p style="margin:0 0 12px;padding:8px 12px;background:#f4f5f7;border-left:3px solid #9aa5b1;white-space:pre-line">{{ note }}</p>{% endif %}
+{% if request_reason %}<p style="margin:0 0 12px">Your request:</p><p style="margin:0 0 12px;padding:8px 12px;background:#f1f5f9;border-left:3px solid #a5b4fc;white-space:pre-line">{{ request_reason }}</p>{% endif %}
+{% if note %}<p style="margin:0 0 12px">Note from {{ manager_name }}:</p><p style="margin:0 0 12px;padding:8px 12px;background:#f1f5f9;border-left:3px solid #a5b4fc;white-space:pre-line">{{ note }}</p>{% endif %}
 {% endblock %}
 {% block button %}Open my timesheet{% endblock %}

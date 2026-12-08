@@ -6,10 +6,10 @@
 <div class="auth-wrap">
   <div class="card auth-card">
     <div class="card-body">
-      {% include "includes/auth_brand.html" %}
+      {% if not me %}{% include "includes/auth_brand.html" %}{% endif %}
       <h1 class="h4">Not allowed</h1>
-      <div class="alert alert-danger mt-3" role="alert">{% if exception %}{{ exception }}{% else %}You don't have access to this page.{% endif %}</div>
-      <a class="btn btn-outline-secondary" href="{% url 'home' %}">Back to the dashboard</a>
+      <div class="alert alert-danger alert-with-icon mt-3" role="alert">{% include "includes/icon.html" with name="lock" only %}<div>{% if exception %}{{ exception }}{% else %}You don't have access to this page.{% endif %}</div></div>
+      <a class="btn btn-outline-secondary" href="{% url 'home' %}">{% include "includes/icon.html" with name="arrow-left" only %} Back to the dashboard</a>
     </div>
   </div>
 </div>

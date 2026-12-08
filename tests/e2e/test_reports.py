@@ -32,7 +32,7 @@ def test_employee_project_hours_report(e2e_org, make_week, open_as):
     week.entries.filter(work_date=PERIOD + timedelta(days=5)).update(project=mobile)  # Friday
     make_week(e2e_org.dev1, PERIOD, status="APPROVED")  # John's hours never show for Sara
     page = open_as(e2e_org.dev2)
-    page.get_by_role("link", name="Reports").click()
+    page.get_by_role("link", name="Project hours").click()  # the sidebar's Reports group
     expect(page.get_by_role("heading", name="Project hours", level=1)).to_be_visible()
     expect(page.locator("#summary-project")).to_have_text("40.00")
     expect(page.locator("#summary-people")).to_have_text("1 with hours of 1 person")
@@ -135,8 +135,7 @@ def test_pay_and_project_budget_in_a_real_browser(e2e_org, make_week, open_as):
     assert AuditLog.objects.filter(entity_type="Pay", actor=e2e_org.hr).count() == 1
 
     page = open_as(director)
-    page.get_by_role("button", name="Reports").click()
-    page.get_by_role("link", name="Project budget").click()
+    page.get_by_role("link", name="Project budget").click()  # the sidebar's Reports group
     portal_row = page.locator('#by-project-table tr[data-project="I-001"]')
     expect(portal_row).to_contain_text("Over budget")  # 80 h: $2,000 + $1,600 > $2,000
     expect(portal_row).to_contain_text("$3,600.00")

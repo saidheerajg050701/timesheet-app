@@ -1,0 +1,89 @@
+/* The Django Admin in the app's look (Change 14 Part B, D-178; replaces the inline colours of
+   D-104). A light restyle only: the admin's own colour variables are pointed at the design
+   tokens (css/tokens.css), so it gets the indigo brand, the Inter font and the same light and
+   dark themes as the rest of the app. The theme follows the choice made in the app's user
+   menu (js/theme-init.js sets data-bs-theme); the admin's own theme button is hidden. The
+   admin's layout and pages are not changed. Tokens only: never a literal colour here. */
+:root[data-bs-theme] {
+  --primary: var(--ts-accent);
+  --secondary: var(--ts-accent-hover);
+  --accent: var(--ts-accent-border-strong);
+  --primary-fg: var(--ts-on-accent);
+
+  --body-fg: var(--ts-text);
+  --body-bg: var(--ts-surface);
+  --body-quiet-color: var(--ts-text-muted);
+  --body-medium-color: var(--ts-text-strong);
+  --body-loud-color: var(--ts-text);
+
+  --header-color: var(--ts-text-muted);
+  --header-branding-color: var(--ts-text);
+  --header-bg: var(--ts-surface);
+  --header-link-color: var(--ts-link);
+
+  --breadcrumbs-fg: var(--ts-text-muted);
+  --breadcrumbs-link-fg: var(--ts-link);
+  --breadcrumbs-bg: var(--ts-surface-muted);
+
+  --link-fg: var(--ts-link);
+  --link-hover-color: var(--ts-link-hover);
+  --link-selected-fg: var(--ts-accent-soft-text);
+
+  --hairline-color: var(--ts-border);
+  --border-color: var(--ts-border-strong);
+
+  --error-fg: var(--ts-danger-text);
+
+  --message-success-bg: var(--ts-success-soft);
+  --message-warning-bg: var(--ts-warning-soft);
+  --message-error-bg: var(--ts-danger-soft);
+
+  --darkened-bg: var(--ts-surface-muted);
+  --selected-bg: var(--ts-border);
+  --selected-row: var(--ts-accent-soft);
+
+  --button-fg: var(--ts-on-accent);
+  --button-bg: var(--ts-accent);
+  --button-hover-bg: var(--ts-accent-hover);
+  --default-button-bg: var(--ts-accent);
+  --default-button-hover-bg: var(--ts-accent-hover);
+  --close-button-bg: var(--ts-surface-muted);
+  --close-button-hover-bg: var(--ts-border);
+  --delete-button-bg: var(--ts-danger);
+  --delete-button-hover-bg: var(--ts-danger);
+
+  --object-tools-fg: var(--ts-on-accent);
+  --object-tools-bg: var(--ts-accent);
+  --object-tools-hover-bg: var(--ts-accent-hover);
+
+  --font-family-primary: var(--ts-font);
+  --font-family-monospace: var(--ts-font-mono);
+}
+
+body { background: var(--ts-surface); color: var(--ts-text); }
+#header { border-bottom: 1px solid var(--ts-border); }
+#site-name a:link, #site-name a:visited { display: inline-flex; align-items: center; gap: 10px; color: var(--ts-text); font-weight: var(--ts-weight-bold); }
+.admin-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+  font-size: var(--ts-text-md);
+  font-weight: var(--ts-weight-bold);
+}
+.theme-toggle { display: none; }
+.module h2, .module caption, .inline-group h2 { background: var(--ts-surface-muted); color: var(--ts-text-strong); }
+.module caption a.section:link, .module caption a.section:visited { color: var(--ts-accent-soft-text); }
+/* Quiet buttons (Close, Cancel): readable text on the soft background in both themes */
+.submit-row a.closelink, .submit-row a.cancel-link, .button.cancel-link, a.button.cancel-link {
+  border: 1px solid var(--ts-border-strong);
+  color: var(--ts-text);
+}
+.button, input[type=submit], input[type=button], .submit-row input, a.button, .object-tools a { border-radius: var(--ts-radius-sm); }
+a:focus-visible, .button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+  outline: none;
+  box-shadow: var(--ts-focus);
+}

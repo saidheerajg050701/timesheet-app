@@ -5,8 +5,9 @@
 
 Starts a live test server on the TEST databases, builds the demo company there with
 seed_demo (fixed clock: Wed Oct 21 2026, 10:00), logs in as an employee, a manager, payroll
-and HR, and saves full-page screenshots at a laptop and a phone width. It never touches
-db.sqlite3 or payroll.sqlite3.
+and HR, and saves full-page screenshots at a laptop and a phone width, each in the light and
+the dark theme (Change 14, D-176): <theme>-<size>-<who>-<page>.png. It never touches
+db.sqlite3 or payroll.sqlite3. SCREENSHOT_ONLY=dashboard,approvals limits it to some pages.
 """
 
 import os
@@ -31,7 +32,9 @@ NOW = datetime(2026, 10, 21, 10, 0, tzinfo=ZoneInfo("America/Chicago"))
 PERIOD = date(2026, 9, 27)  # most recent completed period: still pending in the demo data
 PAID_PERIOD = date(2026, 9, 13)  # approved and published, its register not finalized yet
 SIZES = {"desktop": {"width": 1440, "height": 900}, "narrow": {"width": 390, "height": 844}}
+THEMES = ("light", "dark")  # the browser's system setting; the app follows it (D-176)
 OUT = os.environ.get("SCREENSHOTS_DIR")
+ONLY = {name for name in os.environ.get("SCREENSHOT_ONLY", "").split(",") if name}
 # Can the page itself be scrolled sideways? Wide tables must scroll inside their own box.
 OVERFLOW_JS = """() => {
   window.scrollTo(100000, window.scrollY);
@@ -46,6 +49,7 @@ def pages():
     dev1_week = reverse("timesheet_week", args=[date(2026, 10, 18)])
     past_week = reverse("timesheet_week", args=[date(2026, 10, 4)])
     approval = reverse("approval_detail", args=[PERIOD, "EMP-0004"])
+    dev1_pk = Employee.objects.get(employee_code="EMP-0004").pk
     open_request = ChangeRequest.objects.filter(status="OPEN").first()
     return [
         (None, "login", reverse("login")),
@@ -56,6 +60,7 @@ def pages():
         ("dev1", "week-current-dialog", dev1_week),  # a cell's time slots, open
         ("dev1", "week-submitted", past_week),
         ("dev1", "requests", reverse("requests")),
+        ("dev1", "project-hours", reverse("project_hours")),
         ("dev1", "profile", reverse("profile")),
         ("dev1", "403", reverse("team")),
         ("dev1", "404", "/no-such-page/"),
@@ -66,6 +71,9 @@ def pages():
         ("eng.manager", "approval-detail", approval),
         ("eng.manager", "edit-directly", reverse("request_edit", args=[open_request.pk])),
         ("eng.manager", "change-requests", reverse("request_inbox")),
+        ("eng.manager", "request-detail", reverse("request_detail", args=[open_request.pk])),
+        ("eng.manager", "project-hours", f"{reverse('project_hours')}?period=12w"),
+        ("eng.manager", "project-budget", f"{reverse('project_budget')}?period=12w"),
         ("payroll", "payroll", reverse("payroll")),  # the pay periods (Change 8)
         ("payroll", "register-ready", reverse("payroll_period", args=[PAID_PERIOD])),
         ("payroll", "register-open", reverse("payroll_period", args=[PERIOD])),
@@ -74,8 +82,13 @@ def pages():
         ("payroll", "pending", reverse("payroll_pending")),  # Change 9
         ("hr", "dashboard", reverse("home")),
         ("hr", "team", reverse("team")),
+        ("hr", "project-hours", f"{reverse('project_hours')}?period=12w&group=manager"),
+        ("hr", "project-budget", f"{reverse('project_budget')}?period=12w"),
+        ("eng.manager", "dashboard-menu", reverse("home")),  # phones: the slide-in menu, open
+        ("hr", "styleguide", reverse("styleguide")),
         ("hr", "admin", reverse("admin:index")),
         ("hr", "admin-employees", reverse("admin:directory_employee_changelist")),
+        ("hr", "admin-employee", reverse("admin:directory_employee_change", args=[dev1_pk])),
     ]
 
 
@@ -114,39 +127,57 @@ def test_screenshots(live_server, browser, settings):
     with time_machine.travel(NOW, tick=True):
         call_command("seed_demo", stdout=StringIO())
         draft_week()
-        for size, viewport in SIZES.items():
-            contexts = {}
-            for who, name, url in pages():
-                if who not in contexts:
-                    context = browser.new_context(base_url=live_server.url, viewport=viewport)
-                    context.clock.install(time=NOW)  # the browser's countdowns use the same clock
-                    page = context.new_page()
-                    if who:
-                        page.goto(reverse("login"))
-                        page.get_by_label("Email").fill(f"{who}@yourcompany.com")
-                        page.get_by_label("Password").fill(PASSWORD)
-                        page.get_by_role("button", name="Log in").click()
-                        page.wait_for_url(lambda u: "/login/" not in u)
-                    contexts[who] = page
-                page = contexts[who]
-                response = page.goto(url)
-                expected = int(name) if name in ("403", "404") else 200
-                assert response.status == expected, (who, name, response.status)
-                page.wait_for_load_state("networkidle")
-                overflow = page.evaluate(OVERFLOW_JS)
-                assert not overflow, (size, who, name)  # tables scroll, the page never does
-                if name.endswith("-dialog"):
-                    page.locator("#entries .cell-button[title]").first.click()
-                    page.locator("dialog[open]").wait_for()
-                path = out / f"{size}-{who or 'visitor'}-{name}.png"
-                if name.endswith("-dialog"):  # a modal covers the window, not the whole page
-                    page.screenshot(path=path)
-                    continue
-                height = page.evaluate("document.documentElement.scrollHeight")
-                page.screenshot(
-                    path=path,
-                    full_page=True,
-                    clip={"x": 0, "y": 0, "width": viewport["width"], "height": height},
-                )
-            for page in contexts.values():
-                page.context.close()
+        for theme in THEMES:
+            for size, viewport in SIZES.items():
+                shoot(browser, live_server, out, theme, size, viewport)
+
+
+def shoot(browser, live_server, out, theme, size, viewport):
+    contexts = {}
+    for who, name, url in pages():
+        if ONLY and name not in ONLY:
+            continue
+        if name.endswith("-menu") and size != "narrow":
+            continue
+        if who not in contexts:
+            context = browser.new_context(
+                base_url=live_server.url, viewport=viewport, color_scheme=theme
+            )
+            context.clock.install(time=NOW)  # the browser's countdowns use the same clock
+            page = context.new_page()
+            if who:
+                page.goto(reverse("login"))
+                page.get_by_label("Email").fill(f"{who}@yourcompany.com")
+                page.get_by_label("Password").fill(PASSWORD)
+                page.get_by_role("button", name="Log in").click()
+                page.wait_for_url(lambda u: "/login/" not in u)
+            contexts[who] = page
+        page = contexts[who]
+        response = page.goto(url)
+        expected = int(name) if name in ("403", "404") else 200
+        assert response.status == expected, (who, name, response.status)
+        page.wait_for_load_state("networkidle")
+        # every page, the Django Admin included, follows the same theme (D-176, D-178)
+        assert page.evaluate("document.documentElement.dataset.bsTheme") == theme
+        overflow = page.evaluate(OVERFLOW_JS)
+        assert not overflow, (theme, size, who, name)  # tables scroll, the page never does
+        path = out / f"{theme}-{size}-{who or 'visitor'}-{name}.png"
+        if name.endswith("-dialog"):  # a modal covers the window, not the whole page
+            page.locator("#entries .cell-button[title]").first.click()
+            page.locator("dialog[open]").wait_for()
+            page.screenshot(path=path)
+            continue
+        if name.endswith("-menu"):
+            page.locator("#sidebar-open").click()
+            page.locator("#sidebar.show").wait_for()
+            page.wait_for_timeout(400)  # the slide-in has finished
+            page.screenshot(path=path)
+            continue
+        height = page.evaluate("document.documentElement.scrollHeight")
+        page.screenshot(
+            path=path,
+            full_page=True,
+            clip={"x": 0, "y": 0, "width": viewport["width"], "height": height},
+        )
+    for page in contexts.values():
+        page.context.close()

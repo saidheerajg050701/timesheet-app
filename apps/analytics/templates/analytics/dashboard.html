@@ -16,11 +16,30 @@
     {% endfor %}
   </nav>
 </header>
+{% if waiting %}
+  {# "Waiting for you" (D-177): timesheets/services/pending.py → waiting_for; managers and admins only. #}
+  <section class="card mb-3" id="waiting-for-you" aria-labelledby="waiting-title">
+    <div class="card-body">
+      <h2 class="card-title" id="waiting-title">Waiting for you</h2>
+      <div class="stat-tiles mb-0">
+        <a class="stat-tile" id="waiting-approvals" href="{% url 'approvals' %}{% if waiting.oldest %}?period={{ waiting.oldest|date:'Y-m-d' }}{% endif %}">
+          <span class="stat-tile-icon{% if waiting.approvals %} tone-warning{% else %} tone-approved{% endif %}">{% include "includes/icon.html" with name="circle-check-big" only %}</span>
+          <span><span class="stat-tile-label">Approvals</span><span class="stat-tile-value" data-role="tile-value">{{ waiting.approvals }}</span><span class="stat-tile-note">{% if waiting.approvals %}{{ waiting.approvals }} to approve in {{ waiting.periods }} finished pay period{{ waiting.periods|pluralize }}{% else %}everyone is approved{% endif %}</span></span>
+        </a>
+        <a class="stat-tile" id="waiting-requests" href="{% url 'request_inbox' %}">
+          <span class="stat-tile-icon{% if waiting.requests %} tone-warning{% else %} tone-approved{% endif %}">{% include "includes/icon.html" with name="file-pen-line" only %}</span>
+          <span><span class="stat-tile-label">Change requests</span><span class="stat-tile-value" data-role="tile-value">{{ waiting.requests }}</span><span class="stat-tile-note">{% if waiting.requests %}open, waiting for your answer{% else %}none open{% endif %}</span></span>
+        </a>
+      </div>
+    </div>
+  </section>
+{% endif %}
 {% include "analytics/_dashboard.html" with dash=dash own=True %}
 {% endblock %}
 
 {% block scripts %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/charts.js' %}"></script>
 <script src="{% static 'timesheets/countdown.js' %}"></script>
 <script src="{% static 'analytics/dashboard.js' %}"></script>
 {% endblock %}

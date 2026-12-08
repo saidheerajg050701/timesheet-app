@@ -13,7 +13,7 @@
 
 <h2 class="section-title">Open <span class="badge rounded-pill tone-warning">{{ open_requests|length }}</span></h2>
 <div class="table-responsive mb-4">
-  <table class="table align-middle bg-body" id="open-requests">
+  <table class="table table-zebra align-middle bg-body" id="open-requests">
     <thead><tr><th>Employee</th><th>Week</th><th>Week status</th><th>Reason</th><th>Requested</th><th></th></tr></thead>
     <tbody>
       {% for change in open_requests %}
@@ -26,7 +26,7 @@
           <td><a class="btn btn-sm btn-primary" href="{% url 'request_detail' change.pk %}">Open</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="text-body-secondary">No open requests.</td></tr>
+        <tr><td colspan="6">{% include "includes/empty_state.html" with icon="circle-check" title="No open requests." only %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -34,7 +34,7 @@
 
 <h2 class="section-title">Recently handled</h2>
 <div class="table-responsive">
-  <table class="table table-sm align-middle bg-body" id="recent-requests">
+  <table class="table table-sm table-zebra align-middle bg-body" id="recent-requests">
     <thead><tr><th>Employee</th><th>Week</th><th>Outcome</th><th>By</th><th>When</th><th>Note</th></tr></thead>
     <tbody>
       {% for change in recent %}
@@ -47,7 +47,7 @@
           <td>{{ change.resolution|default:"—" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="text-body-secondary">Nothing handled yet.</td></tr>
+        <tr><td colspan="6">{% include "includes/empty_state.html" with icon="history" title="Nothing handled yet." only %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

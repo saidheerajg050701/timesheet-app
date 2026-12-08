@@ -3,6 +3,8 @@
 
 {% block title %}{{ target.first_name }} {{ target.last_name }} — Team — Timesheets{% endblock %}
 
+{% block crumb %}<li aria-current="page">{{ target.first_name }} {{ target.last_name }}</li>{% endblock %}
+
 {% block content %}
 <header class="page-header">
   <div>
@@ -13,7 +15,7 @@
     <nav aria-label="Range" class="btn-group">
       {% for n in ranges %}<a class="btn btn-sm {% if n == dash.weeks %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?weeks={{ n }}">Last {{ n }} weeks</a>{% endfor %}
     </nav>
-    <a class="btn btn-sm btn-outline-secondary" href="{% url 'team' %}">&larr; Team</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'team' %}">{% include "includes/icon.html" with name="arrow-left" only %} Team</a>
   </div>
 </header>
 
@@ -23,7 +25,7 @@
   <div class="card-body">
     <h2 class="h6 text-body-secondary">Timesheets</h2>
     <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
+      <table class="table table-sm table-zebra align-middle mb-0">
         <thead><tr><th scope="col">Week</th><th scope="col">Status</th><th scope="col" class="text-end">Hours worked</th><th scope="col" class="text-end">Leave</th><th scope="col" class="text-end">Expected</th></tr></thead>
         <tbody>
           {% for state, worked, leave in timesheets %}
@@ -46,6 +48,7 @@
 
 {% block scripts %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/charts.js' %}"></script>
 <script src="{% static 'timesheets/countdown.js' %}"></script>
 <script src="{% static 'analytics/dashboard.js' %}"></script>
 {% endblock %}

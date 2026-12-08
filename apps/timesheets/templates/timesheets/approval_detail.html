@@ -3,23 +3,26 @@
 
 {% block title %}Approve {{ row.employee.first_name }} {{ row.employee.last_name }} — Timesheets{% endblock %}
 
+{% block crumb %}<li aria-current="page">{{ row.employee.first_name }} {{ row.employee.last_name }}</li>{% endblock %}
+
 {% block content %}
 <header class="page-header">
   <div>
     <h1 class="h3 mb-0">{{ row.employee.first_name }} {{ row.employee.last_name }}</h1>
     <p class="page-subtitle">{{ row.employee.employee_code }} · pay period {{ row.period_start|date:"M j" }} – {{ row.period_start|add_days:13|date:"M j, Y" }} {% include "includes/status_badge.html" with status=row.status badge_id="period-status" only %}</p>
   </div>
-  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'approvals' %}?period={{ row.period_start|date:'Y-m-d' }}">&larr; All employees</a></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'approvals' %}?period={{ row.period_start|date:'Y-m-d' }}">{% include "includes/icon.html" with name="arrow-left" only %} All employees</a></div>
 </header>
 
 {% if row.approval and row.approval.decided_at %}
   <p class="small" id="decision">{{ row.status|title }} by {{ row.approval.approver.first_name }} {{ row.approval.approver.last_name }} on {{ row.approval.decided_at|date:"M j, g:i A" }}{% if row.approval.comment %}: “{{ row.approval.comment }}”{% endif %}</p>
 {% endif %}
 
-<p class="mb-4">
-  Hours worked <strong>{{ row.worked|hm }}</strong> · Leave <strong>{{ row.leave|hm }}</strong>
-  <span class="badges ms-1">{% include "timesheets/_flags.html" with flags=row.flags only %}</span>
-</p>
+<div class="stat-tiles" id="period-tiles">
+  {% include "includes/stat_tile.html" with label="Hours worked" value=row.worked|hm icon="clock" note="both weeks, Break never counted" tile_id="tile-worked" only %}
+  {% include "includes/stat_tile.html" with label="Leave" value=row.leave|hm icon="calendar-off" tone="info" note="PTO, sick, holiday" tile_id="tile-leave" only %}
+</div>
+<p class="mb-4" id="period-flags"><span class="badges">{% include "timesheets/_flags.html" with flags=row.flags only %}</span></p>
 
 {% for week, grid, grid_id, can_edit in weeks %}
   <section class="mb-4" id="week-{{ week.number }}">

@@ -1,12 +1,12 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-295)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-311)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
-**Latest full run** (`bash scripts/test_all.sh`, November 3, 2026, after Change 13): **375
-tests, all passing** — 350 unit + integration, 25 browser (e2e); parametrised cases counted
-separately. Coverage of unit + integration tests: **98.34 %** (the script fails below 80 %).
-The 295 catalogued tests are the ones with an ID; the rest are small helper checks
+**Latest full run** (`bash scripts/test_all.sh`, December 7, 2026, after Change 14 Part B):
+**394 tests, all passing** — 365 unit + integration, 29 browser (e2e); parametrised cases
+counted separately. Coverage of unit + integration tests: **98.38 %** (the script fails below
+80 %). The 307 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -82,6 +82,7 @@ tests/
       test_row_actions.py # change / delete a whole grid row: delete, merge, kinds, refusals, audit, markup (T-191–T-197, T-199)
       test_sunday_week.py # Sunday-to-Saturday weeks: last-day deadline, redirects, daylight-saving week (T-169, T-171, T-172)
       test_timesheet_flow.py
+      test_ui_additions.py # Change 14: today's column and week tiles, Approvals counts and filter tags, "Waiting for you" (T-301–T-304)
   payroll/
     unit/
       test_payroll_split.py
@@ -129,6 +130,7 @@ tests/
     test_layout.py        # menus, header, placeholder pages, profile (FR-4, D-30)
     test_ui_theme.py      # theme stylesheet, one status badge component, WCAG AA contrast (T-157–T-159)
     test_email_setup.py   # the launchd schedule, .env.example email settings, Makefile (T-294)
+    test_design_system.py # Change 14: sidebar per role, style guide, tokens and dark contrast, vendored font and icons, toasts, one page width, filter bar, Admin / 500 / emails (T-296–T-300, T-308–T-310)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
     helpers.py             # shared helpers: addresses, grid cells and dialogs, project search, row menus, downloads
@@ -139,6 +141,7 @@ tests/
     test_payroll.py        # payroll records, export, registers
     test_reports.py        # Project hours, Project budget, employee pay
     test_notifications.py  # submit → approve: the three emails in the test mailbox (T-295)
+    test_layout.py         # theme remembered, sidebar collapse and phone menu, Approvals filter tabs, one page width and the filter bar (T-305–T-307, T-311)
 ```
 
 ## Speed and screenshots
@@ -151,7 +154,8 @@ uv run python manage.py time_project_report hr@yourcompany.com --period 12w   # 
 SCREENSHOTS_DIR=~/Desktop/timesheet-screenshots uv run pytest scripts/visual_review --browser-channel chrome
 ```
 The last one takes the main pages for an employee, a manager, payroll and HR at laptop and phone
-width, using the test databases only (D-105).
+width, each in the light and the dark theme (`<theme>-<size>-<who>-<page>.png`), using the test
+databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it to some pages.
 
 ## Writing a new test
 
@@ -164,8 +168,8 @@ width, using the test databases only (D-105).
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-296**, …): its docstring starts with the ID, e.g.
-  `"""T-296: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-312**, …): its docstring starts with the ID, e.g.
+  `"""T-312: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -333,9 +337,9 @@ width, using the test databases only (D-105).
 | <a id="t-154"></a>T-154 | E2E | HR password reset | Temporary password set in Admin; the employee logs in with it, is kept on Profile until they choose a new password, then pages open normally | [`e2e/test_admin.py`](../tests/e2e/test_admin.py) `test_hr_password_reset_forces_a_change` | ✅ Pass |
 | <a id="t-155"></a>T-155 | E2E | 403 pages | Employee (/team/, /approvals/, /payroll/, /admin/), payroll-only (/team/, /approvals/) and a manager outside a tree (/team/OPS1/) get the "Not allowed" page with status 403 | [`e2e/test_auth.py`](../tests/e2e/test_auth.py) `test_forbidden_pages` | ✅ Pass |
 | <a id="t-156"></a>T-156 | Hardening | DEBUG off | Vendored static files still load; unknown URLs show the friendly 404 page and errors the plain 500 page, never a traceback or settings (D-96) | [`site/test_hardening.py`](../tests/site/test_hardening.py) `test_debug_off_serves_static_and_friendly_errors` | ✅ Pass |
-| <a id="t-157"></a>T-157 | UI | The theme stylesheet | Logged-in and login pages link `/static/css/theme.css` after the vendored Bootstrap; with DEBUG off it is served (200, `text/css`) and defines the `--ts-accent` token (D-100) | [`site/test_ui_theme.py`](../tests/site/test_ui_theme.py) `test_theme_stylesheet_is_loaded_and_served` | ✅ Pass |
+| <a id="t-157"></a>T-157 | UI | The theme stylesheet | Logged-in and login pages link `/static/css/tokens.css`, then `/static/css/theme.css`, after the vendored Bootstrap; with DEBUG off both are served (200, `text/css`): tokens.css defines `--ts-accent`, theme.css uses it (D-100, D-176) | [`site/test_ui_theme.py`](../tests/site/test_ui_theme.py) `test_theme_stylesheet_is_loaded_and_served` | ✅ Pass |
 | <a id="t-158"></a>T-158 | UI | One status badge component | Every Timesheet, PeriodApproval, ChangeRequest and PayrollWeek status, plus Not started, Not employed, In progress and the Late/Missed/Overtime/Missing/Change requested/Read-only flags, has a tone with a CSS rule; no page template uses Bootstrap `text-bg-*` badges or the old `status_badge` filter; the week page renders `id="week-status">Submitted<` through the component (D-102) | [`site/test_ui_theme.py`](../tests/site/test_ui_theme.py) `test_one_status_badge_component` | ✅ Pass |
-| <a id="t-159"></a>T-159 | UI | Contrast | Every badge tone (text on its background), body and muted text, white on the accent and success buttons, the active menu item and error text reach at least 4.5:1, computed from the tokens in theme.css (D-100, WCAG AA) | [`site/test_ui_theme.py`](../tests/site/test_ui_theme.py) `test_theme_contrast_meets_wcag_aa` | ✅ Pass |
+| <a id="t-159"></a>T-159 | UI | Contrast | Every badge tone (text on its background), body and muted text, white on the accent and success buttons, the active menu item and error text reach at least 4.5:1, computed from the light tokens in tokens.css (D-100, D-176, WCAG AA; the dark theme: T-298) | [`site/test_ui_theme.py`](../tests/site/test_ui_theme.py) `test_theme_contrast_meets_wcag_aa` | ✅ Pass |
 | <a id="t-160"></a>T-160 | Grid | Layout and totals | A week with two projects, a meeting, a Break and PTO: one row per Project/Category in the set order (projects by code, then Meetings, Training, Other, Break (unpaid), leave); headers "Mon" / "Oct 19, 2026"; cell, row and footer totals with 2 decimals; the footer counts work only and equals the day summary's Hours worked; Break tagged "not counted", leave tagged "leave"; the day summary stays below (D-106) | [`timesheets/integration/test_grid.py`](../tests/timesheets/integration/test_grid.py) `test_grid_layout_and_totals` | ✅ Pass |
 | <a id="t-161"></a>T-161 | Grid | Add a row | The endpoint returns an empty row with 7 cells for a category or an active project; unknown category, missing or inactive project → 400; a row added without slots is kept through a failed save; bad keys ignored; never two rows for one key (D-107) | [`timesheets/integration/test_grid.py`](../tests/timesheets/integration/test_grid.py) `test_add_row` | ✅ Pass |
 | <a id="t-162"></a>T-162 | Grid | Multi-slot cell | Two slots in one cell save as two entries; the cell shows the sum (8.50); its dialog shows both slots with times and reasons (D-107) | [`timesheets/integration/test_grid.py`](../tests/timesheets/integration/test_grid.py) `test_multi_slot_cell` | ✅ Pass |
@@ -472,10 +476,28 @@ width, using the test databases only (D-105).
 | <a id="t-293"></a>T-293 | Notifications | Preview emails | The admin previews every email with made-up names — subject, HTML and plain text — with no pay data, and nothing saved or sent (D-175). | [`notifications/integration/test_admin.py`](../tests/notifications/integration/test_admin.py) `test_preview_every_email` | ✅ Pass |
 | <a id="t-294"></a>T-294 | Site | Schedule and settings files | The launchd file runs `send_timesheet_reminders --scheduled` through uv in ~/Documents/timesheet-app every Friday at 09:00 (the default REMINDER_TIME) and logs to ~/Library/Logs; .env.example lists every email setting with the safe defaults (notifications off, the Terminal, Mailpit's address, no external mail); the Makefile has reminders-dry-run and reminders (D-175). | [`site/test_email_setup.py`](../tests/site/test_email_setup.py) `test_reminder_schedule_and_example_settings` | ✅ Pass |
 | <a id="t-295"></a>T-295 | E2E | Submit → approve in a real browser | E2E John submits his week in the browser and Priya approves the pay period: Django's test mailbox has John's "Submitted", Priya's "John Kim submitted" and John's "Approved" — each logged as sent, nothing really sent (D-175). | [`e2e/test_notifications.py`](../tests/e2e/test_notifications.py) `test_submit_then_approve_sends_three_emails` | ✅ Pass |
+| <a id="t-296"></a>T-296 | UI | Sidebar per role | The sidebar groups items as My work / Team / Reports / Payroll / Admin and shows only the groups and items the person may open (permissions.menu_for decides, nothing else); the current section is marked; a visitor gets no sidebar (D-176). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_sidebar_shows_only_what_a_role_may_open` | ✅ Pass |
+| <a id="t-297"></a>T-297 | UI | Style guide | /styleguide/ opens for admins only (403 for a manager, an employee and payroll; a visitor is sent to log in) and shows every colour token, type size, icon, status tone and the components in a light and a dark pane (D-176). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_style_guide_is_for_admins` | ✅ Pass |
+| <a id="t-298"></a>T-298 | UI | Tokens, dark theme, contrast | Every colour token has a light and a dark value; in the dark theme too every badge tone, body and muted text, the accent and success buttons, links and the active menu item reach 4.5:1 (WCAG AA); theme.css and the page templates use only tokens that exist and never a literal colour (D-176). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_tokens_cover_both_themes_and_nothing_bypasses_them` | ✅ Pass |
+| <a id="t-299"></a>T-299 | UI | Vendored font and icons | Inter and the Lucide icons are files in static/vendor with their licences (SIL OFL 1.1, ISC), listed in the vendor README; no page, stylesheet or script loads anything from outside the app; every icon a template or the sidebar asks for is in the sprite (D-176). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_font_and_icons_are_vendored_with_their_licences` | ✅ Pass |
+| <a id="t-300"></a>T-300 | UI | Toasts | The message after an action is a toast in the toast area (role="alert", an icon, a close button), not a banner at the top of the page: green for success, red for a refusal, which stays until closed (D-176). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_messages_are_toasts` | ✅ Pass |
+| <a id="t-301"></a>T-301 | Timesheets | Today's column and week tiles | The weekly grid marks today's column (company time, only in the current week) and shows four tiles under it — Hours worked, Leave, Break (unpaid), Status — with the same numbers as the Day summary's Week column; they follow the rows as typed, and a row action keeps today's column (D-177). | [`timesheets/integration/test_ui_additions.py`](../tests/timesheets/integration/test_ui_additions.py) `test_today_column_and_week_tiles` | ✅ Pass |
+| <a id="t-302"></a>T-302 | Timesheets | Approvals counts and filter tags | The Approvals page counts Team members, Ready to approve (can be decided now, no locked week), Locked and Overdue (not approved after the approval deadline) and tags every row for the tabs All / Ready / Locked / Change requested / Overtime — from the rows it already shows; Approve, Reject and Bulk approve rules are untouched (D-177). | [`timesheets/integration/test_ui_additions.py`](../tests/timesheets/integration/test_ui_additions.py) `test_approvals_count_tiles_and_filter_tags` | ✅ Pass |
+| <a id="t-303"></a>T-303 | Timesheets | Waiting for you | The Dashboard's "Waiting for you" tile, for people who approve others only: everyone they approve who isn't approved yet in a finished pay period — every period the Approvals list offers, from the first one the app has data for, never the period in progress — and their open change requests, with links to both pages (D-177). | [`timesheets/integration/test_ui_additions.py`](../tests/timesheets/integration/test_ui_additions.py) `test_waiting_for_you` | ✅ Pass |
+| <a id="t-304"></a>T-304 | Timesheets | Nothing waits without data | With no timesheet or approval anywhere, no period counts as waiting; the tile says everyone is approved and links to Approvals (D-177). | [`timesheets/integration/test_ui_additions.py`](../tests/timesheets/integration/test_ui_additions.py) `test_nothing_waits_before_the_app_has_data` | ✅ Pass |
+| <a id="t-305"></a>T-305 | E2E | Theme remembered | The theme follows the system setting; choosing Dark or Light in the user menu wins, is remembered after a reload and on other pages, and System goes back to following the system; the page's colours really change (D-176). | [`e2e/test_layout.py`](../tests/e2e/test_layout.py) `test_theme_follows_the_system_and_the_choice_is_remembered` | ✅ Pass |
+| <a id="t-306"></a>T-306 | E2E | Sidebar collapse and phone menu | On a desktop the sidebar collapses to icons with one button and stays collapsed after a reload, its links still named for keyboard and screen-reader users; at phone width it is hidden until the menu button slides it in, and Escape closes it (D-176). | [`e2e/test_layout.py`](../tests/e2e/test_layout.py) `test_sidebar_collapses_and_slides_in_on_a_phone` | ✅ Pass |
+| <a id="t-307"></a>T-307 | E2E | Filter tabs in a real browser | The Approvals filter tabs hide and show rows at once without reloading; a ticked row that gets hidden is unticked, so Bulk approve only acts on rows on screen; who can be approved is unchanged (D-177). | [`e2e/test_layout.py`](../tests/e2e/test_layout.py) `test_approval_filter_tabs_only_filter_the_screen` | ✅ Pass |
+| <a id="t-308"></a>T-308 | UI | One page width | Every page starts at the same left edge beside the sidebar and has the same maximum width: one `.app-main` rule with one width token, not centred, and no page asks for a width of its own; only visitors' pages are centred (D-178). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_every_page_has_the_same_width` | ✅ Pass |
+| <a id="t-309"></a>T-309 | Reports | Report filters are one filter bar | Project hours and Project budget show their filters as one filter bar — every filter a field with the same label style, the project search box and the Apply button in the same bar — and the top bar says "Reports › Project hours"; the small "Reports" line above the heading is gone; the filters themselves are unchanged (D-178). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_report_filters_are_one_filter_bar` | ✅ Pass |
+| <a id="t-310"></a>T-310 | UI | Admin, error page and emails use the brand | The Django Admin loads the tokens and `css/admin.css` (tokens only), follows the app's theme and shows the logo; the 500 page and the email templates use only the tokens' values — indigo and Inter first (D-178). | [`site/test_design_system.py`](../tests/site/test_design_system.py) `test_admin_error_page_and_emails_use_the_brand` | ✅ Pass |
+| <a id="t-311"></a>T-311 | E2E | Same left edge; filter bar on one row | The content starts at the same left edge and has the same width on the Dashboard, My timesheets, Team, Approvals, both reports and Pay periods, right beside the sidebar; on a laptop the report filters and Apply are on one row, and the top bar says "Reports › Project hours" (D-178). | [`e2e/test_layout.py`](../tests/e2e/test_layout.py) `test_pages_share_one_left_edge_and_the_filter_bar_is_one_row` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 
 Some changes updated existing tests without changing a rule; these notes say what changed.
+
+*Change 14 Part B, existing tests updated (no rule changed):* T-296 looks for `<main class="app-main" id="main"` (the per-page width class is gone, D-178); T-298 now checks every template and `admin.css` — only `500.html` and the email templates may write colours out, and T-310 keeps those equal to the tokens.
 
 *Change 10, existing tests updated mechanically (no rule changed):* the test helpers book project work to a default task — `tests/forms.work(…, task="DEV")`, `TimeEntryFactory` (DEV for Project work), `ProjectFactory` (allows every active task), the `EntryData` builders, and `default_tasks()` re-creates the migration's 9 tasks when a browser test has emptied the tables; expected row labels, keys, cell ids and messages now include the task or charge code ("I-001 Customer Portal · DEV Development", `PROJECT:<id>:DEV`, `cell-project-<id>-dev-…`, "09:00–12:00 I-001-DEV"); audit-snapshot expectations include `"task"`; `tests/unit/test_validation.py` (now `tests/timesheets/unit/test_validation.py`) uses the database (a project's allowed tasks live there); the browser helper `add_row` chooses a task, and the ⋮ item is called "Change row" (T-198–T-202).
 

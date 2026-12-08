@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% comment %}
+  The style guide (Change 14, D-176): the reference for the design system. Colours, sizes and
+  icons are read from the real files (directory/services/styleguide.py); the components are
+  the same includes and classes the pages use. Admins only.
+{% endcomment %}
+
+{% block title %}Style guide — Timesheets{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1 class="h3 mb-0">Style guide</h1>
+    <p class="page-subtitle">Every colour, type size, icon, component and status badge of the app. Build pages only from these: tokens from <code>static/css/tokens.css</code>, components from <code>static/css/theme.css</code> and <code>templates/includes/</code>.</p>
+  </div>
+  <div class="page-actions btn-group" role="group" aria-label="Theme of this page" id="guide-theme">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-theme-choice="system" aria-pressed="false">System</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-theme-choice="light" aria-pressed="false">Light</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-theme-choice="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+
+<section class="guide-section" id="guide-colours">
+  <h2 class="section-title">Colours</h2>
+  <p class="text-body-secondary">Each swatch shows the token in the theme you are looking at; switch the theme above to see the other value.</p>
+  {% for title, names in colour_groups %}
+    <h3 class="h6 mt-3">{{ title }}</h3>
+    <div class="swatches">
+      {% for name in names %}<div class="swatch"><span class="swatch-colour" style="background: var({{ name }})"></span><span class="swatch-name">{{ name }}</span></div>{% endfor %}
+    </div>
+  {% endfor %}
+</section>
+
+<section class="guide-section" id="guide-type">
+  <h2 class="section-title">Typography</h2>
+  <div class="card card-body">
+    <p class="text-body-secondary">Inter (vendored, <code>static/vendor/inter/</code>), with the system font as a fallback.</p>
+    {% for size in type_sizes %}<p class="mb-2" style="font-size: var(--ts-text-{{ size }})">Timesheets are due Saturday 12:00 PM <code>--ts-text-{{ size }}</code></p>{% endfor %}
+    <p class="mb-0"><span style="font-weight: var(--ts-weight-normal)">Normal 400</span> · <span style="font-weight: var(--ts-weight-medium)">Medium 500</span> · <span style="font-weight: var(--ts-weight-semibold)">Semibold 600</span> · <span style="font-weight: var(--ts-weight-bold)">Bold 700</span> · <span style="font-variant-numeric: tabular-nums">1,234.50 h</span></p>
+  </div>
+</section>
+
+<section class="guide-section" id="guide-shape">
+  <h2 class="section-title">Spacing, corners and shadows</h2>
+  <div class="card card-body">
+    <div class="guide-row mb-3">{% for n in spaces %}<span class="text-center small"><span class="d-block bg-primary rounded-1" style="width: var(--ts-space-{{ n }}); height: var(--ts-space-{{ n }})"></span><code>space-{{ n }}</code></span>{% endfor %}</div>
+    <div class="guide-row mb-3">{% for r in radii %}<span class="border px-3 py-2 small" style="border-radius: var(--ts-radius{% if r %}-{{ r }}{% endif %})"><code>--ts-radius{% if r %}-{{ r }}{% endif %}</code></span>{% endfor %}</div>
+    <div class="guide-row">{% for s in shadows %}<span class="px-3 py-2 small rounded-3 bg-body" style="box-shadow: var(--ts-shadow{% if s %}-{{ s }}{% endif %})"><code>--ts-shadow{% if s %}-{{ s }}{% endif %}</code></span>{% endfor %}<a href="#guide-shape" class="px-3 py-2 small rounded-3" style="box-shadow: var(--ts-focus)">The focus ring</a></div>
+  </div>
+</section>
+
+<section class="guide-section" id="guide-icons">
+  <h2 class="section-title">Icons</h2>
+  <div class="card card-body">
+    <p class="text-body-secondary">Lucide (vendored sprite). Use <code>{% templatetag openblock %} include "includes/icon.html" with name="…" only {% templatetag closeblock %}</code>; an icon never stands alone without a label or an <code>aria-label</code>.</p>
+    <div class="guide-icons">{% for name in icons %}<span>{% include "includes/icon.html" with name=name only %}{{ name }}</span>{% endfor %}</div>
+  </div>
+</section>
+
+<section class="guide-section" id="guide-components">
+  <h2 class="section-title">Components, light and dark</h2>
+  <div class="row g-3">
+    <div class="col-xl-6"><div class="guide-pane" data-bs-theme="light" data-pane="light"><p class="guide-pane-title">Light</p>{% include "styleguide/_components.html" %}</div></div>
+    <div class="col-xl-6"><div class="guide-pane" data-bs-theme="dark" data-pane="dark"><p class="guide-pane-title">Dark</p>{% include "styleguide/_components.html" %}</div></div>
+  </div>
+</section>
+{% endblock %}

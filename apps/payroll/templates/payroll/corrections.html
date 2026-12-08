@@ -3,18 +3,16 @@
 
 {% block title %}Payroll corrections — Timesheets{% endblock %}
 
-{% block main_class %}app-main-wide{% endblock %}
-
 {% block content %}
 <header class="page-header">
   <div>
     <h1 class="h3 mb-0">Corrections</h1>
     <p class="page-subtitle">Weeks that changed after they were already exported or paid. The difference is paid automatically as an adjustment in the next pay run; the corrected week itself is never exported again.</p>
   </div>
-  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'payroll' %}">&larr; Payroll</a></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'payroll' %}">{% include "includes/icon.html" with name="arrow-left" only %} Pay periods</a></div>
 </header>
-<div class="table-responsive">
-  <table class="table align-middle bg-body" id="corrections">
+<div class="table-responsive table-scroll">
+  <table class="table table-zebra align-middle bg-body" id="corrections">
     <thead><tr><th>Employee</th><th>Week</th><th>Old version</th><th>Was</th><th class="text-end">Old total</th><th>New version</th><th class="text-end">New total</th><th class="text-end">Difference</th><th>Adjustment</th><th>Reason</th><th>Superseded</th></tr></thead>
     <tbody>
       {% for c in corrections %}
@@ -39,7 +37,7 @@
           <td>{{ c.old.superseded_at|date:"M j, Y" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="11" class="text-body-secondary">No corrections.</td></tr>
+        <tr><td colspan="11">{% include "includes/empty_state.html" with icon="history" title="No corrections." text="A week appears here when it changes after it was exported or paid." only %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

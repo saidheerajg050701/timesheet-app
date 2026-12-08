@@ -5,13 +5,23 @@ page for payroll and HR. Read only; built on the same rows and rule as Approvals
 from dataclasses import dataclass, field
 from datetime import date
 
+from django.db.models import Min
+
 from apps.directory.models import Employee
 from apps.timesheets.models import PeriodApproval, Timesheet
-from apps.timesheets.services.approvals import company_period_rows
+from apps.timesheets.services.approvals import (
+    approvable_employees,
+    company_period_rows,
+    must_be_approved,
+)
 from apps.timesheets.services.calendar import (
     approval_deadline_for,
     company_tz,
+    period_ended,
+    period_start_for,
+    recent_periods,
 )
+from apps.timesheets.services.changes import open_request_count
 
 
 def person_state(row):
@@ -91,3 +101,51 @@ def pending_by_manager(period_start, now):
     deadline = approval_deadline_for(period_start)
     ordered = sorted(groups.values(), key=lambda g: (g.approver is None, g.label))
     return PendingReport(period_start, deadline, now >= deadline, ordered)
+
+
+@dataclass
+class Waiting:
+    """What is waiting for one approver: the Dashboard's "Waiting for you" tile (D-177)."""
+
+    approvals: int  # people not approved yet, counted once per finished pay period
+    periods: int  # in how many pay periods
+    oldest: date | None  # the oldest pay period with someone waiting
+    requests: int  # open change requests to handle
+
+
+def first_known_period():
+    """The oldest pay period the app has a timesheet or an approval for, or None: periods from
+    before the app was in use are never "waiting" (as payroll lists periods, D-138)."""
+    known = [
+        Timesheet.objects.aggregate(first=Min("week_start"))["first"],
+        PeriodApproval.objects.aggregate(first=Min("period_start"))["first"],
+    ]
+    known = [period_start_for(day) for day in known if day]
+    return min(known, default=None)
+
+
+def waiting_for(viewer, now):
+    """People `viewer` approves who are not approved yet in a finished pay period — every
+    period of the list the Approvals page offers (calendar.recent_periods) whose last day has
+    passed, from the first period the app has data for — and the open change requests in
+    their inbox. The same people as the Approvals
+    page: approvals.approvable_employees and approvals.must_be_approved."""
+    first = first_known_period()
+    finished = [p for p in recent_periods(now) if period_ended(p, now) and first and p >= first]
+    people = list(approvable_employees(viewer))
+    approved = set(
+        PeriodApproval.objects.filter(
+            employee__in=people,
+            period_start__in=finished,
+            status=PeriodApproval.Status.APPROVED,
+        ).values_list("employee_id", "period_start")
+    )
+    count, periods = 0, []
+    for period in finished:
+        open_people = [
+            e for e in must_be_approved(people, period) if (e.pk, period) not in approved
+        ]
+        if open_people:
+            count += len(open_people)
+            periods.append(period)
+    return Waiting(count, len(periods), min(periods, default=None), open_request_count(viewer))

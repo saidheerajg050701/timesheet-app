@@ -164,9 +164,15 @@ def require(check):
     return decorator
 
 
+def is_admin(employee):
+    """Admin-only pages outside the Django Admin, e.g. the style guide (D-176)."""
+    return employee.is_admin
+
+
 team_required = require(can_access_team)
 approvals_required = require(can_access_approvals)
 payroll_required = require(can_access_payroll)
+admin_required = require(is_admin)
 
 
 class PermissionRequiredMixin:

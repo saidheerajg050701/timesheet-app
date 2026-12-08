@@ -3,6 +3,8 @@
 
 {% block title %}Change request — Timesheets{% endblock %}
 
+{% block crumb %}<li aria-current="page">{{ sheet.employee.first_name }} {{ sheet.employee.last_name }}</li>{% endblock %}
+
 {% block content %}
 {% with employee=sheet.employee %}
 <header class="page-header">
@@ -10,7 +12,7 @@
     <h1 class="h3 mb-0">Change request from {{ employee.first_name }} {{ employee.last_name }}</h1>
     <p class="page-subtitle">{{ employee.employee_code }} · week of {{ sheet.week_start|date:"l, M j, Y" }} {% include "includes/status_badge.html" with status=sheet.status only %}</p>
   </div>
-  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'request_inbox' %}">&larr; All requests</a></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'request_inbox' %}">{% include "includes/icon.html" with name="arrow-left" only %} All requests</a></div>
 </header>
 {% endwith %}
 

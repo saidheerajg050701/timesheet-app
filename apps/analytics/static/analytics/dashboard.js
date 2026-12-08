@@ -2,17 +2,14 @@
 // (D-80); every chart has a table with the same numbers, so nothing depends on this file.
 (function () {
   var source = document.getElementById("dashboard-data");
-  if (!source || typeof Chart === "undefined") return;
+  if (!source || typeof Chart === "undefined" || !window.TS) return;
   var data = JSON.parse(source.textContent);
 
-  // Colours come from the theme tokens in css/theme.css (D-103); the fallbacks are the same values.
-  var tokens = getComputedStyle(document.documentElement);
-  function token(name, fallback) { return tokens.getPropertyValue(name).trim() || fallback; }
-  var SERIES = token("--ts-chart-series", "#2563eb"); // validated for the light surface
-  var MUTED = token("--ts-chart-muted", "#475569"); // reference line and axis text
-  var GRID = token("--ts-chart-grid", "rgba(71, 85, 105, 0.14)");
-  Chart.defaults.color = MUTED;
-  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  // Colours come from the design tokens through js/charts.js (D-103, D-176).
+  var theme = window.TS.chartTheme();
+  var SERIES = theme.series;
+  var MUTED = theme.muted; // reference line and axis text
+  var GRID = theme.grid;
 
   function hours(value) {
     return Number(value).toFixed(2) + " h";

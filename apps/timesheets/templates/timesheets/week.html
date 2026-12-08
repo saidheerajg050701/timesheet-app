@@ -3,6 +3,8 @@
 
 {% block title %}Week of {{ state.week_start|date:"M j, Y" }} — Timesheets{% endblock %}
 
+{% block crumb %}<li aria-current="page">Week of {{ state.week_start|date:"M j" }}</li>{% endblock %}
+
 {% block content %}
 <header class="page-header">
   <div>
@@ -10,13 +12,14 @@
     <p class="page-subtitle">{% include "includes/week_badges.html" with state=state label=status_label badge_id="week-status" only %}</p>
   </div>
   <nav aria-label="Weeks" class="btn-group page-actions">
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'timesheet_week' previous_week %}">&larr; Previous</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'timesheet_week' previous_week %}">{% include "includes/icon.html" with name="chevron-left" only %} Previous</a>
     <a class="btn btn-outline-secondary btn-sm" href="{% url 'timesheets' %}">All weeks</a>
-    {% if next_week %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'timesheet_week' next_week %}">Next &rarr;</a>{% endif %}
+    {% if next_week %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'timesheet_week' next_week %}">Next {% include "includes/icon.html" with name="chevron-right" only %}</a>{% endif %}
   </nav>
 </header>
 
-<div class="alert {% if open_until %}alert-info{% elif state.status == 'LOCKED' %}alert-danger{% else %}alert-secondary{% endif %}" id="deadline" role="status">
+<div class="alert alert-with-icon {% if open_until %}alert-info{% elif state.status == 'LOCKED' %}alert-danger{% else %}alert-secondary{% endif %}" id="deadline" role="status">
+  {% if open_until %}{% include "includes/icon.html" with name="clock" only %}{% elif state.status == "LOCKED" %}{% include "includes/icon.html" with name="lock" only %}{% else %}{% include "includes/icon.html" with name="info" only %}{% endif %}<div>
   {% if open_until %}
     {% if state.status == "REOPENED" %}Reopened by your manager. Resubmit{% else %}Submit{% endif %} by <strong>{{ open_until|date:"l, M j, g:i A" }}</strong> —
     <span data-deadline="{{ open_until|date:'c' }}">{{ open_until|countdown:now }}</span> left.
@@ -28,6 +31,7 @@
   {% elif state.status == "OUTSIDE_EMPLOYMENT" %}
     You were not employed this week.
   {% endif %}
+  </div>
 </div>
 
 {% if state.status == "REOPENED" and approval.status == "REJECTED" %}
@@ -82,12 +86,13 @@
       again when you save.
     </p>
   {% endif %}
-  <h2 class="section-title">Day summary</h2>
+  <h2 class="section-title" id="week-summary-title">This week</h2>
   {% include "timesheets/_summary.html" with live=state.editable %}
 </form>
 {% endblock %}
 
 {% block scripts %}
 <script src="{% static 'timesheets/countdown.js' %}"></script>
-<script src="{% static 'projects/project_search.js' %}"></script><script src="{% static 'timesheets/grid.js' %}"></script>
+<script src="{% static 'projects/project_search.js' %}"></script>
+<script src="{% static 'timesheets/grid.js' %}"></script>
 {% endblock %}

@@ -1,6 +1,6 @@
 # D-101: Layout
 
-- **Status:** Accepted
+- **Status:** Accepted — later updated by D-176
 - **Area:** UI
 - **From:** Change 1 – Modern UI (commit `7f19f32`)
 - **Recorded:** 2026-10-24
@@ -18,3 +18,4 @@ A decision in the **UI** area, recorded during Change 1 – Modern UI. It affect
 - **Checked by:** no catalogued test cites this decision directly.
 - **Cited in code:** [`static/css/theme.css`](../../static/css/theme.css)
 - **Related decisions:** [D-96](D-096-debug-off-for-daily-use.md)
+- **Updated later by:** [D-176](D-176-change-14-design-system-sidebar-layout-and-dark-mode.md)

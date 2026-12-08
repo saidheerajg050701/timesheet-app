@@ -17,6 +17,7 @@ from apps.timesheets.services.approvals import (
     approve_period,
     bulk_approve,
     edit_blockers,
+    list_summary,
     period_row,
     period_rows,
     reject_period,
@@ -69,6 +70,7 @@ def approval_list(request):
     rows = period_rows(request.user.employee, period, now)
     current = current_period(now)
     deadline = approval_deadline_for(period)
+    overdue = now >= deadline  # unapproved rows are Overdue after it (D-133)
     return render(
         request,
         "timesheets/approvals.html",
@@ -81,7 +83,8 @@ def approval_list(request):
             "rows": rows,
             "bulk_count": sum(row.can_bulk for row in rows),
             "deadline": deadline,
-            "overdue": now >= deadline,  # unapproved rows are Overdue after it (D-133)
+            "overdue": overdue,
+            "summary": list_summary(rows, overdue),  # count tiles and filter tabs (D-177)
         },
     )
 

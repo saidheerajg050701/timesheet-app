@@ -1,6 +1,15 @@
-{% load timesheet_tags %}<div id="day-summary" class="table-responsive"{% if live %}
+{# The Day summary (D-41). Context: summary; live + summary_url re-compute it on the server while typing; with tiles_state (a WeekState) and tiles_label the four tiles — the same numbers as the table's Week column — come first (D-177). #}{% load timesheet_tags %}<div id="day-summary"{% if live %}
   hx-post="{{ summary_url }}" hx-include="#week-form" hx-swap="outerHTML"
   hx-trigger="input delay:300ms from:#week-form, change from:#week-form, rows-changed from:body"{% endif %}>
+  {% if tiles_state %}
+    <div class="stat-tiles" id="week-tiles" aria-label="This week in short">
+      <div class="stat-tile" id="tile-worked"><span class="stat-tile-icon">{% include "includes/icon.html" with name="clock" only %}</span><span><span class="stat-tile-label">Hours worked</span><span class="stat-tile-value" data-role="tile-value">{{ summary.worked|hm }}</span><span class="stat-tile-note">of {{ summary.expected|hm }} expected</span></span></div>
+      <div class="stat-tile" id="tile-leave"><span class="stat-tile-icon tone-info">{% include "includes/icon.html" with name="calendar-off" only %}</span><span><span class="stat-tile-label">Leave</span><span class="stat-tile-value" data-role="tile-value">{{ summary.leave|hm }}</span><span class="stat-tile-note">PTO, sick, holiday</span></span></div>
+      <div class="stat-tile" id="tile-break"><span class="stat-tile-icon tone-neutral">{% include "includes/icon.html" with name="coffee" only %}</span><span><span class="stat-tile-label">Break (unpaid)</span><span class="stat-tile-value" data-role="tile-value">{{ summary.breaks|hm }}</span><span class="stat-tile-note">never counted as worked</span></span></div>
+      <div class="stat-tile" id="tile-status"><span class="stat-tile-icon tone-{{ tiles_state.status|status_tone }}">{% include "includes/icon.html" with name="circle-check" only %}</span><span><span class="stat-tile-label">Status</span><span class="stat-tile-value" data-role="tile-value">{{ tiles_label }}</span><span class="stat-tile-note">{% if tiles_state.editable %}not submitted yet{% elif tiles_state.is_missed %}counted as missed{% elif tiles_state.timesheet.is_late %}submitted late{% else %}read-only{% endif %}</span></span></div>
+    </div>
+  {% endif %}
+  <div class="table-responsive">
   <table class="table table-sm bg-body text-center align-middle mb-0" aria-label="Day summary">
     <thead>
       <tr>
@@ -42,4 +51,5 @@
       </tr>
     </tbody>
   </table>
+  </div>
 </div>

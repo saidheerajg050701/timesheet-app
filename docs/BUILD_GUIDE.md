@@ -11,12 +11,14 @@
 
 - **Audience:** You (the project owner), building the app with Claude Code inside the Google Antigravity IDE
 - **Target:** A web application that runs entirely on your Mac (localhost), with local databases
-- **Version:** 4.2 — November 3, 2026 (Change 13: email notifications; version 1 of the app was complete at 2.3, Phases 0–12)
+- **Version:** 4.4 — December 7, 2026 (Change 14 Part B: new visual design on every page; version 1 of the app was complete at 2.3, Phases 0–12)
 
 ### What changed
 
 | Version | Change | Details |
 |---|---|---|
+| 4.4 | **Change 14 (UI-1) – New visual design, Part B (no change in behaviour)** | The same look on every remaining page (timesheet list, requests, Team, both reports, Payroll, Profile, 403 / 404), one page width with one left edge, the filter bar (one row, Apply next to it) and "Reports › Project hours" in the top bar; the Django Admin on the tokens (indigo, Inter, light / dark), the 500 page and the emails in the brand colour and font. 394 tests, coverage 98.38 % (D-178, T-308–T-311) |
+| 4.3 | **Change 14 (UI-1) – New visual design, Part A (no change in behaviour)** | Design tokens for light and dark in `static/css/tokens.css` (indigo brand), Inter and Lucide vendored with their licences, a left sidebar grouped by role with a top bar and breadcrumb, dark mode (System / Light / Dark, remembered per browser), components styled once (toasts instead of page-top banners), an admins-only style guide at `/styleguide/`; the weekly grid, Approvals and the Dashboard reworked; small additions: today's column and week tiles, Approvals count tiles and filter tabs, "Waiting for you". 390 tests, coverage 98.36 % (D-176, D-177, T-296–T-307). Part B follows after review |
 | 4.2 | **Change 13 – Email notifications, tested locally with Mailpit** | New app **notifications**: nine emails (Friday reminder, Submitted, Team member submitted, Edited and resubmitted, Approved, Rejected, Unlocked, Change request raised, Edited by your manager), sent only after the action commits and at most once (the email log), never with pay data; off by default, the Terminal by default, only a mail server on this Mac allowed (`notifications.E001`) unless `EMAIL_ALLOW_EXTERNAL`; `send_timesheet_reminders` with a launchd schedule file; Admin → Email logs with Send reminders now and Preview emails; data commands never email. 375 tests, coverage 98.34 % (D-175, T-271–T-295) |
 | 4.1 | **Refactor R3 – Documentation a new team member can use (docs only)** | This guide is split into [architecture](architecture.md), [requirements](requirements.md), [decisions](decisions/README.md) (one file per decision), [testing](testing.md), [runbooks](runbooks/) and [user guides](user-guides/); new [CHANGELOG](../CHANGELOG.md), [CONTRIBUTING](../CONTRIBUTING.md) and [LICENSE](../LICENSE); a short README; CLAUDE.md points at the new docs. The guide keeps its history (What changed, Build progress, Part A, Part C, D.1, D.5); every moved section keeps its heading with a link. No code, template, migration or settings change |
 | 4.0 | **Refactor R2 – Own apps for projects, pay and reports; all apps in apps/ (no change in behaviour)** | Three new apps: **projects** (Project, Task, allowed tasks, budgets; their services and Admin), **compensation** (pay records, the Pay pages and Pay CSV, the salary permission helpers) and **reports** (Project hours and Project budget with their downloads). Every app now lives in `apps/` and is imported as `apps.<app>`, keeping its label, so tables, migrations and audit names are unchanged. Each app keeps its own templates and JavaScript (`apps/<app>/templates/<app>/`, `apps/<app>/static/<app>/`); only site-wide files stay at the top. Four state-only migrations (`projects/0001`, `timesheets/0010`, `compensation/0001`, `directory/0004`) move the models without touching a table or a row. Same pages, URLs and URL names, permissions, numbers, downloads and audit rows; the Admin pages of projects and tasks are now under Admin → Projects (`/admin/projects/…`) and the JS files are served from `/static/<app>/…`. Same 350 tests; coverage 98.25 % before, 98.27 % after (D-174) |
@@ -81,7 +83,9 @@
 | Refactor R1 | Reorganized code and tests; settings package; Makefile — no behaviour change | `228eae6` | Done |
 | Refactor R2 | projects, compensation and reports apps; all apps in apps/; templates and JS per app — no behaviour change | `6421d8e` | Done |
 | Refactor R3 | Documentation split into architecture, requirements, decisions, testing, runbooks and user guides; CHANGELOG, CONTRIBUTING, LICENSE — docs only | `4a9c7b7` | Done |
-| Change 13 | Email notifications (reminder, submitted, team, resubmitted, approved, rejected, unlocked, change request, edited), local only, tested with Mailpit (post-release) | (commit pending) | Done — ready to commit |
+| Change 13 | Email notifications (reminder, submitted, team, resubmitted, approved, rejected, unlocked, change request, edited), local only, tested with Mailpit (post-release) | `d4cb9ab` | Done |
+| Change 14 (UI-1), Part A | New visual design: design tokens, indigo, Inter and Lucide (vendored), sidebar layout, dark mode, components, style guide; weekly grid, Approvals and Dashboard reworked; three small additions — no behaviour change (post-release) | (commit pending) | Part A done — reviewed and approved by the owner |
+| Change 14 (UI-1), Part B | The new look on every other page; one page width; filter bar; Django Admin, 500 page and emails in the brand colour and font — no behaviour change (post-release) | (commit pending) | Done |
 
 ---
 
@@ -237,11 +241,11 @@ Every section of Part B moved in Refactor R3; the headings stay because code, sc
 
 ## B.11 Testing strategy (NEW)
 
-**Moved (Refactor R3):** see [Testing](testing.md); every catalogued test T-01 … T-295, how to run them and how to write new ones.
+**Moved (Refactor R3):** see [Testing](testing.md); every catalogued test T-01 … T-307, how to run them and how to write new ones.
 
 ## B.12 Decisions log
 
-**Moved (Refactor R3):** see [Decisions](decisions/README.md); one file per decision, D-01 … D-175.
+**Moved (Refactor R3):** see [Decisions](decisions/README.md); one file per decision, D-01 … D-177.
 
 # PART C — Building with Claude Code in Antigravity
 

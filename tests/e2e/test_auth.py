@@ -28,8 +28,8 @@ def test_signup_refused_then_accepted(e2e_org, anonymous):
     page.get_by_label("Confirm password").fill(NEW_PASSWORD)
     page.get_by_role("button", name="Sign up").click()
     expect(page.get_by_text("Welcome, Ravi! Your account is ready.")).to_be_visible()
-    expect(page.locator("nav.navbar")).to_contain_text("Ravi Kumar")
-    expect(page.locator("nav.navbar")).to_contain_text("QA1")
+    expect(page.locator("#who-am-i")).to_contain_text("Ravi Kumar")  # the top bar's user menu
+    expect(page.locator("#who-am-i")).to_contain_text("QA1")
 
 
 def test_forbidden_pages(e2e_org, open_as):

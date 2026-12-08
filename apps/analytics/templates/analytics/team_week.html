@@ -3,13 +3,15 @@
 
 {% block title %}{{ target.first_name }} {{ target.last_name }}, week of {{ state.week_start|date:"M j" }} — Timesheets{% endblock %}
 
+{% block crumb %}<li><a href="{% url 'team_member' target.employee_code %}">{{ target.first_name }} {{ target.last_name }}</a></li><li aria-current="page">Week of {{ state.week_start|date:"M j" }}</li>{% endblock %}
+
 {% block content %}
 <header class="page-header">
   <div>
     <h1 class="h3 mb-0">{{ target.first_name }} {{ target.last_name }} · week of {{ state.week_start|date:"M j, Y" }}</h1>
     <p class="page-subtitle">{% include "includes/week_badges.html" with state=state badge_id="week-status" only %} {% include "includes/status_badge.html" with status="READ_ONLY" only %}</p>
   </div>
-  <div class="page-actions"><a class="btn btn-sm btn-outline-secondary" href="{% url 'team_member' target.employee_code %}">&larr; {{ target.first_name }}'s overview</a></div>
+  <div class="page-actions"><a class="btn btn-sm btn-outline-secondary" href="{% url 'team_member' target.employee_code %}">{% include "includes/icon.html" with name="arrow-left" only %} {{ target.first_name }}'s overview</a></div>
 </header>
 
 {% include "timesheets/_grid.html" %}

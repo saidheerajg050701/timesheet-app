@@ -1,6 +1,6 @@
 # D-100: Change 1 – Modern UI: one theme stylesheet
 
-- **Status:** Accepted
+- **Status:** Accepted — later updated by D-176
 - **Area:** UI
 - **From:** Change 1 – Modern UI (commit `7f19f32`)
 - **Recorded:** 2026-10-24
@@ -17,3 +17,4 @@ A decision in the **UI** area, recorded during Change 1 – Modern UI. It affect
 
 - **Checked by:** [T-157](../testing.md#t-157), [T-159](../testing.md#t-159)
 - **Cited in code:** [`static/css/theme.css`](../../static/css/theme.css)
+- **Updated later by:** [D-176](D-176-change-14-design-system-sidebar-layout-and-dark-mode.md)

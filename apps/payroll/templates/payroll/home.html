@@ -3,8 +3,6 @@
 
 {% block title %}Payroll — Timesheets{% endblock %}
 
-{% block main_class %}app-main-wide{% endblock %}
-
 {% block content %}
 <header class="page-header">
   <div>
@@ -17,7 +15,7 @@
 {% include "payroll/_out_of_sync.html" %}
 
 <div class="table-responsive table-scroll mb-4">
-  <table class="table align-middle bg-body" id="pay-periods">
+  <table class="table table-zebra align-middle bg-body" id="pay-periods">
     <thead><tr><th>Pay period</th><th>Status</th><th class="text-end">Approved</th><th class="text-end">Pay total (hours)</th><th>Batch</th><th>Downloads</th></tr></thead>
     <tbody>
       {% for p in periods %}
@@ -34,16 +32,16 @@
           {% else %}<span class="text-body-secondary small">after finalizing</span>{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="text-body-secondary">No pay period has ended yet.</td></tr>
+        <tr><td colspan="6">{% include "includes/empty_state.html" with icon="banknote" title="No pay period has ended yet." text="A register appears here when its pay period is over." only %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 
-<form method="get" action="{% url 'payroll_registers_csv' %}" class="card card-body row g-2 align-items-end mx-0 flex-row" id="download-all">
-  <div class="col-12"><h2 class="h6 mb-0">Download all periods</h2><p class="small text-body-secondary mb-0">Every finalized or paid register in one Register CSV, with period start and end columns. Leave the dates empty for all of them.</p></div>
-  <div class="col-sm-4 col-lg-3"><label for="id_from" class="form-label small">From</label><input type="date" name="from" id="id_from" class="form-control form-control-sm"></div>
-  <div class="col-sm-4 col-lg-3"><label for="id_to" class="form-label small">To</label><input type="date" name="to" id="id_to" class="form-control form-control-sm"></div>
-  <div class="col-sm-4 col-lg-3"><button type="submit" class="btn btn-sm btn-outline-primary w-100">Download all periods</button></div>
+<form method="get" action="{% url 'payroll_registers_csv' %}" class="filter-bar" id="download-all">
+  <div class="filter-bar-title"><h2>Download all periods</h2><p>Every finalized or paid register in one Register CSV, with period start and end columns. Leave the dates empty for all of them.</p></div>
+  <div class="filter-field"><label for="id_from" class="form-label">From</label><input type="date" name="from" id="id_from" class="form-control form-control-sm"></div>
+  <div class="filter-field"><label for="id_to" class="form-label">To</label><input type="date" name="to" id="id_to" class="form-control form-control-sm"></div>
+  <div class="filter-actions"><button type="submit" class="btn btn-sm btn-outline-primary">{% include "includes/icon.html" with name="download" only %} Download all periods</button></div>
 </form>
 {% endblock %}

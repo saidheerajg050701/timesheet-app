@@ -207,6 +207,61 @@ class PeriodRow:
         """Clean rows only: approvable now, no flags, no locked week (D-63, D-139)."""
         return self.can_decide and not any(self.flags.values()) and not self.unsubmitted_weeks
 
+    @property
+    def filters(self):
+        """Which Approvals filter tabs show this row (D-177). Only a view of the list: it
+        never decides who can approve what (that is decision_blockers).
+
+        ready: can be approved or rejected now, with no locked week to confirm; locked: not
+        approved yet and a required week is locked; change: an open change request;
+        overtime: the overtime flag.
+        """
+        approved = self.status == PeriodApproval.Status.APPROVED
+        tags = []
+        if self.can_decide and not self.unsubmitted_weeks:
+            tags.append("ready")
+        if not approved and self.unsubmitted_weeks:
+            tags.append("locked")
+        if any(w.open_request for w in self.weeks):
+            tags.append("change")
+        if self.flags.get("overtime"):
+            tags.append("overtime")
+        return tags
+
+
+FILTER_TABS = (
+    ("all", "All"),
+    ("ready", "Ready"),
+    ("locked", "Locked"),
+    ("change", "Change requested"),
+    ("overtime", "Overtime"),
+)
+
+
+@dataclass
+class ListSummary:
+    """The Approvals page's count tiles and filter tabs for one list of rows (D-177)."""
+
+    team: int  # everyone in the list
+    ready: int
+    locked: int
+    overdue: int  # not approved although the approval deadline has passed (D-133)
+    tabs: list  # [(key, label, count)] in FILTER_TABS order
+
+
+def list_summary(rows, overdue):
+    """Counts from the rows the page already shows; `overdue`: the approval deadline passed."""
+    counts = {key: sum(key in row.filters for row in rows) for key, _ in FILTER_TABS[1:]}
+    counts["all"] = len(rows)
+    waiting = sum(row.status != PeriodApproval.Status.APPROVED for row in rows)
+    return ListSummary(
+        team=len(rows),
+        ready=counts["ready"],
+        locked=counts["locked"],
+        overdue=waiting if overdue else 0,
+        tabs=[(key, label, counts[key]) for key, label in FILTER_TABS],
+    )
+
 
 def approvable_employees(viewer):
     """Everyone the viewer may approve: direct reports, plus no-manager staff for admins (D-11)."""

@@ -6,10 +6,10 @@
 <div class="auth-wrap">
   <div class="card auth-card">
     <div class="card-body">
-      {% include "includes/auth_brand.html" %}
+      {% if not me %}{% include "includes/auth_brand.html" %}{% endif %}
       <h1 class="h4" id="not-found">Page not found</h1>
       <p class="text-body-secondary mt-2">There is nothing at this address. Check the link, or use the menu.</p>
-      <a class="btn btn-outline-secondary" href="{% url 'home' %}">Back to the dashboard</a>
+      <a class="btn btn-outline-secondary" href="{% url 'home' %}">{% include "includes/icon.html" with name="arrow-left" only %} Back to the dashboard</a>
     </div>
   </div>
 </div>

@@ -4,16 +4,13 @@
 (function () {
   var source = document.getElementById("budget-chart-data");
   var canvas = document.getElementById("budget-chart");
-  if (!source || !canvas || typeof Chart === "undefined") return;
+  if (!source || !canvas || typeof Chart === "undefined" || !window.TS) return;
   var data = JSON.parse(source.textContent);
-  // Colours come from the theme tokens in css/theme.css (D-103), as on the dashboard.
-  var tokens = getComputedStyle(document.documentElement);
-  function token(name, fallback) { return tokens.getPropertyValue(name).trim() || fallback; }
-  var SERIES = token("--ts-chart-series", "#2563eb");
-  var MUTED = token("--ts-chart-muted", "#475569");
-  var GRID = token("--ts-chart-grid", "rgba(71, 85, 105, 0.14)");
-  Chart.defaults.color = MUTED;
-  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  // Colours come from the design tokens through js/charts.js (D-103, D-176).
+  var theme = window.TS.chartTheme();
+  var SERIES = theme.series;
+  var MUTED = theme.muted; // reference line and axis text
+  var GRID = theme.grid;
   function usd(value) {
     return "$" + Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
@@ -25,7 +22,7 @@
         { label: "Total cost to date", data: data.map(function (p) { return p.cost; }),
           backgroundColor: SERIES, borderRadius: 4, borderSkipped: "start", maxBarThickness: 14 },
         { label: "Budget", data: data.map(function (p) { return p.budget; }),
-          backgroundColor: "rgba(71, 85, 105, 0.28)", borderRadius: 4, borderSkipped: "start", maxBarThickness: 14 },
+          backgroundColor: theme.soft, borderRadius: 4, borderSkipped: "start", maxBarThickness: 14 },
       ],
     },
     options: {

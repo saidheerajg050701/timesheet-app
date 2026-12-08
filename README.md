@@ -30,7 +30,9 @@ uv run python manage.py migrate --database=payroll    # ✅ db.sqlite3 and payro
 uv run python manage.py seed_demo                     # ✅ "Demo company created:"
 uv run python manage.py runserver                     # ✅ open http://127.0.0.1:8000
 ```
-Log in as **`dev2@yourcompany.com`** with your `DEMO_PASSWORD`. Other demo logins:
+Log in as **`dev2@yourcompany.com`** with your `DEMO_PASSWORD`. The menu is the sidebar on the
+left (the ☰ button on a phone); your name at the top right opens Profile, the light/dark theme
+and Log out. Other demo logins:
 `eng.manager@` (manager), `payroll@` (payroll), `hr@` (HR admin), all `@yourcompany.com` —
 see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + C.
 
@@ -43,7 +45,7 @@ see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + 
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
 | **Running it** | [Setup and updating](docs/runbooks/setup.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-175)](docs/decisions/README.md) · [Testing (T-01 … T-295)](docs/testing.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-178)](docs/decisions/README.md) · [Testing (T-01 … T-311)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data):

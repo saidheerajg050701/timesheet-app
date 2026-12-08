@@ -8,7 +8,9 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from apps.directory.forms import LoginForm, ProfilePasswordForm, SignupForm
+from apps.directory.services import styleguide as styleguide_service
 from apps.directory.services.accounts import change_password
+from apps.directory.services.permissions import admin_required
 from apps.directory.services.signup import create_account
 
 
@@ -59,3 +61,10 @@ def profile(request):
         messages.success(request, "Your password was changed.")
         return redirect("profile")
     return render(request, "directory/profile.html", {"form": form})
+
+
+@admin_required
+def styleguide(request):
+    """Every colour, type size, icon, component and status badge, in light and dark: the
+    reference for future work (D-176). Admins only."""
+    return render(request, "styleguide.html", styleguide_service.context())

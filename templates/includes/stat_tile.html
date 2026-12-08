@@ -1,0 +1,4 @@
+{# A stat tile (D-176). Context: label, value, optional icon (Lucide name), tone (a status tone for the icon), note, tile_id, href (the whole tile becomes a link). Include with "only". #}{% if href %}<a class="stat-tile" href="{{ href }}"{% else %}<div class="stat-tile"{% endif %}{% if tile_id %} id="{{ tile_id }}"{% endif %}>
+  {% if icon %}<span class="stat-tile-icon{% if tone %} tone-{{ tone }}{% endif %}">{% include "includes/icon.html" with name=icon only %}</span>{% endif %}
+  <span><span class="stat-tile-label">{{ label }}</span><span class="stat-tile-value" data-role="tile-value">{{ value }}</span>{% if note %}<span class="stat-tile-note">{{ note }}</span>{% endif %}</span>
+{% if href %}</a>{% else %}</div>{% endif %}

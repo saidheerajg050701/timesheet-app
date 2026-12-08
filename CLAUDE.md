@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-175, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-177, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -12,8 +12,8 @@
 ## Stack (do not substitute without asking)
 Python 3.13 via uv; Django 5.2 LTS; two SQLite databases (default = db.sqlite3, payroll = payroll.sqlite3)
 with a database router for the payroll app; django-environ; argon2-cffi (Argon2 password hashing);
-django-axes; Faker; Django templates + Bootstrap 5 + HTMX + Chart.js
-(vendored in static/vendor, no JS build step); pytest, pytest-django, factory_boy, time-machine,
+django-axes; Faker; Django templates + Bootstrap 5 + HTMX + Chart.js, the Inter font and Lucide
+icons (all vendored in static/vendor with their licences; no JS build step, no CDN); pytest, pytest-django, factory_boy, time-machine,
 pytest-cov, Playwright for Python; Ruff. Email uses Django's own mail framework (no extra
 package); Mailpit (installed by the owner, never by you) is the local test inbox.
 
@@ -73,6 +73,31 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   install Mailpit or the launchd job (scripts/launchd/com.timesheet.reminders.plist). The
   reminder is manage.py send_timesheet_reminders (reminders.send_reminders, also Admin → Email
   logs → Send reminders now). Tests use the mail_on fixture (in-memory mailbox).
+- Design system (D-176): every colour, size, spacing, radius and shadow is a token in
+  static/css/tokens.css with a light and a dark value ([data-bs-theme]); theme.css and page
+  templates use only tokens — never a literal colour (T-298 checks). Build pages from the
+  shared components: templates/includes/{icon,stat_tile,status_badge,empty_state}.html and the
+  classes in theme.css (page-header, card, stat-tiles, table-zebra, filter-tabs, filter-bar, cell-dialog,
+  toasts …); a new component or token is added to the style guide (/styleguide/, admins only)
+  in the same change and must be WCAG AA in both themes. Icons only through includes/icon.html
+  (Lucide sprite; add missing ones to static/vendor/lucide/sprite.svg), always with a text label
+  or aria-label. Every page extends templates/base.html (sidebar, top bar, toasts); the sidebar's
+  groups and items are apps/directory/services/navigation.py — it adds labels and icons only,
+  permissions.menu_for decides what a person sees, and every page still checks access itself.
+  Messages after an action are Django messages (shown as toasts). Theme and collapsed sidebar
+  are remembered in the browser only (static/js/theme-init.js, app.js). Charts get their colours
+  from static/js/charts.js (TS.chartTheme()). Nothing is loaded from another site. A UI change
+  is checked in light and dark, desktop and phone, with scripts/visual_review.
+- Page width, filters, Admin, emails (D-178): every page uses the one `.app-main` width
+  (`--ts-max-width`) and starts beside the sidebar — never give a page its own width or centre
+  it. A page's filters are a `.filter-bar` of `.filter-field`s (label above the control) with
+  the Apply button in `.filter-actions`, in the same row. The Django Admin is styled only by
+  static/css/admin.css (tokens only). templates/500.html and the email templates are the only
+  files with literal colours; they must equal the tokens' values (T-310). The sidebar group
+  shown before the page in the top bar is navigation.CRUMB_GROUPS.
+- Small UI additions (D-177): Approvals count tiles and filter tabs come only from
+  approvals.list_summary / PeriodRow.filters and never decide who can approve; "Waiting for you"
+  only from pending.waiting_for; today's column from views/weeks.today_column.
 - Layout (D-173, D-174): every app is in apps/ and imported as apps.<app>, with its label
   unchanged (directory, timesheets, projects, compensation, payroll, audit, analytics,
   reports, notifications). Projects and tasks are apps.projects; pay is apps.compensation (salary permissions
@@ -89,9 +114,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-296 and get a row in the
+  tests in the same change. New catalogued tests continue at T-312 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-176 …) as a new file
+- Decisions: a new decision takes the next number (D-179 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.

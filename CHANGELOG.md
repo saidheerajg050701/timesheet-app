@@ -7,7 +7,9 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.2 | [Change 13 – Email notifications](#42--change-13--email-notifications) | not committed yet | 2026-11-03 |
+| 4.4 | [Change 14 (UI-1) – New visual design, Part B](#44--change-14-ui-1--new-visual-design-part-b) | not committed yet | 2026-12-07 |
+| 4.3 | [Change 14 (UI-1) – New visual design, Part A](#43--change-14-ui-1--new-visual-design-part-a) | not committed yet | 2026-12-07 |
+| 4.2 | [Change 13 – Email notifications](#42--change-13--email-notifications) | `d4cb9ab` | 2026-11-03 |
 | 4.1 | [Refactor R3 – Documentation](#41--refactor-r3--documentation) | `4a9c7b7` | 2026-10-30 |
 | 4.0 | [Refactor R2 – Own apps; everything in apps/](#40--refactor-r2--own-apps-everything-in-apps) | `6421d8e` | 2026-10-30 |
 | 3.9 | [Refactor R1 – Code layout](#39--refactor-r1--code-layout) | `228eae6` | 2026-10-30 |
@@ -27,6 +29,49 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.4 – Change 14 (UI-1) – New visual design, Part B
+
+The new look on every remaining page, with no change in behaviour, permissions, URLs, numbers,
+downloads or email wording ([D-178](docs/decisions/D-178-change-14-part-b-one-page-width-filter-bar-admin-and-emails.md), T-308 … T-311).
+- **One page width:** every page starts at the same left edge beside the sidebar and has the
+  same maximum width (1400 px); the content no longer jumps sideways between pages.
+- **Filter bar:** the filters of Project hours, Project budget, Team and Payroll are one row
+  with one label style and the Apply button next to them. The top bar says
+  "Reports › Project hours"; the small "Reports" line above the heading is gone.
+- **Every other page** uses the shared components: My timesheets, requests, Team and a team
+  member, both reports (summary tiles), Payroll (pay periods, register, pending, corrections),
+  Profile (an ordinary page now), 403 / 404; breadcrumbs on detail pages; empty states.
+- **Django Admin:** indigo, Inter, the "T" logo and the app's light / dark theme
+  (`static/css/admin.css`, tokens only); its pages are otherwise unchanged.
+- **500 page and emails:** the brand colour and font, written inline from the tokens; the 500
+  page also has a dark version. Email wording is unchanged.
+- The screenshot tool also takes the reports, a change request and more Admin pages.
+- No migration, no new vendored asset. 394 tests (365 + 29 browser); coverage 98.36 % → 98.38 %.
+
+## 4.3 – Change 14 (UI-1) – New visual design, Part A
+
+A new look with no change in behaviour ([D-176](docs/decisions/D-176-change-14-design-system-sidebar-layout-and-dark-mode.md),
+[D-177](docs/decisions/D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md), T-296 … T-307). Part B (every other page, the Django Admin, the
+emails) is 4.4.
+- **Design system:** all colours, sizes, spacing, shadows and the focus ring are tokens in
+  `static/css/tokens.css`, light and dark; `theme.css` uses only tokens. Indigo brand colour.
+  Inter font and Lucide icons, vendored with their licences (SIL OFL 1.1, ISC).
+- **Layout:** a left sidebar grouped My work / Team / Reports / Payroll / Admin (only what the
+  person may open), collapsible on desktop, a slide-in menu on phones; a compact top bar with
+  the breadcrumb and the user menu (Profile, Theme, Log out).
+- **Dark mode:** follows the system; System / Light / Dark in the user menu, remembered per
+  browser. Charts follow the theme.
+- **Components** styled once: buttons, fields, the project search box, cards and stat tiles,
+  badges, tables, filter tabs, dialogs, empty states, pagination, loading bar; **messages are
+  toasts** instead of banners at the top of the page.
+- **Style guide** at `/styleguide/` (admins only): every token, icon, component and status
+  badge in light and dark.
+- **Reworked pages:** the weekly grid, Approvals (list and person), the Dashboard.
+- **Small additions:** today's column and four summary tiles on the weekly grid; count tiles
+  and on-screen filter tabs on Approvals; "Waiting for you" on the Dashboard of people who
+  approve others.
+- No migration. 390 tests (362 + 28 browser); coverage 98.34 % → 98.36 %.
 
 ## 4.2 – Change 13 – Email notifications
 

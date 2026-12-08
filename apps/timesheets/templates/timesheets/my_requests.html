@@ -11,7 +11,7 @@
   </div>
 </header>
 <div class="table-responsive">
-  <table class="table align-middle bg-body" id="my-requests">
+  <table class="table table-zebra align-middle bg-body" id="my-requests">
     <thead><tr><th>Week</th><th>Requested</th><th>Reason</th><th>Status</th><th>Handled by</th><th>Note</th></tr></thead>
     <tbody>
       {% for change in requests %}
@@ -24,7 +24,7 @@
           <td>{{ change.resolution|default:"—" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="text-body-secondary">You have not requested any changes.</td></tr>
+        <tr><td colspan="6">{% include "includes/empty_state.html" with icon="inbox" title="You have not requested any changes." only %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

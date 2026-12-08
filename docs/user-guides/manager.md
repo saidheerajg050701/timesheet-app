@@ -13,6 +13,13 @@ default is the most recent finished one.
   worked (Break never counts), leave, and **Late / Overtime / Missing days** flags.
 - Approve each period by **Monday 12:00** after it ends; after that, unapproved rows are marked
   **Overdue**. Payroll can pay the period only once **everyone** is approved.
+- At the top, four numbers: **Team members**, **Ready to approve** (submitted, nothing in the
+  way), **Locked** (a week was never submitted — open the person to edit and approve) and
+  **Overdue**. The tabs **All / Ready / Locked / Change requested / Overtime** show only those
+  rows; they change what you see, never what you can approve. A row you can no longer see is
+  unticked, so **Bulk approve selected** only acts on rows on screen.
+- Your **Dashboard** starts with **Waiting for you**: how many people you still have to approve
+  in finished pay periods, and how many change requests are open. Click a number to go there.
 - Open a person to see both weeks in the grid, then **Approve both weeks** or **Reject** (a
   comment is required; the employee sees it).
 
@@ -40,7 +47,7 @@ together.
 
 ## Change requests
 
-**Change requests** (`/approvals/requests/`; the menu shows how many are open) lists requests
+**Change requests** (`/approvals/requests/`; the sidebar shows how many are open) lists requests
 from the people you approve. Open one and choose:
 - **Reject** — no change to the week; a note is optional.
 - **Unlock** — the employee can edit until the later of 48 hours from now and the week's

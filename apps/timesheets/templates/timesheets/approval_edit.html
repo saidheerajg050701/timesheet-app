@@ -3,13 +3,15 @@
 
 {% block title %}Edit {{ row.employee.first_name }}'s week — Timesheets{% endblock %}
 
+{% block crumb %}<li><a href="{{ detail_url }}">{{ row.employee.first_name }} {{ row.employee.last_name }}</a></li><li aria-current="page">Edit week</li>{% endblock %}
+
 {% block content %}
 <header class="page-header">
   <div>
     <h1 class="h3 mb-0">Edit {{ row.employee.first_name }} {{ row.employee.last_name }}'s week</h1>
     <p class="page-subtitle">Week of {{ week.week_start|date:"l, M j, Y" }} {% include "includes/week_badges.html" with state=week.state only %}{% if week.not_submitted_by_employee %} {% include "includes/status_badge.html" with status="UNSUBMITTED" label="Not submitted by employee" only %}{% endif %}</p>
   </div>
-  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{{ detail_url }}">&larr; Back to the period</a></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{{ detail_url }}">{% include "includes/icon.html" with name="arrow-left" only %} Back to the period</a></div>
 </header>
 
 {% if errors %}

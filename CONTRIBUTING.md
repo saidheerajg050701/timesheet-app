@@ -7,16 +7,16 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 
 ## How a change is made
 
-1. **One change at a time.** Describe the change; it gets a name (Change 14, Refactor R4, …).
+1. **One change at a time.** Describe the change; it gets a name (Change 15, Refactor R4, …).
 2. **Plan first.** Before any code: explain how the app works today in that area, ask the open
    questions, and agree the plan. Rules that are unclear are asked about, never guessed.
-3. **Record the decisions.** Every new rule is a decision with the next number (**D-176**, …):
+3. **Record the decisions.** Every new rule is a decision with the next number (**D-178**, …):
    a new file in [docs/decisions/](docs/decisions/README.md) (copy the shape of the latest one;
-   file name padded, e.g. `D-176-short-title.md`) and a row in the index. A decision that changes
+   file name padded, e.g. `D-178-short-title.md`) and a row in the index. A decision that changes
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
-   (**T-296**, …): the test's docstring starts with its ID, and it gets a row in the table in
+   (**T-312**, …): the test's docstring starts with its ID, and it gets a row in the table in
    [docs/testing.md](docs/testing.md).
 6. **Update the docs**: the user guides and runbooks it affects, the
    [requirements](docs/requirements.md), [architecture](docs/architecture.md) if the structure
@@ -48,8 +48,14 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 - **Email** goes only through `apps/notifications`: a service calls an `events` hook inside its
   transaction, and the email is sent after the commit, at most once (the email log key). Never
   pay data in an email. Data-building commands run inside `suppressed()`.
+- **Design system** (D-176): colours, sizes, spacing and shadows are tokens in
+  `static/css/tokens.css` (light and dark); never write a literal colour in a template or in
+  `theme.css`. Build pages from the shared components (`templates/includes/`: icon, stat tile,
+  status badge, empty state; the classes in `theme.css`) — the style guide `/styleguide/` shows
+  them all. A new component or token goes on the style guide in the same change and must read
+  well in both themes.
 - **Front end:** Django templates, Bootstrap 5, HTMX and Chart.js from `static/vendor/`; no
-  JavaScript build step. Each app keeps its templates in `apps/<app>/templates/<app>/` and its JS
+  JavaScript build step and nothing loaded from another site (fonts and icons are vendored). Each app keeps its templates in `apps/<app>/templates/<app>/` and its JS
   in `apps/<app>/static/<app>/`.
 - **Migrations** are committed with the change that needs them. Never squash or delete migrations.
 - **Style:** `uv run ruff check .` must pass.

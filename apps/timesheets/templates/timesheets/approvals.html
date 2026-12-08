@@ -1,9 +1,7 @@
 {% extends "base.html" %}
-{% load timesheet_tags %}
+{% load static timesheet_tags %}
 
 {% block title %}Approvals — Timesheets{% endblock %}
-
-{% block main_class %}app-main-wide{% endblock %}
 
 {% block content %}
 <header class="page-header">
@@ -12,7 +10,7 @@
     <p class="page-subtitle">Pay period <strong id="period-label">{{ period|date:"M j" }} – {{ period_end|date:"M j, Y" }}</strong>. Approve by <strong id="approval-deadline">{{ deadline|date:"l, M j, g:i A" }}</strong>; payroll can pay the period only once everyone is approved, locked weeks included (open a locked employee to edit and approve them). Hours worked never include Break time.</p>
   </div>
   <form method="get" class="page-actions" id="period-picker">
-    <a class="btn btn-outline-secondary btn-sm" href="?period={{ previous|date:'Y-m-d' }}" id="previous-period">&larr; Previous</a>
+    <a class="btn btn-outline-secondary btn-sm" href="?period={{ previous|date:'Y-m-d' }}" id="previous-period">{% include "includes/icon.html" with name="chevron-left" only %} Previous</a>
     <label for="id_period" class="visually-hidden">Pay period</label>
     <select name="period" id="id_period" class="form-select form-select-sm" onchange="this.form.submit()">
       {% for start in periods %}
@@ -20,15 +18,26 @@
       {% endfor %}
       {% if period not in periods %}<option value="{{ period|date:'Y-m-d' }}" selected>{{ period|date:"M j" }} – {{ period_end|date:"M j, Y" }}</option>{% endif %}
     </select>
-    {% if next %}<a class="btn btn-outline-secondary btn-sm" href="?period={{ next|date:'Y-m-d' }}" id="next-period">Next &rarr;</a>{% endif %}
+    {% if next %}<a class="btn btn-outline-secondary btn-sm" href="?period={{ next|date:'Y-m-d' }}" id="next-period">Next {% include "includes/icon.html" with name="chevron-right" only %}</a>{% endif %}
   </form>
 </header>
+
+{# Count tiles and filter tabs (D-177): numbers from approvals.list_summary; the tabs only hide rows on screen (timesheets/approvals.js). #}
+<div class="stat-tiles" id="approval-tiles">
+  {% include "includes/stat_tile.html" with label="Team members" value=summary.team icon="users" note="in this pay period" tile_id="tile-team" only %}
+  {% include "includes/stat_tile.html" with label="Ready to approve" value=summary.ready icon="circle-check" tone="approved" note="submitted, nothing blocking" tile_id="tile-ready" only %}
+  {% include "includes/stat_tile.html" with label="Locked" value=summary.locked icon="lock" tone="danger" note="a week was never submitted" tile_id="tile-locked" only %}
+  {% include "includes/stat_tile.html" with label="Overdue" value=summary.overdue icon="clock-alert" tone="warning" note="not approved after the deadline" tile_id="tile-overdue" only %}
+</div>
+<div class="filter-tabs" id="approval-filters" role="group" aria-label="Show">
+  {% for key, label, count in summary.tabs %}<button type="button" class="filter-tab" data-filter="{{ key }}" aria-pressed="{% if key == 'all' %}true{% else %}false{% endif %}">{{ label }} <span class="filter-tab-count">{{ count }}</span></button>{% endfor %}
+</div>
 
 <form method="post" action="{% url 'approval_bulk' %}" id="bulk-form">
   {% csrf_token %}
   <input type="hidden" name="period" value="{{ period|date:'Y-m-d' }}">
   <div class="table-responsive table-scroll">
-    <table class="table align-middle bg-body" id="approval-rows">
+    <table class="table table-zebra align-middle bg-body" id="approval-rows">
       <thead>
         <tr>
           <th scope="col"><span class="visually-hidden">Select</span></th>
@@ -44,9 +53,9 @@
       </thead>
       <tbody>
         {% for row in rows %}
-          <tr data-employee="{{ row.employee.employee_code }}">
+          <tr data-employee="{{ row.employee.employee_code }}" data-filters="{{ row.filters|join:' ' }}">
             <td>{% if row.can_bulk %}<input type="checkbox" class="form-check-input" name="employee" value="{{ row.employee.employee_code }}" aria-label="Select {{ row.employee.first_name }} {{ row.employee.last_name }}">{% endif %}</td>
-            <td>{{ row.employee.first_name }} {{ row.employee.last_name }}<br><small class="text-body-secondary">{{ row.employee.employee_code }}</small></td>
+            <td class="text-nowrap">{{ row.employee.first_name }} {{ row.employee.last_name }}<br><small class="text-body-secondary">{{ row.employee.employee_code }}</small></td>
             {% for week in row.weeks %}
               <td><span class="badges">{% include "includes/status_badge.html" with status=week.state.status only %}{% if week.not_submitted_by_employee %} {% include "includes/status_badge.html" with status="UNSUBMITTED" label="Not submitted by employee" only %}{% endif %}{% if week.open_request %} {% include "includes/status_badge.html" with status="CHANGE_REQUESTED" only %}{% endif %}</span></td>
             {% endfor %}
@@ -59,8 +68,9 @@
             <td><a class="btn btn-sm btn-outline-primary" href="{% url 'approval_detail' row.period_start row.employee.employee_code %}">Open</a></td>
           </tr>
         {% empty %}
-          <tr><td colspan="9" class="text-body-secondary">Nobody to approve in this period.</td></tr>
+          <tr><td colspan="9">{% include "includes/empty_state.html" with icon="users" title="Nobody to approve in this period." text="People appear here when they were employed during the pay period." only %}</td></tr>
         {% endfor %}
+        <tr id="filter-empty" hidden><td colspan="9">{% include "includes/empty_state.html" with icon="search" title="Nobody matches this filter." text="Choose All to see everyone again." only %}</td></tr>
       </tbody>
     </table>
   </div>
@@ -70,3 +80,5 @@
   {% endif %}
 </form>
 {% endblock %}
+
+{% block scripts %}<script src="{% static 'timesheets/approvals.js' %}"></script>{% endblock %}

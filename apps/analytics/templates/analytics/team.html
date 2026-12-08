@@ -3,8 +3,6 @@
 
 {% block title %}Team — Timesheets{% endblock %}
 
-{% block main_class %}app-main-wide{% endblock %}
-
 {% block content %}
 <header class="page-header">
   <div>
@@ -13,53 +11,37 @@
   </div>
 </header>
 
-<form method="get" class="card card-body row g-2 align-items-end mx-0 mb-4 flex-row" id="team-filters">
-  <div class="col-sm-4 col-lg-3">
-    <label for="id_scope" class="form-label small">People</label>
+<form method="get" class="filter-bar" id="team-filters">
+  <div class="filter-field">
+    <label for="id_scope" class="form-label">People</label>
     <select name="scope" id="id_scope" class="form-select form-select-sm">
       <option value="tree"{% if board.scope == "tree" %} selected{% endif %}>{% if board.viewer.is_admin %}Everyone{% else %}My whole tree{% endif %}</option>
       <option value="direct"{% if board.scope == "direct" %} selected{% endif %}>Direct reports only</option>
     </select>
   </div>
-  <div class="col-sm-4 col-lg-3">
-    <label for="id_team" class="form-label small">Team</label>
+  <div class="filter-field">
+    <label for="id_team" class="form-label">Team</label>
     <select name="team" id="id_team" class="form-select form-select-sm">
       <option value="">All teams</option>
       {% for id, name in board.teams %}<option value="{{ id }}"{% if id == board.team_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-sm-4 col-lg-3">
-    <label for="id_weeks" class="form-label small">Range</label>
+  <div class="filter-field">
+    <label for="id_weeks" class="form-label">Range</label>
     <select name="weeks" id="id_weeks" class="form-select form-select-sm">
       {% for n in ranges %}<option value="{{ n }}"{% if n == board.weeks %} selected{% endif %}>Last {{ n }} weeks</option>{% endfor %}
     </select>
   </div>
-  <div class="col-lg-2"><button type="submit" class="btn btn-sm btn-primary w-100">Apply</button></div>
+  <div class="filter-actions"><button type="submit" class="btn btn-sm btn-primary">Apply</button></div>
 </form>
 
 {% if not board.people %}
-  <div class="alert alert-light border" role="status" id="team-empty">Nobody matches these filters in this range.</div>
+  <div class="card" role="status">{% include "includes/empty_state.html" with icon="users" title="Nobody matches these filters in this range." text="Change the filters above and choose Apply." state_id="team-empty" only %}</div>
 {% else %}
-  <div class="row g-3 mb-3">
-    <div class="col-sm-4">
-      <div class="card h-100 shadow-sm"><div class="card-body">
-        <h2 class="h6 text-body-secondary">People</h2>
-        <p class="fs-4 fw-semibold mb-0" id="people-count">{{ board.people|length }}</p>
-      </div></div>
-    </div>
-    <div class="col-sm-4">
-      <div class="card h-100 shadow-sm"><div class="card-body">
-        <h2 class="h6 text-body-secondary">Hours worked</h2>
-        <p class="fs-4 fw-semibold mb-0" id="team-worked">{{ board.worked|hours2 }}</p>
-      </div></div>
-    </div>
-    <div class="col-sm-4">
-      <div class="card h-100 shadow-sm"><div class="card-body">
-        <h2 class="h6 text-body-secondary">Average utilization</h2>
-        <p class="fs-4 fw-semibold mb-0" id="team-utilization">{% if board.utilization is None %}—{% else %}{{ board.utilization }}%{% endif %}</p>
-        <p class="small text-body-secondary mb-0">Hours worked ÷ available hours (expected − leave), finished weeks. Break never counts.</p>
-      </div></div>
-    </div>
+  <div class="stat-tiles" id="team-tiles">
+    <div class="stat-tile"><span class="stat-tile-icon">{% include "includes/icon.html" with name="users" only %}</span><span><span class="stat-tile-label">People</span><span class="stat-tile-value" id="people-count">{{ board.people|length }}</span></span></div>
+    <div class="stat-tile"><span class="stat-tile-icon">{% include "includes/icon.html" with name="clock" only %}</span><span><span class="stat-tile-label">Hours worked</span><span class="stat-tile-value" id="team-worked">{{ board.worked|hours2 }}</span></span></div>
+    <div class="stat-tile"><span class="stat-tile-icon tone-info">{% include "includes/icon.html" with name="trending-up" only %}</span><span><span class="stat-tile-label">Average utilization</span><span class="stat-tile-value" id="team-utilization">{% if board.utilization is None %}—{% else %}{{ board.utilization }}%{% endif %}</span><span class="stat-tile-note">Hours worked ÷ available hours (expected − leave), finished weeks. Break never counts.</span></span></div>
   </div>
 
   <div class="card shadow-sm mb-3" id="team-hours">
@@ -80,7 +62,7 @@
     <div class="card-body">
       <h2 class="h6 text-body-secondary">People</h2>
       <div class="table-responsive table-scroll">
-        <table class="table table-sm align-middle mb-0" id="team-table">
+        <table class="table table-sm table-zebra align-middle mb-0" id="team-table">
           <thead>
             <tr>
               <th scope="col"><a href="{{ sort_urls.name }}">Employee</a>{% if board.sort == "name" %} {% if board.direction == "asc" %}▲{% else %}▼{% endif %}{% endif %}</th>
@@ -154,5 +136,6 @@
 
 {% block scripts %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/charts.js' %}"></script>
 <script src="{% static 'analytics/team.js' %}"></script>
 {% endblock %}

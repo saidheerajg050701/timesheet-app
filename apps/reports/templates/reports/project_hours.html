@@ -3,12 +3,9 @@
 
 {% block title %}Project hours — Reports — Timesheets{% endblock %}
 
-{% block main_class %}app-main-wide{% endblock %}
-
 {% block content %}
 <header class="page-header">
   <div>
-    <p class="small text-body-secondary mb-1">Reports</p>
     <h1 class="h3 mb-0">Project hours</h1>
     <p class="page-subtitle">{% if report.own %}Your own hours by project, task and week.{% elif report.viewer.is_admin %}Everyone's hours by project, task, team, manager and person.{% else %}Your hours and your reporting tree's, by project, task, team, manager and person.{% endif %}</p>
   </div>
@@ -18,93 +15,81 @@
   </div>
 </header>
 
-<form method="get" class="card card-body mb-4" id="report-filters" data-projects-url="{% url 'report_projects' %}">
-  <div class="row g-3 align-items-end">
-    <div class="col-sm-6 col-lg-3">
-      <label for="id_period" class="form-label small">Period</label>
-      <select name="period" id="id_period" class="form-select form-select-sm" data-role="period">
-        {% for value, label in periods.items %}<option value="{{ value }}"{% if value == f.period %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-lg-2" data-role="custom-dates"{% if f.period != "custom" %} hidden{% endif %}>
-      <label for="id_from" class="form-label small">From</label>
-      <input type="date" name="from" id="id_from" class="form-control form-control-sm" value="{{ f.start|date:'Y-m-d' }}">
-    </div>
-    <div class="col-6 col-lg-2" data-role="custom-dates"{% if f.period != "custom" %} hidden{% endif %}>
-      <label for="id_to" class="form-label small">To</label>
-      <input type="date" name="to" id="id_to" class="form-control form-control-sm" value="{{ f.end|date:'Y-m-d' }}">
-    </div>
-    <div class="col-sm-6 col-lg-3">
-      <label for="id_hours" class="form-label small">Hours</label>
-      <select name="hours" id="id_hours" class="form-select form-select-sm">
-        {% for value, label in hours_choices.items %}<option value="{{ value }}"{% if value == f.hours %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    {% if not report.own %}
-      {# Only the choices that change the result are offered (D-165). #}
-      {% if f.scopes %}
-      <div class="col-sm-6 col-lg-3">
-        <label for="id_scope" class="form-label small">People</label>
-        <select name="scope" id="id_scope" class="form-select form-select-sm" data-role="scope">
-          {% for value, label in scopes.items %}<option value="{{ value }}"{% if value == f.scope %} selected{% endif %}>{% if value == "tree" and report.viewer.is_admin %}Everyone{% else %}{{ label }}{% endif %}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="col-sm-6 col-lg-3" data-role="manager-field"{% if f.scope != "manager" %} hidden{% endif %}>
-        <label for="id_manager" class="form-label small">Manager</label>
-        <select name="manager" id="id_manager" class="form-select form-select-sm"{% if f.scope != "manager" %} disabled{% endif %}>
-          {% for m in report.manager_choices %}<option value="{{ m.employee_code }}"{% if m == f.manager %} selected{% endif %}>{{ m.first_name }} {{ m.last_name }}{% if m == report.viewer %} (you){% endif %}</option>{% endfor %}
-        </select>
-      </div>
-      {% endif %}
-      {% if f.groups|length > 1 %}
-      <div class="col-sm-6 col-lg-2">
-        <label for="id_group" class="form-label small">Group by</label>
-        <select name="group" id="id_group" class="form-select form-select-sm">
-          {% for value, label in groups.items %}{% if value in f.groups %}<option value="{{ value }}"{% if value == f.group %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
-        </select>
-      </div>
-      {% elif f.group %}<input type="hidden" name="group" value="{{ f.group }}">
-      {% endif %}
-      <div class="col-sm-6 col-lg-3">
-        <input type="hidden" name="empty" value="0">
-        <div class="form-check mb-1">
-          <input class="form-check-input" type="checkbox" name="empty" value="1" id="id_empty"{% if f.show_empty %} checked{% endif %}>
-          <label class="form-check-label small" for="id_empty">Show people with no hours</label>
-        </div>
-      </div>
-    {% endif %}
+{# The filters in one row with Apply next to them (the filter bar, D-178). #}
+<form method="get" class="filter-bar" id="report-filters" data-projects-url="{% url 'report_projects' %}">
+  <div class="filter-field">
+    <label for="id_period" class="form-label">Period</label>
+    <select name="period" id="id_period" class="form-select form-select-sm" data-role="period">
+      {% for value, label in periods.items %}<option value="{{ value }}"{% if value == f.period %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
   </div>
-  <div class="row g-3 align-items-end mt-0">
-    <div class="col-lg-6 report-projects">
-      {% include "projects/_project_combo.html" with combo_id="report-project" value="" label="" hidden=False only %}
-      <div class="d-flex flex-wrap gap-2" data-role="project-chips" aria-label="Chosen projects">
-        {% for p in f.projects %}<span class="report-chip">{{ p.code }} {{ p.name }}<input type="hidden" name="project" value="{{ p.code }}"><button type="button" class="btn-close btn-close-sm" data-role="remove-project" aria-label="Remove {{ p.code }} {{ p.name }}"></button></span>{% empty %}<span class="small text-body-secondary" data-role="all-projects">All projects</span>{% endfor %}
-      </div>
-    </div>
-    <div class="col-lg-2 ms-auto"><button type="submit" class="btn btn-sm btn-primary w-100">Apply</button></div>
+  <div class="filter-field" data-role="custom-dates"{% if f.period != "custom" %} hidden{% endif %}>
+    <label for="id_from" class="form-label">From</label>
+    <input type="date" name="from" id="id_from" class="form-control form-control-sm" value="{{ f.start|date:'Y-m-d' }}">
   </div>
+  <div class="filter-field" data-role="custom-dates"{% if f.period != "custom" %} hidden{% endif %}>
+    <label for="id_to" class="form-label">To</label>
+    <input type="date" name="to" id="id_to" class="form-control form-control-sm" value="{{ f.end|date:'Y-m-d' }}">
+  </div>
+  <div class="filter-field">
+    <label for="id_hours" class="form-label">Hours</label>
+    <select name="hours" id="id_hours" class="form-select form-select-sm">
+      {% for value, label in hours_choices.items %}<option value="{{ value }}"{% if value == f.hours %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  {% if not report.own %}
+  {# Only the choices that change the result are offered (D-165). #}
+  {% if f.scopes %}
+  <div class="filter-field">
+    <label for="id_scope" class="form-label">People</label>
+    <select name="scope" id="id_scope" class="form-select form-select-sm" data-role="scope">
+      {% for value, label in scopes.items %}<option value="{{ value }}"{% if value == f.scope %} selected{% endif %}>{% if value == "tree" and report.viewer.is_admin %}Everyone{% else %}{{ label }}{% endif %}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="filter-field" data-role="manager-field"{% if f.scope != "manager" %} hidden{% endif %}>
+    <label for="id_manager" class="form-label">Manager</label>
+    <select name="manager" id="id_manager" class="form-select form-select-sm"{% if f.scope != "manager" %} disabled{% endif %}>
+      {% for m in report.manager_choices %}<option value="{{ m.employee_code }}"{% if m == f.manager %} selected{% endif %}>{{ m.first_name }} {{ m.last_name }}{% if m == report.viewer %} (you){% endif %}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  {% if f.groups|length > 1 %}
+  <div class="filter-field">
+    <label for="id_group" class="form-label">Group by</label>
+    <select name="group" id="id_group" class="form-select form-select-sm">
+      {% for value, label in groups.items %}{% if value in f.groups %}<option value="{{ value }}"{% if value == f.group %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+    </select>
+  </div>
+  {% elif f.group %}<input type="hidden" name="group" value="{{ f.group }}">{% endif %}
+  {% endif %}
+  <div class="filter-field filter-field-wide report-projects">
+    {% include "projects/_project_combo.html" with combo_id="report-project" value="" label="" hidden=False only %}
+    <div class="filter-chips" data-role="project-chips" aria-label="Chosen projects">
+      {% for p in f.projects %}<span class="report-chip">{{ p.code }} {{ p.name }}<input type="hidden" name="project" value="{{ p.code }}"><button type="button" class="btn-close btn-close-sm" data-role="remove-project" aria-label="Remove {{ p.code }} {{ p.name }}"></button></span>{% empty %}<span data-role="all-projects">All projects</span>{% endfor %}
+    </div>
+  </div>
+  {% if not report.own %}
+  <div class="filter-check">
+    <input type="hidden" name="empty" value="0">
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="empty" value="1" id="id_empty"{% if f.show_empty %} checked{% endif %}>
+      <label class="form-check-label" for="id_empty">Show people with no hours</label>
+    </div>
+  </div>
+  {% endif %}
+  <div class="filter-actions"><button type="submit" class="btn btn-sm btn-primary">Apply</button></div>
 </form>
 
-{% for message in f.messages %}<div class="alert alert-warning py-2" role="alert">{{ message }}</div>{% endfor %}
+{% for message in f.messages %}<div class="alert alert-warning alert-with-icon py-2" role="alert">{% include "includes/icon.html" with name="triangle-alert" only %}<div>{{ message }}</div></div>{% endfor %}
 
-<section class="row g-3 mb-4" id="report-summary" aria-label="Summary">
-  <div class="col-sm-6 col-lg-3"><div class="card h-100 shadow-sm"><div class="card-body">
-    <h2 class="h6 text-body-secondary">Project hours</h2><p class="h3 mb-0" id="summary-project">{{ report.project_total|hours2 }}</p>
-  </div></div></div>
-  <div class="col-sm-6 col-lg-3"><div class="card h-100 shadow-sm"><div class="card-body">
-    <h2 class="h6 text-body-secondary">Non-project time</h2><p class="h3 mb-0" id="summary-non-project">{{ report.non_project_total|hours2 }}</p>
-    <p class="small text-body-secondary mb-0">Meetings, Training, Other — not filtered by project</p>
-  </div></div></div>
-  <div class="col-sm-6 col-lg-3"><div class="card h-100 shadow-sm"><div class="card-body">
-    <h2 class="h6 text-body-secondary">Total time</h2><p class="h3 mb-0" id="summary-total">{{ report.total|hours2 }}</p>
-    <p class="small text-body-secondary mb-0">Project hours + non-project time</p>
-  </div></div></div>
-  <div class="col-sm-6 col-lg-3"><div class="card h-100 shadow-sm"><div class="card-body">
-    <h2 class="h6 text-body-secondary">People and projects</h2>
-    <p class="mb-0" id="summary-people">{{ report.with_hours }} with hours of {{ report.people|length }} {% if report.people|length == 1 %}person{% else %}people{% endif %}</p>
-    <p class="mb-0" id="summary-projects">{{ report.by_project|length }} project{{ report.by_project|length|pluralize }}</p>
-  </div></div></div>
-  <p class="small text-body-secondary mb-0" id="summary-filters">{% for label, value in described %}<strong>{{ label }}:</strong> {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+<section id="report-summary" aria-label="Summary">
+<div class="stat-tiles">
+  <div class="stat-tile"><span class="stat-tile-icon">{% include "includes/icon.html" with name="chart-column" only %}</span><span><span class="stat-tile-label">Project hours</span><span class="stat-tile-value" id="summary-project">{{ report.project_total|hours2 }}</span></span></div>
+  <div class="stat-tile"><span class="stat-tile-icon tone-neutral">{% include "includes/icon.html" with name="coffee" only %}</span><span><span class="stat-tile-label">Non-project time</span><span class="stat-tile-value" id="summary-non-project">{{ report.non_project_total|hours2 }}</span><span class="stat-tile-note">Meetings, Training, Other — not filtered by project</span></span></div>
+  <div class="stat-tile"><span class="stat-tile-icon tone-info">{% include "includes/icon.html" with name="clock" only %}</span><span><span class="stat-tile-label">Total time</span><span class="stat-tile-value" id="summary-total">{{ report.total|hours2 }}</span><span class="stat-tile-note">Project hours + non-project time</span></span></div>
+  <div class="stat-tile"><span class="stat-tile-icon tone-neutral">{% include "includes/icon.html" with name="users" only %}</span><span><span class="stat-tile-label">People and projects</span><span class="stat-tile-text" id="summary-people">{{ report.with_hours }} with hours of {{ report.people|length }} {% if report.people|length == 1 %}person{% else %}people{% endif %}</span><span class="stat-tile-text" id="summary-projects">{{ report.by_project|length }} project{{ report.by_project|length|pluralize }}</span></span></div>
+</div>
+  <p class="small text-body-secondary mb-4" id="summary-filters">{% for label, value in described %}<strong>{{ label }}:</strong> {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
 </section>
 
 <div class="row g-3 mb-4">
@@ -190,7 +175,7 @@
   <div class="card shadow-sm mb-4" id="by-employee"><div class="card-body">
     <h2 class="h6 text-body-secondary">By employee</h2>
     <p class="small text-body-secondary">Everyone in this report who was employed in the period. Leave is shown for context only and never added to the totals.</p>
-    <div class="table-responsive"><table class="table table-sm small mb-0 report-people" id="by-employee-table">
+    <div class="table-responsive"><table class="table table-sm table-zebra small mb-0 report-people" id="by-employee-table">
       <thead><tr><th scope="col">Employee</th><th scope="col">Team</th><th scope="col">Manager</th>{% for t in report.task_columns %}<th scope="col" class="text-end"{% if t %} title="{{ t.name }}"{% endif %}>{% if t %}{{ t.code }}{% else %}Not recorded{% endif %}</th>{% endfor %}<th scope="col" class="text-end">Project</th><th scope="col" class="text-end">Meetings</th><th scope="col" class="text-end">Training</th><th scope="col" class="text-end">Other</th><th scope="col" class="text-end">Non-project</th><th scope="col" class="text-end">Total</th><th scope="col" class="text-end">Leave</th><th scope="col">Note</th></tr></thead>
       <tbody>{% for p, cells in report.employee_rows %}<tr data-employee="{{ p.employee.employee_code }}"{% if not p.has_hours %} class="is-zero"{% endif %}><th scope="row" class="fw-normal text-nowrap"><a href="{% url 'team_member' p.employee.employee_code %}">{{ p.name }}</a>{% if p.inactive %} <span class="text-body-secondary">(inactive)</span>{% endif %}<div class="text-body-secondary">{{ p.employee.employee_code }}</div></th><td>{{ p.team }}</td><td>{{ p.manager|default:"—" }}</td>{% for m in cells %}<td class="text-end{% if not m %} text-body-tertiary{% endif %}">{{ m|hours2 }}</td>{% endfor %}<td class="text-end fw-semibold">{{ p.project|hours2 }}</td><td class="text-end">{{ p.non_project.MEETING|default:0|hours2 }}</td><td class="text-end">{{ p.non_project.TRAINING|default:0|hours2 }}</td><td class="text-end">{{ p.non_project.OTHER|default:0|hours2 }}</td><td class="text-end">{{ p.non_project_total|hours2 }}</td><td class="text-end fw-semibold">{{ p.total|hours2 }}</td><td class="text-end text-body-secondary">{{ p.leave|hours2 }}</td><td class="text-nowrap">{{ p.note }}</td></tr>{% empty %}<tr><td colspan="20" class="text-body-secondary">Nobody to show.</td></tr>{% endfor %}</tbody>
     </table></div>
@@ -203,6 +188,7 @@
 
 {% block scripts %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/charts.js' %}"></script>
 <script src="{% static 'projects/project_search.js' %}"></script>
 <script src="{% static 'reports/report.js' %}"></script>
 {% endblock %}

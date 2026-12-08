@@ -12,7 +12,10 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
   characters and must not be too common or too close to your email.
 - **Five wrong passwords lock your account for 15 minutes.** There is no "forgot password" link:
   ask HR, who sets a temporary password; you choose a new one at your next login.
-- Your menu: **Dashboard**, **Timesheets**, **Requests**, **Reports** and **Profile**. Managers
+- Your menu is the **sidebar** on the left (on a phone: the ☰ button at the top left):
+  **Dashboard**, **Timesheets**, **Requests** and **Project hours** under Reports. Your name at
+  the top right opens **Profile**, the **Theme** (System, Light or Dark — remembered on this
+  browser) and **Log out**. The button next to the sidebar shrinks it to icons. Managers
   also see Team and Approvals, payroll staff Payroll, HR Admin.
 - **Profile** (`/profile/`) shows your directory details (read-only; HR changes them) and lets
   you change your password.
@@ -23,7 +26,8 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
 
 ### The grid
 - One row per category, or per **project and task** for Project work; a column per day; a
-  **Total worked hours** column and footer.
+  **Total worked hours** column and footer. In the current week, **today's column** is
+  highlighted and marked "Today".
 - **Project work** is always booked to a project **and** one of that project's tasks, e.g.
   "I-001 Customer Portal · DEV Development", with its **charge code** I-001-DEV. Meetings,
   Training, Other, Break and leave have no project and no task.
@@ -59,7 +63,12 @@ Both change the grid at once and are kept when you save the week.
 
 ### Totals
 **Break is unpaid and never counted** in Total worked hours; leave is shown separately. Below the
-grid, the day summary shows first start, last end, hours worked, expected hours, Break and Leave.
+grid, four tiles show the week at a glance — **Hours worked** (of your expected hours),
+**Leave**, **Break (unpaid)** and **Status** — and the day summary shows first start, last end,
+hours worked, expected hours, Break and Leave per day. Both update while you type.
+
+After you save or submit, a short message appears at the bottom right of the page; a problem
+stays there until you close it.
 
 ### Saving and the deadline
 - **Save draft** any time; **Submit** before **Saturday 12:00 noon** company time. You may enter

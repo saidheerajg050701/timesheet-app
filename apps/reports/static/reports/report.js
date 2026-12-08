@@ -52,7 +52,6 @@
       remove.closest(".report-chip").remove();
       if (!chips.querySelector(".report-chip")) {
         var all = document.createElement("span");
-        all.className = "small text-body-secondary";
         all.dataset.role = "all-projects";
         all.textContent = "All projects";
         chips.append(all);
@@ -63,16 +62,13 @@
 
   var source = document.getElementById("report-chart-data");
   var canvas = document.getElementById("report-chart");
-  if (!source || !canvas || typeof Chart === "undefined") return;
+  if (!source || !canvas || typeof Chart === "undefined" || !window.TS) return;
   var data = JSON.parse(source.textContent);
-  // Colours come from the theme tokens in css/theme.css (D-103), as on the dashboard.
-  var tokens = getComputedStyle(document.documentElement);
-  function token(name, fallback) { return tokens.getPropertyValue(name).trim() || fallback; }
-  var SERIES = token("--ts-chart-series", "#2563eb");
-  var MUTED = token("--ts-chart-muted", "#475569");
-  var GRID = token("--ts-chart-grid", "rgba(71, 85, 105, 0.14)");
-  Chart.defaults.color = MUTED;
-  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  // Colours come from the design tokens through js/charts.js (D-103, D-176).
+  var theme = window.TS.chartTheme();
+  var SERIES = theme.series;
+  var MUTED = theme.muted; // reference line and axis text
+  var GRID = theme.grid;
   new Chart(canvas, {
     type: "bar",
     data: {

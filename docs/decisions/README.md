@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-176, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-179, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-175).
+and the guide write it (D-01 … D-178).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -110,11 +110,11 @@ and the guide write it (D-01 … D-175).
 | [D-97](D-097-manage-py-check-deploy-https-only-warnings.md) | manage.py check --deploy HTTPS-only warnings do not apply | Hardening | Version 1 (Phases 1–12) | Accepted |
 | [D-98](D-098-django-import-export-removed.md) | django-import-export removed | Setup | Version 1 (Phases 1–12) | Accepted |
 | [D-99](D-099-known-limitations-of-version-1.md) | Known limitations of version 1 | Scope | Version 1 (Phases 1–12) | Accepted |
-| [D-100](D-100-modern-ui-one-theme-stylesheet.md) | Change 1 – Modern UI: one theme stylesheet | UI | Change 1 – Modern UI | Accepted |
-| [D-101](D-101-layout.md) | Layout | UI | Change 1 – Modern UI | Accepted |
+| [D-100](D-100-modern-ui-one-theme-stylesheet.md) | Change 1 – Modern UI: one theme stylesheet | UI | Change 1 – Modern UI | Updated later |
+| [D-101](D-101-layout.md) | Layout | UI | Change 1 – Modern UI | Updated later |
 | [D-102](D-102-one-status-badge-component.md) | One status badge component | UI | Change 1 – Modern UI | Accepted |
-| [D-103](D-103-charts-use-the-tokens.md) | Charts use the tokens | UI | Change 1 – Modern UI | Accepted |
-| [D-104](D-104-django-admin-light-branding-only.md) | Django Admin: light branding only | UI | Change 1 – Modern UI | Accepted |
+| [D-103](D-103-charts-use-the-tokens.md) | Charts use the tokens | UI | Change 1 – Modern UI | Updated later |
+| [D-104](D-104-django-admin-light-branding-only.md) | Django Admin: light branding only | UI | Change 1 – Modern UI | Updated later |
 | [D-105](D-105-visual-review-tool.md) | Visual review tool | UI | Change 1 – Modern UI | Accepted |
 | [D-106](D-106-weekly-grid.md) | Change 2 – Weekly grid | Grid | Change 2 – Weekly grid | Accepted |
 | [D-107](D-107-cells-and-slots.md) | Cells and slots | Grid | Change 2 – Weekly grid | Updated later |
@@ -186,3 +186,6 @@ and the guide write it (D-01 … D-175).
 | [D-173](D-173-refactor-r1-the-code-layout.md) | Refactor R1 – the code layout | Layout | Refactor R1 – Code layout | Accepted |
 | [D-174](D-174-refactor-r2-own-apps-everything-in-apps.md) | Refactor R2 – own apps; everything in apps/ | Layout | Refactor R2 – Own apps; everything in apps/ | Accepted |
 | [D-175](D-175-change-13-email-notifications-local-only.md) | Change 13 – email notifications, local only | Notifications | Change 13 – Email notifications | Accepted |
+| [D-176](D-176-change-14-design-system-sidebar-layout-and-dark-mode.md) | Change 14 – design system, sidebar layout and dark mode | UI | Change 14 – New visual design | Accepted |
+| [D-177](D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md) | Change 14 – week tiles, Approvals counts and filters, "Waiting for you" | UI | Change 14 – New visual design | Accepted |
+| [D-178](D-178-change-14-part-b-one-page-width-filter-bar-admin-and-emails.md) | Change 14 Part B – one page width, filter bar, Admin and emails in the new look | UI | Change 14 – New visual design | Accepted |

@@ -3,18 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Something went wrong — Timesheets</title>
-  {# Rendered without a request context or database (D-96): plain HTML, the theme's colours inline. #}
+  {# Rendered without a request context, database or static files (D-96): plain HTML with the design tokens' values written out (D-178) — indigo brand, light and dark by the system setting. Keep them equal to static/css/tokens.css (T-310). #}
   <style>
-    body { margin: 0; background: #f8fafc; color: #0f172a; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    :root { --bg: #f8fafc; --surface: #ffffff; --text: #0f172a; --muted: #475569; --border: #e2e8f0; --border-strong: #cbd5e1; --strong: #334155; --accent: #4f46e5; --focus: rgba(79, 70, 229, 0.45); }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0b1120; --surface: #131b2c; --text: #e7ebf3; --muted: #a7b3c6; --border: #283449; --border-strong: #3a4862; --strong: #d5dbe6; --accent: #4f46e5; --focus: rgba(129, 140, 248, 0.6); }
+    }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .wrap { display: flex; justify-content: center; padding: 10vh 16px; }
-    .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 32px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 1px 3px rgba(15, 23, 42, .04); }
+    .card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 32px; }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 24px; }
-    .logo { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #2563eb; color: #fff; font-size: 14px; }
+    .logo { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #ffffff; font-size: 14px; }
     h1 { font-size: 1.375rem; margin: 0 0 8px; }
-    p { color: #475569; margin: 0 0 12px; }
-    a.button { display: inline-block; margin-top: 8px; padding: 7px 14px; border: 1px solid #cbd5e1; border-radius: 6px; color: #334155; text-decoration: none; font-weight: 500; }
-    a.button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(37, 99, 235, .45); }
+    p { color: var(--muted); margin: 0 0 12px; }
+    a.button { display: inline-block; margin-top: 8px; padding: 7px 14px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--strong); text-decoration: none; font-weight: 500; }
+    a.button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
   </style>
 </head>
 <body>

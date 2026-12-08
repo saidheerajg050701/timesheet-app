@@ -1,0 +1,23 @@
+{# The sidebar (D-176): groups and items from directory/services/navigation.py — only what the person may open. On phones it slides in (Bootstrap offcanvas); on desktop it can collapse to icons. #}
+<div class="app-sidebar-column">
+<aside class="app-sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Sidebar">
+  <div class="sidebar-inner">
+    <div class="sidebar-head">
+      <a class="app-brand" href="{% url 'home' %}"><span class="app-logo" aria-hidden="true">T</span><span class="sidebar-label">Timesheets</span></a>
+      <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
+    </div>
+    <nav class="sidebar-nav" aria-label="Main menu" id="main-menu">
+      {% for group in nav.groups %}
+        <section class="sidebar-group" data-group="{{ group.label }}">
+          <h2 class="sidebar-heading" id="nav-group-{{ forloop.counter }}">{{ group.label }}</h2>
+          <ul class="sidebar-list" aria-labelledby="nav-group-{{ forloop.counter }}">
+            {% for item in group.items %}
+              <li><a class="sidebar-link{% if item.active %} active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}{% if item.dom_id %} id="{{ item.dom_id }}"{% endif %} title="{{ item.label }}">{% include "includes/icon.html" with name=item.icon only %}<span class="sidebar-label">{{ item.label }}</span>{% if item.badge %} <span class="badge rounded-pill tone-warning sidebar-badge" title="Open change requests">{{ item.badge }}</span>{% endif %}</a></li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endfor %}
+    </nav>
+  </div>
+</aside>
+</div>

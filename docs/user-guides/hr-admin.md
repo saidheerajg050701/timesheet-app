@@ -78,6 +78,15 @@ As an admin you also get the approver's emails for people with no manager (e.g. 
 the [manager guide](manager.md#emails-you-get). Setting email up and testing it:
 [email testing](../runbooks/email-testing.md).
 
+## Style guide
+
+**Admin → Style guide** in the sidebar (`/styleguide/`, admins only) shows the app's design
+system: every colour, text size, icon, component and status badge, in the light and the dark
+theme. It is the reference when someone changes how the app looks; nothing can be changed there.
+
+The **Admin site** itself has the same colours and font as the app and follows the theme you
+chose in the app (your name at the top right → Theme); it has no theme button of its own.
+
 ## Read-only records
 
 Timesheets, period approvals, change requests, payroll records and the **audit log** can be

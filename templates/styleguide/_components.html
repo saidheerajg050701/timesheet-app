@@ -1,0 +1,91 @@
+{# The components of the design system, once per theme pane (D-176). No ids here: it is included twice. #}{% load timesheet_tags %}
+<h3 class="h6">Status badges</h3>
+<p class="small text-body-secondary mb-2">One component (<code>includes/status_badge.html</code>); every status has one tone, everywhere.</p>
+{% for tone, codes in statuses %}
+  <p class="mb-2"><code class="me-1">{{ tone }}</code><span class="badges">{% for code, label in codes %}<span class="badge status-badge tone-{{ tone }}">{{ label }}</span>{% endfor %}</span></p>
+{% endfor %}
+
+<h3 class="h6 mt-4">Buttons</h3>
+<div class="guide-row mb-2">
+  <button type="button" class="btn btn-primary">Primary</button>
+  <button type="button" class="btn btn-outline-primary">Outline</button>
+  <button type="button" class="btn btn-outline-secondary">Secondary</button>
+  <button type="button" class="btn btn-success">Approve</button>
+  <button type="button" class="btn btn-outline-danger">Reject</button>
+  <button type="button" class="btn btn-primary" disabled>Disabled</button>
+</div>
+<div class="guide-row">
+  <button type="button" class="btn btn-sm btn-primary">{% include "includes/icon.html" with name="plus" only %} Small with icon</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary">Small</button>
+  <a href="#guide-components">A link</a>
+</div>
+
+<h3 class="h6 mt-4">Form fields</h3>
+<div class="row g-2">
+  <div class="col-sm-6"><label class="form-label">Text<input type="text" class="form-control mt-1" value="Feature development"></label></div>
+  <div class="col-sm-6"><label class="form-label">Select<select class="form-select mt-1"><option>Project work</option><option>Meetings</option></select></label></div>
+  <div class="col-sm-6"><label class="form-label">With a problem<input type="text" class="form-control is-invalid mt-1" value="25:00" aria-invalid="true"></label><div class="invalid-feedback d-block">Use a time between 00:00 and 23:45.</div></div>
+  <div class="col-sm-6"><label class="form-check mt-4"><input type="checkbox" class="form-check-input" checked> <span class="form-check-label">A checkbox</span></label></div>
+</div>
+<div class="project-combo mt-2">
+  <span class="form-label d-block">Project search box</span>
+  <input type="text" class="form-control" value="I-00" aria-label="Project search (example)">
+  <div class="project-combo-list" role="listbox" aria-label="Projects (example)">
+    <div class="project-combo-heading">Recent</div>
+    <div class="project-combo-option is-active" role="option" aria-selected="true"><span class="project-combo-code">I-001</span> Customer Portal</div>
+    <div class="project-combo-option" role="option" aria-selected="false"><span class="project-combo-code">I-002</span> Mobile App</div>
+  </div>
+</div>
+
+<h3 class="h6 mt-4">Stat tiles and cards</h3>
+<div class="stat-tiles">
+  {% include "includes/stat_tile.html" with label="Hours worked" value="32:30" note="of 40:00 expected" icon="clock" only %}
+  {% include "includes/stat_tile.html" with label="Ready to approve" value="5" icon="circle-check" tone="approved" only %}
+  {% include "includes/stat_tile.html" with label="Overdue" value="2" icon="clock-alert" tone="danger" only %}
+</div>
+<div class="card"><div class="card-body"><h4 class="card-title">A card</h4><p class="stat-value mb-1">96%</p><p class="small text-body-secondary mb-0">Cards group one topic; the title is small and quiet.</p></div></div>
+
+<h3 class="h6 mt-4">Filter tabs and tabs</h3>
+<div class="filter-tabs" role="group" aria-label="Filter (example)">
+  <button type="button" class="filter-tab" aria-pressed="true">All <span class="filter-tab-count">8</span></button>
+  <button type="button" class="filter-tab" aria-pressed="false">Ready <span class="filter-tab-count">5</span></button>
+  <button type="button" class="filter-tab" aria-pressed="false">Locked <span class="filter-tab-count">2</span></button>
+</div>
+<ul class="nav nav-tabs mb-2"><li class="nav-item"><a class="nav-link active" aria-current="page" href="#guide-components">By project</a></li><li class="nav-item"><a class="nav-link" href="#guide-components">By task</a></li></ul>
+
+<h3 class="h6 mt-4">Filter bar</h3>
+<p class="small text-body-secondary mb-2">A page's filters in one row (<code>.filter-bar</code>, <code>.filter-field</code>), every label above its control, the Apply button next to them.</p>
+<div class="filter-bar">
+  <div class="filter-field"><label class="form-label">Period<select class="form-select form-select-sm"><option>This pay period</option></select></label></div>
+  <div class="filter-field"><label class="form-label">People<select class="form-select form-select-sm"><option>My whole tree</option></select></label></div>
+  <div class="filter-field filter-field-wide"><label class="form-label">Project<input type="text" class="form-control form-control-sm" placeholder="Type an I-code or a name"></label><div class="filter-chips"><span class="report-chip">I-001 Customer Portal</span></div></div>
+  <div class="filter-actions"><button type="button" class="btn btn-sm btn-primary">Apply</button></div>
+</div>
+
+<h3 class="h6 mt-4">Table</h3>
+<div class="table-responsive">
+  <table class="table table-zebra align-middle">
+    <thead><tr><th scope="col">Employee</th><th scope="col">Week</th><th scope="col" class="text-end">Hours</th></tr></thead>
+    <tbody>
+      <tr><td>John Kim</td><td><span class="badge status-badge tone-submitted">Submitted</span></td><td class="text-end">40.00</td></tr>
+      <tr><td>Sara Ng</td><td><span class="badge status-badge tone-danger">Locked</span></td><td class="text-end">16.00</td></tr>
+      <tr><td>Lena Park</td><td><span class="badge status-badge tone-approved">Approved</span></td><td class="text-end">38.50</td></tr>
+    </tbody>
+  </table>
+</div>
+<nav aria-label="Pages (example)"><ul class="pagination pagination-sm mb-0"><li class="page-item disabled"><span class="page-link">Previous</span></li><li class="page-item active" aria-current="page"><span class="page-link">1</span></li><li class="page-item"><a class="page-link" href="#guide-components">2</a></li><li class="page-item"><a class="page-link" href="#guide-components">Next</a></li></ul></nav>
+
+<h3 class="h6 mt-4">Messages</h3>
+<div class="toast show app-toast toast-success mb-2">{% include "includes/icon.html" with name="circle-check" only %}<div class="toast-text">Week submitted.</div></div>
+<div class="toast show app-toast toast-danger mb-2">{% include "includes/icon.html" with name="circle-alert" only %}<div class="toast-text">Week 2 hasn't been submitted yet.</div></div>
+<div class="alert alert-info mb-2">An inline note that belongs to the page, e.g. the deadline.</div>
+<div class="alert alert-warning mb-0">An inline warning, e.g. an open change request.</div>
+
+<h3 class="h6 mt-4">Empty state, dialog and loading</h3>
+<div class="card mb-2">{% include "includes/empty_state.html" with icon="inbox" title="Nothing to approve" text="Everyone in this pay period is approved." action_url="#guide-components" action_label="Open the previous period" only %}</div>
+<div class="cell-dialog position-static w-100 mb-2">
+  <div class="cell-dialog-head"><h4 class="h6 mb-0">A dialog<span class="cell-dialog-day">Monday, Oct 19, 2026</span></h4><button type="button" class="btn-close" aria-label="Close (example)"></button></div>
+  <p class="row-note">Dialogs hold one small task, with the main button on the right.</p>
+  <div class="cell-dialog-actions"><button type="button" class="btn btn-sm btn-outline-secondary">Cancel</button><button type="button" class="btn btn-sm btn-primary">Done</button></div>
+</div>
+<div class="guide-row"><span class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">Loading</span></span><span class="skeleton" style="width: 40%"></span><span class="skeleton" style="width: 25%"></span></div>

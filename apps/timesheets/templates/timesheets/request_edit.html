@@ -3,13 +3,15 @@
 
 {% block title %}Edit week — Timesheets{% endblock %}
 
+{% block crumb %}<li><a href="{% url 'request_detail' change.pk %}">{{ sheet.employee.first_name }} {{ sheet.employee.last_name }}</a></li><li aria-current="page">Edit week</li>{% endblock %}
+
 {% block content %}
 <header class="page-header">
   <div>
     <h1 class="h3 mb-0">Edit {{ sheet.employee.first_name }} {{ sheet.employee.last_name }}'s week</h1>
     <p class="page-subtitle">Week of {{ sheet.week_start|date:"l, M j, Y" }} · request: “{{ change.reason }}”</p>
   </div>
-  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'request_detail' change.pk %}">&larr; Back to the request</a></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'request_detail' change.pk %}">{% include "includes/icon.html" with name="arrow-left" only %} Back to the request</a></div>
 </header>
 
 {% if errors %}

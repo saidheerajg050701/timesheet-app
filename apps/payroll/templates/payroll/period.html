@@ -3,7 +3,7 @@
 
 {% block title %}Pay period {{ period|date:"M j" }} – {{ state.period_end|date:"M j, Y" }} — Payroll{% endblock %}
 
-{% block main_class %}app-main-wide{% endblock %}
+{% block crumb %}<li aria-current="page">{{ period|date:"M j" }} – {{ state.period_end|date:"M j, Y" }}</li>{% endblock %}
 
 {% block content %}
 <header class="page-header">
@@ -13,7 +13,7 @@
       · approved <strong id="register-approved">{{ state.approved }} of {{ state.required }}</strong>
       · managers approve by {{ state.deadline|date:"l, M j, g:i A" }}{% if state.register %} · batch <strong>{{ state.register.export_batch }}</strong>{% endif %}</p>
   </div>
-  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'payroll' %}">&larr; All pay periods</a></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'payroll' %}">{% include "includes/icon.html" with name="arrow-left" only %} All pay periods</a></div>
 </header>
 
 {% include "payroll/_out_of_sync.html" %}
@@ -58,7 +58,7 @@
 {% if state.register or ready %}
 <h2 class="section-title">Register <small class="text-body-secondary fw-normal">({% if state.register %}saved{% else %}live preview{% endif %}, hours)</small></h2>
 <div class="table-responsive table-scroll mb-2">
-  <table class="table table-sm align-middle bg-body register-table" id="register">
+  <table class="table table-sm table-zebra align-middle bg-body register-table" id="register">
     <thead>
       <tr class="register-groups">
         <th colspan="3"></th>
@@ -119,36 +119,36 @@
 
 {% if show_records %}
 <h2 class="section-title">Week records and adjustments</h2>
-<form method="get" class="card card-body row g-2 align-items-end mx-0 mb-3 flex-row" id="payroll-filters">
-  <div class="col-sm-6 col-lg-3">
-    <label for="id_department" class="form-label small">Department</label>
+<form method="get" class="filter-bar" id="payroll-filters">
+  <div class="filter-field">
+    <label for="id_department" class="form-label">Department</label>
     <select name="department" id="id_department" class="form-select form-select-sm">
       <option value="">All</option>
       {% for d in departments %}<option{% if d == filters.department %} selected{% endif %}>{{ d }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-sm-6 col-lg-3">
-    <label for="id_team" class="form-label small">Team</label>
+  <div class="filter-field">
+    <label for="id_team" class="form-label">Team</label>
     <select name="team" id="id_team" class="form-select form-select-sm">
       <option value="">All</option>
       {% for t in teams %}<option{% if t == filters.team %} selected{% endif %}>{{ t }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-sm-6 col-lg-2">
-    <label for="id_employee" class="form-label small">Employee (ID or name)</label>
+  <div class="filter-field">
+    <label for="id_employee" class="form-label">Employee (ID or name)</label>
     <input type="text" name="employee" id="id_employee" value="{{ filters.employee }}" class="form-control form-control-sm">
   </div>
-  <div class="col-sm-6 col-lg-3">
-    <label for="id_status" class="form-label small">Status</label>
+  <div class="filter-field">
+    <label for="id_status" class="form-label">Status</label>
     <select name="status" id="id_status" class="form-select form-select-sm">
       {% for value, label in status_choices %}<option value="{{ value }}"{% if value == filters.status %} selected{% endif %}>{{ label|title }}</option>{% endfor %}
     </select>
   </div>
-  <div class="col-lg-1"><button type="submit" class="btn btn-sm btn-primary w-100">Filter</button></div>
+  <div class="filter-actions"><button type="submit" class="btn btn-sm btn-primary">Filter</button></div>
 </form>
 
 <div class="table-responsive table-scroll mb-4">
-  <table class="table table-sm align-middle bg-body" id="payroll-records">
+  <table class="table table-sm table-zebra align-middle bg-body" id="payroll-records">
     <thead><tr><th>Employee</th><th>Week</th><th>v</th><th>Status</th><th>Batch</th><th class="text-end">Regular</th><th class="text-end">Overtime</th><th class="text-end">PTO</th><th class="text-end">Sick</th><th class="text-end">Holiday</th><th class="text-end">Total</th><th>Approved by</th></tr></thead>
     <tbody>
       {% for r in records %}
@@ -169,9 +169,9 @@
   </table>
 </div>
 
-<h3 class="h6">Adjustments carried to this period</h3>
+<h3 class="section-title">Adjustments carried to this period</h3>
 <div class="table-responsive">
-  <table class="table table-sm align-middle bg-body" id="payroll-adjustments">
+  <table class="table table-sm table-zebra align-middle bg-body" id="payroll-adjustments">
     <thead><tr><th>Employee</th><th>Original week</th><th>Versions</th><th>Status</th><th>Batch</th><th class="text-end">Regular</th><th class="text-end">Overtime</th><th class="text-end">PTO</th><th class="text-end">Sick</th><th class="text-end">Holiday</th><th class="text-end">Total</th><th>Approved by</th></tr></thead>
     <tbody>
       {% for a in adjustments %}

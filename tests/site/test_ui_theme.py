@@ -12,12 +12,19 @@ from apps.timesheets.models import ChangeRequest, PeriodApproval, Timesheet
 from apps.timesheets.templatetags.timesheet_tags import TONES, status_label, status_tone
 
 THEME = Path(settings.BASE_DIR) / "static" / "css" / "theme.css"
+TOKENS = Path(settings.BASE_DIR) / "static" / "css" / "tokens.css"
 TEMPLATES = Path(settings.BASE_DIR) / "templates"
+DARK = '[data-bs-theme="dark"] {'
 
 
-def tokens():
-    """{name: value} for every --ts-* custom property in theme.css."""
-    return dict(re.findall(r"(--ts-[\w-]+):\s*([^;]+);", THEME.read_text()))
+def tokens(theme="light"):
+    """{name: value} for every --ts-* custom property of one theme in css/tokens.css (D-176).
+    Dark only re-defines what differs, so it starts from the light values."""
+    css = TOKENS.read_text()
+    light = dict(re.findall(r"(--ts-[\w-]+):\s*([^;]+);", css[: css.index(DARK)]))
+    if theme == "light":
+        return light
+    return {**light, **dict(re.findall(r"(--ts-[\w-]+):\s*([^;]+);", css[css.index(DARK) :]))}
 
 
 def luminance(hex_colour):
@@ -33,17 +40,20 @@ def contrast(first, second):
 
 @pytest.mark.django_db
 def test_theme_stylesheet_is_loaded_and_served(settings, user):
-    """T-157: every page links css/theme.css after Bootstrap; it is served with DEBUG off."""
+    """T-157: every page links css/tokens.css and css/theme.css after Bootstrap; both are
+    served with DEBUG off."""
     settings.DEBUG = False
     browser = Client()
     login_page = browser.get(reverse("login")).content.decode()
     browser.force_login(user)
     for html in (login_page, browser.get(reverse("home")).content.decode()):
         bootstrap = html.index("/static/vendor/bootstrap/bootstrap.min.css")
-        assert html.index('href="/static/css/theme.css"') > bootstrap
-    css = Client().get("/static/css/theme.css")
-    assert css.status_code == 200 and css["Content-Type"].startswith("text/css")
-    assert b"--ts-accent:" in b"".join(css.streaming_content)
+        tokens_link = html.index('href="/static/css/tokens.css"')
+        assert html.index('href="/static/css/theme.css"') > tokens_link > bootstrap
+    for name, marker in (("tokens", b"--ts-accent:"), ("theme", b"var(--ts-accent)")):
+        css = Client().get(f"/static/css/{name}.css")
+        assert css.status_code == 200 and css["Content-Type"].startswith("text/css")
+        assert marker in b"".join(css.streaming_content)
 
 
 @pytest.mark.django_db
@@ -117,7 +127,7 @@ def test_theme_contrast_meets_wcag_aa():
         ("#ffffff", t["--ts-accent"]),
         ("#ffffff", t["--ts-success"]),
         (t["--ts-accent-soft-text"], t["--ts-accent-soft"]),  # active menu item
-        (t["--ts-danger"], t["--ts-surface"]),
+        (t["--ts-danger-text"], t["--ts-surface"]),
     ]
     for fg, bg in pairs:
         assert contrast(fg, bg) >= 4.5, (fg, bg, round(contrast(fg, bg), 2))

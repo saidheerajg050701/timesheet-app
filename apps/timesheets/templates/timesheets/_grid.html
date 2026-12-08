@@ -1,11 +1,11 @@
-{# The weekly grid (D-106–D-110). Context: grid (timesheets.grid.Grid), optional grid_id when a page shows several; editable grids also need row_url, rows_url, projects_url (D-157), category_groups, task_choices (D-152), and after a row action its notice (D-129). #}{% load timesheet_tags %}
+{# The weekly grid (D-106–D-110). Context: grid (timesheets.grid.Grid), optional grid_id when a page shows several, optional today_col (0–6: that day's column is highlighted, D-177); editable grids also need row_url, rows_url, projects_url (D-157), category_groups, task_choices (D-152), and after a row action its notice (D-129). #}{% load timesheet_tags %}
 <div class="week-grid-wrap{% if grid.editable %} is-editable{% endif %}" data-week-grid{% if grid.editable %} data-rows-url="{{ rows_url }}" data-projects-url="{{ projects_url }}"{% endif %}>
   <div class="table-responsive grid-scroll">
-    <table class="table week-grid mb-0" id="{{ grid_id|default:'entries' }}" data-next-index="{{ grid.next_index }}" aria-label="Week of {{ grid.week_start|date:'M j, Y' }}: hours per project or category and day">
+    <table class="table week-grid mb-0" id="{{ grid_id|default:'entries' }}" data-next-index="{{ grid.next_index }}"{% if today_col is not None %} data-today="{{ today_col }}"{% endif %} aria-label="Week of {{ grid.week_start|date:'M j, Y' }}: hours per project or category and day">
       <thead>
         <tr>
           <th scope="col" class="grid-label">Project / Category</th>
-          {% for day in grid.days %}<th scope="col" class="grid-day{% if day.weekday >= 5 %} is-weekend{% endif %}"><span class="grid-dayname">{{ day|date:"D" }}</span><span class="grid-date">{{ day|date:"M j, Y" }}</span></th>{% endfor %}
+          {% for day in grid.days %}<th scope="col" class="grid-day{% if day.weekday >= 5 %} is-weekend{% endif %}{% if forloop.counter0 == today_col %} is-today{% endif %}"><span class="grid-dayname">{{ day|date:"D" }}{% if forloop.counter0 == today_col %}<span class="grid-today-mark">Today</span>{% endif %}</span><span class="grid-date">{{ day|date:"M j, Y" }}</span></th>{% endfor %}
           <th scope="col" class="text-end grid-total-head">Total worked hours</th>
         </tr>
       </thead>

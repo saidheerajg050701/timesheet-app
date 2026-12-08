@@ -1,0 +1,6 @@
+{# An empty state (D-176): icon + message + the next thing to do. Context: icon, title, optional text, action_url + action_label, state_id. Include with "only". #}<div class="empty-state"{% if state_id %} id="{{ state_id }}"{% endif %}>
+  {% include "includes/icon.html" with name=icon|default:"inbox" only %}
+  <p class="empty-state-title">{{ title }}</p>
+  {% if text %}<p>{{ text }}</p>{% endif %}
+  {% if action_url %}<a class="btn btn-sm btn-outline-primary mt-1" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+</div>

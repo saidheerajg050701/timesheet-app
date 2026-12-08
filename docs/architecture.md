@@ -16,6 +16,7 @@ Decisions are linked as D-xx ([index](decisions/README.md)); a decision wins ove
 - [Data model](#data-model)
 - [Pages](#pages)
 - [Settings and configuration](#settings-and-configuration)
+- [Front end and design system](#front-end-and-design-system)
 - [Tech stack](#tech-stack)
 
 ## Big picture
@@ -23,7 +24,8 @@ Decisions are linked as D-xx ([index](decisions/README.md)); a decision wins ove
 A Django 5.2 web app that runs on one computer. People log in with their company email; every
 page is rendered on the server (Django templates + Bootstrap 5), with small interactive parts
 done by HTMX and a few plain JavaScript files. There is no JavaScript build step and no cloud
-service: Bootstrap, HTMX and Chart.js are saved in `static/vendor/`.
+service: Bootstrap, HTMX, Chart.js, the Inter font and the Lucide icons are saved in
+`static/vendor/`.
 
 ```mermaid
 flowchart LR
@@ -167,6 +169,7 @@ a service, render. One rule lives in one place; for example:
 | Pay in force and labour cost | `apps/compensation/services/pay.py` (`record_on`, `labour_cost`) |
 | Report numbers | `apps/reports/services/project_report/` (hours) and `apps/reports/services/project_costs.py` (money) |
 | Audit rows | `apps/audit/services/log.py` (`record`, `build`) |
+| Sidebar groups and items; Approvals count tiles and filter tabs; "Waiting for you" | `apps/directory/services/navigation.py` (`sidebar`); `apps/timesheets/services/approvals.py` (`list_summary`, `PeriodRow.filters`); `apps/timesheets/services/pending.py` (`waiting_for`) — views of existing data, never a permission ([D-177](decisions/D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md)) |
 | Emails: who gets what, once, after commit, never off this Mac | `apps/notifications/services/` (`events.py`, `send.py`, `messages.py`, `reminders.py`, `safety.py`); the approver(s): `permissions.approvers_for` |
 
 Every manager, admin and payroll action writes an `AuditLog` row; actions by the app itself use
@@ -365,6 +368,7 @@ moments are stored in UTC and shown in company time; money is `Decimal`, never f
 | `/login/`, `/signup/`, `/logout/` | everyone | log in; sign up with a directory email |
 | `/` | everyone | Dashboard (own) |
 | `/profile/` | everyone | directory details; change password |
+| `/styleguide/` | admins | the design system: tokens, icons, components, status badges in light and dark |
 | `/timesheets/`, `/timesheets/<week>/` | everyone | own weeks; the weekly grid (Save draft, Submit, Request change) |
 | `/requests/` | everyone | own change requests |
 | `/team/`, `/team/<code>/`, `/team/<code>/weeks/<week>/` | managers, admins | Team; read-only drill-down |
@@ -414,8 +418,10 @@ apps/             the Django apps, imported as apps.<app>; business rules in eac
                   services/; each app has its own templates/<app>/ and static/<app>/
   directory/  timesheets/  projects/  compensation/  payroll/  audit/  analytics/  reports/
   notifications/
-templates/        site-wide pages: base, errors, login, shared includes (status badge, fields)
-static/           css/theme.css · vendor/ (Bootstrap 5, HTMX, Chart.js — no JS build step)
+templates/        site-wide pages: base (sidebar layout), errors, login, style guide, shared includes
+                  (icon, sidebar, stat tile, status badge, empty state, fields)
+static/           css/tokens.css (design tokens) · css/theme.css (components) · js/ (theme, sidebar,
+                  toasts, charts) · vendor/ (Bootstrap 5, HTMX, Chart.js, Inter, Lucide — no build step)
 data/             employees_core.csv (the 13 core demo people)
 tests/            conftest.py · factories.py · <app>/unit/ · <app>/integration/ · site/ · e2e/
 scripts/          test_all.sh · doctor.sh · visual_review/ (screenshots)
@@ -424,19 +430,55 @@ docs/             this documentation
 Makefile          everyday commands (make help)
 ```
 
-## Look and feel
+## Front end and design system
 
-One theme stylesheet, `static/css/theme.css`, styles every page on top of the vendored Bootstrap:
-colours, spacing, corners and shadows are CSS variables (`--ts-*`) at its top, so a brand colour
-changes in one place ([D-100](decisions/D-100-modern-ui-one-theme-stylesheet.md)). Fonts are the system fonts. Week, period, request and payroll
-statuses always use the same badge component, `templates/includes/status_badge.html`
-([D-102](decisions/D-102-one-status-badge-component.md)); charts take their colours from the same variables ([D-103](decisions/D-103-charts-use-the-tokens.md)).
+Pages are rendered on the server; the look comes from one design system
+([D-176](decisions/D-176-change-14-design-system-sidebar-layout-and-dark-mode.md), started in [D-100](decisions/D-100-modern-ui-one-theme-stylesheet.md)).
+The reference is the **style guide**, `/styleguide/` (admins only): every token, icon,
+component and status badge in light and dark.
+
+```mermaid
+flowchart LR
+    T["static/css/tokens.css<br/>--ts-* tokens, light + dark"] --> TH["static/css/theme.css<br/>Bootstrap mapping + components"]
+    B["static/vendor/bootstrap"] --> TH
+    V["static/vendor/inter (font)<br/>static/vendor/lucide (icon sprite)"] --> T
+    TH --> BASE["templates/base.html<br/>sidebar · top bar · toasts"]
+    NAV["directory/services/navigation.py<br/>groups and items (from menu_for)"] --> BASE
+    INC["templates/includes/<br/>icon · stat_tile · status_badge · empty_state"] --> PAGES["page templates<br/>apps/*/templates"]
+    BASE --> PAGES
+    JS["static/js: theme-init.js · app.js · charts.js"] --> BASE
+```
+
+| Piece | Where | What |
+|---|---|---|
+| Tokens | `static/css/tokens.css` | every colour (indigo brand, neutrals, meaning colours, the eight status tones, charts), type size, spacing, radius, shadow, focus ring — light on `:root`, dark on `[data-bs-theme="dark"]`. **No literal colour anywhere else.** |
+| Theme | `static/css/theme.css` | maps the tokens onto Bootstrap's variables, then the components: layout, cards and stat tiles, tables, buttons, forms, badges, filter tabs, the filter bar, dialogs, toasts, empty states, the weekly grid |
+| Font and icons | `static/vendor/inter/`, `static/vendor/lucide/sprite.svg` | Inter (SIL OFL 1.1) and Lucide (ISC), vendored with their licences; an icon is always `includes/icon.html` |
+| Layout | `templates/base.html`, `templates/includes/sidebar.html` | sidebar (My work / Team / Reports / Payroll / Admin), top bar with the breadcrumb and the user menu, skip link, toasts; one page width for every page |
+| Django Admin | `static/css/admin.css`, `templates/admin/base_site.html` | the admin's colour and font variables mapped to the tokens |
+| Sidebar items | `apps/directory/services/navigation.py` | labels, icons and order; **what a person sees is `permissions.menu_for`**, and every page checks access itself |
+| Theme and sidebar state | `static/js/theme-init.js`, `static/js/app.js` | follows the system; System / Light / Dark and the collapsed sidebar are remembered in the browser (`localStorage`), never on the server |
+| Messages | Django messages → toasts in `base.html` | success and info leave after 6 s, warnings and errors stay; work without JavaScript |
+| Status badges | `templates/includes/status_badge.html` | one component, one tone per status everywhere ([D-102](decisions/D-102-one-status-badge-component.md)) |
+| Charts | `static/js/charts.js` | Chart.js colours from the tokens, re-coloured when the theme changes ([D-103](decisions/D-103-charts-use-the-tokens.md)) |
+
+Dark mode, keyboard use and contrast: every text/background pair of the tokens is WCAG 2.1 AA
+in both themes (tested), one focus ring for every control, `prefers-reduced-motion` respected.
+Every page starts at the same left edge beside the sidebar and has one maximum width
+(`--ts-max-width`; only visitors' pages are centred), and a page's filters are one filter bar
+(`.filter-bar`: one row, the Apply button next to the fields)
+([D-178](decisions/D-178-change-14-part-b-one-page-width-filter-bar-admin-and-emails.md)). The Django Admin loads the tokens and
+`static/css/admin.css`, which points the admin's own colour and font variables at the tokens
+(it follows the app's theme; its pages are not restyled). `templates/500.html` and the email
+templates cannot load a stylesheet, so they write the tokens' values inline — the only files
+with literal colours, kept equal to the tokens by a test.
 
 ## Tech stack
 
 Python 3.13 (managed by uv), Django 5.2 LTS, two SQLite databases, django-environ, Argon2
 (`argon2-cffi`) password hashing, django-axes (login lockout), Faker (demo data), openpyxl (Excel
-downloads); Django templates + Bootstrap 5 + HTMX + Chart.js (saved locally, no build step);
+downloads); Django templates + Bootstrap 5 + HTMX + Chart.js + the Inter font and Lucide icons
+(all saved locally with their licences, no build step, no CDN);
 pytest, pytest-django, factory_boy, time-machine, pytest-cov and Playwright for tests; Ruff for
 lint. Email uses Django's own mail framework (no extra package); Mailpit, installed separately,
 is the local test inbox.

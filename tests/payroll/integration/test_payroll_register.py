@@ -119,9 +119,11 @@ def test_approval_deadline(settings, org, company, login_as):
     client = login_as(org.manager)
     html = client.get(reverse("approvals"), {"period": PERIOD.isoformat()}).content.decode()
     assert 'id="approval-deadline">Monday, Oct 12, 12:00 PM<' in html
-    assert html.count(">Overdue<") == 1  # DEV2 is still pending; DEV1 is approved
+    rows = html.split('id="approval-rows"')[1]  # the list, not the Overdue count tile (D-177)
+    assert rows.count(">Overdue<") == 1  # DEV2 is still pending; DEV1 is approved
     current = client.get(reverse("approvals"), {"period": NEXT.isoformat()}).content.decode()
-    assert "Monday, Oct 26, 12:00 PM" in current and ">Overdue<" not in current
+    assert "Monday, Oct 26, 12:00 PM" in current
+    assert ">Overdue<" not in current.split('id="approval-rows"')[1]
     settings.APPROVAL_DEADLINE_DAYS, settings.APPROVAL_DEADLINE_TIME = 3, time(9, 30)
     assert approval_deadline_for(PERIOD) == datetime(2026, 10, 13, 9, 30, tzinfo=TZ)
 

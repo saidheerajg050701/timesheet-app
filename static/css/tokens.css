@@ -1,0 +1,244 @@
+/* Design tokens (Change 14, D-176): every colour, size, radius, shadow and motion value of the
+   app, as CSS custom properties. Light values on :root, dark values on [data-bs-theme="dark"]
+   (Bootstrap 5.3's own switch, set on <html> by js/theme-init.js; any element can carry it,
+   which is how the style guide shows both themes side by side). theme.css, the Django Admin
+   and the style guide (/styleguide/) use these and nothing else: never write a literal colour
+   in a template or in theme.css. Every text/background pair below is WCAG 2.1 AA in both
+   themes (T-159, T-298). */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../vendor/inter/InterVariable.woff2") format("woff2");
+}
+
+:root, [data-bs-theme="light"] {
+  color-scheme: light;
+
+  /* Brand: indigo */
+  --ts-brand-50: #eef2ff;
+  --ts-brand-100: #e0e7ff;
+  --ts-brand-200: #c7d2fe;
+  --ts-brand-300: #a5b4fc;
+  --ts-brand-400: #818cf8;
+  --ts-brand-500: #6366f1;
+  --ts-brand-600: #4f46e5;
+  --ts-brand-700: #4338ca;
+  --ts-brand-800: #3730a3;
+  --ts-brand-900: #312e81;
+
+  /* Accent: filled buttons and the logo (white text on it), links, the active menu item */
+  --ts-accent: #4f46e5;
+  --ts-accent-rgb: 79, 70, 229;
+  --ts-accent-hover: #4338ca;
+  --ts-accent-active: #3730a3;
+  --ts-accent-soft: #eef2ff;
+  --ts-accent-soft-text: #4338ca;
+  --ts-accent-border: #c7d2fe;
+  --ts-accent-border-strong: #a5b4fc;
+  --ts-on-accent: #ffffff;
+  --ts-link: #4f46e5;
+  --ts-link-rgb: 79, 70, 229;
+  --ts-link-hover: #4338ca;
+  --ts-link-hover-rgb: 67, 56, 202;
+
+  /* Neutrals */
+  --ts-text: #0f172a;
+  --ts-text-rgb: 15, 23, 42;
+  --ts-text-strong: #334155;
+  --ts-text-muted: #475569;
+  --ts-text-subtle: #64748b;
+  --ts-bg: #f8fafc;
+  --ts-bg-rgb: 248, 250, 252;
+  --ts-surface: #ffffff;
+  --ts-surface-rgb: 255, 255, 255;
+  --ts-surface-muted: #f1f5f9;
+  --ts-surface-sunken: #eef2f6;
+  --ts-surface-stripe: #fafbfc;
+  --ts-surface-raised: #ffffff;
+  --ts-border: #e2e8f0;
+  --ts-border-strong: #cbd5e1;
+  --ts-border-hover: #94a3b8;
+  --ts-backdrop: rgba(15, 23, 42, 0.4);
+  --ts-code: #9d174d;
+
+  /* Meaning: solid fills (white text on them), text on a surface, soft background, border */
+  --ts-success: #15803d;
+  --ts-success-hover: #166534;
+  --ts-success-active: #14532d;
+  --ts-success-text: #166534;
+  --ts-success-soft: #f0fdf4;
+  --ts-success-border: #bbf7d0;
+  --ts-danger: #b91c1c;
+  --ts-danger-text: #b91c1c;
+  --ts-danger-strong: #991b1b;
+  --ts-danger-soft: #fef2f2;
+  --ts-danger-border: #fecaca;
+  --ts-warning: #b45309;
+  --ts-warning-text: #92400e;
+  --ts-warning-soft: #fffbeb;
+  --ts-warning-border: #fde68a;
+  --ts-warning-fill: #d97706;
+  --ts-info-text: #155e75;
+  --ts-info-soft: #ecfeff;
+  --ts-info-border: #a5f3fc;
+
+  /* Status tones: soft background + readable text (D-102). One tone per status, everywhere:
+     neutral  Not started, Pending, No budget     draft     Draft
+     submitted Submitted, Finalized, Exported     approved  Approved, Paid, On track
+     danger   Locked, Rejected, Missed, Overdue, Over budget
+     reopened Reopened                            warning   Late, Change requested, At risk
+     info     Overtime, Ready, Settled */
+  --ts-tone-neutral-bg: #f1f5f9;
+  --ts-tone-neutral-fg: #475569;
+  --ts-tone-draft-bg: #e2e8f0;
+  --ts-tone-draft-fg: #334155;
+  --ts-tone-submitted-bg: #dbeafe;
+  --ts-tone-submitted-fg: #1e40af;
+  --ts-tone-approved-bg: #dcfce7;
+  --ts-tone-approved-fg: #166534;
+  --ts-tone-danger-bg: #fee2e2;
+  --ts-tone-danger-fg: #991b1b;
+  --ts-tone-reopened-bg: #ede9fe;
+  --ts-tone-reopened-fg: #5b21b6;
+  --ts-tone-warning-bg: #fef3c7;
+  --ts-tone-warning-fg: #92400e;
+  --ts-tone-info-bg: #cffafe;
+  --ts-tone-info-fg: #155e75;
+
+  /* Charts (D-103): read by js/charts.js */
+  --ts-chart-series: #4f46e5;
+  --ts-chart-muted: #475569;
+  --ts-chart-soft: rgba(71, 85, 105, 0.28);
+  --ts-chart-grid: rgba(71, 85, 105, 0.14);
+
+  /* Typography */
+  --ts-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ts-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ts-text-2xs: 0.6875rem;
+  --ts-text-xs: 0.75rem;
+  --ts-text-sm: 0.8125rem;
+  --ts-text-md: 0.875rem;
+  --ts-text-base: 0.9375rem;
+  --ts-text-lg: 1.0625rem;
+  --ts-text-xl: 1.25rem;
+  --ts-text-2xl: 1.5rem;
+  --ts-text-3xl: 1.75rem;
+  --ts-weight-normal: 400;
+  --ts-weight-medium: 500;
+  --ts-weight-semibold: 600;
+  --ts-weight-bold: 700;
+
+  /* Spacing, shape, depth, motion */
+  --ts-space-1: 4px;
+  --ts-space-2: 8px;
+  --ts-space-3: 12px;
+  --ts-space-4: 16px;
+  --ts-space-5: 24px;
+  --ts-space-6: 32px;
+  --ts-space-7: 48px;
+  --ts-radius-sm: 6px;
+  --ts-radius: 10px;
+  --ts-radius-lg: 14px;
+  --ts-radius-pill: 999px;
+  --ts-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --ts-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --ts-shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.2);
+  --ts-shadow-accent: 0 1px 2px rgba(79, 70, 229, 0.25);
+  --ts-focus-color: rgba(79, 70, 229, 0.45);
+  --ts-focus: 0 0 0 3px var(--ts-focus-color);
+  --ts-transition: 150ms ease;
+
+  /* Layout */
+  --ts-max-width: 1400px;
+  --ts-sidebar-width: 248px;
+  --ts-sidebar-width-collapsed: 68px;
+  --ts-topbar-height: 56px;
+}
+
+[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  --ts-accent: #4f46e5;
+  --ts-accent-rgb: 79, 70, 229;
+  --ts-accent-hover: #6366f1;
+  --ts-accent-active: #4338ca;
+  --ts-accent-soft: #23234f;
+  --ts-accent-soft-text: #c7d2fe;
+  --ts-accent-border: #3b3f8f;
+  --ts-accent-border-strong: #5158c9;
+  --ts-on-accent: #ffffff;
+  --ts-link: #a5b4fc;
+  --ts-link-rgb: 165, 180, 252;
+  --ts-link-hover: #c7d2fe;
+  --ts-link-hover-rgb: 199, 210, 254;
+
+  --ts-text: #e7ebf3;
+  --ts-text-rgb: 231, 235, 243;
+  --ts-text-strong: #d5dbe6;
+  --ts-text-muted: #a7b3c6;
+  --ts-text-subtle: #8f9db3;
+  --ts-bg: #0b1120;
+  --ts-bg-rgb: 11, 17, 32;
+  --ts-surface: #131b2c;
+  --ts-surface-rgb: 19, 27, 44;
+  --ts-surface-muted: #1b2538;
+  --ts-surface-sunken: #172032;
+  --ts-surface-stripe: #162033;
+  --ts-surface-raised: #1c2639;
+  --ts-border: #283449;
+  --ts-border-strong: #3a4862;
+  --ts-border-hover: #586a88;
+  --ts-backdrop: rgba(2, 6, 16, 0.65);
+  --ts-code: #f9a8d4;
+
+  --ts-success: #15803d;
+  --ts-success-hover: #16a34a;
+  --ts-success-active: #166534;
+  --ts-success-text: #86efac;
+  --ts-success-soft: #10291c;
+  --ts-success-border: #1f5a37;
+  --ts-danger: #b91c1c;
+  --ts-danger-text: #fca5a5;
+  --ts-danger-strong: #fecaca;
+  --ts-danger-soft: #33161a;
+  --ts-danger-border: #7a2a2f;
+  --ts-warning: #b45309;
+  --ts-warning-text: #fcd34d;
+  --ts-warning-soft: #2e2210;
+  --ts-warning-border: #71501a;
+  --ts-warning-fill: #f59e0b;
+  --ts-info-text: #a5f3fc;
+  --ts-info-soft: #0f2a33;
+  --ts-info-border: #1c5666;
+
+  --ts-tone-neutral-bg: #1f2a3d;
+  --ts-tone-neutral-fg: #cbd5e1;
+  --ts-tone-draft-bg: #334155;
+  --ts-tone-draft-fg: #e2e8f0;
+  --ts-tone-submitted-bg: #1e3a8a;
+  --ts-tone-submitted-fg: #dbeafe;
+  --ts-tone-approved-bg: #14532d;
+  --ts-tone-approved-fg: #bbf7d0;
+  --ts-tone-danger-bg: #7f1d1d;
+  --ts-tone-danger-fg: #fecaca;
+  --ts-tone-reopened-bg: #4c1d95;
+  --ts-tone-reopened-fg: #ddd6fe;
+  --ts-tone-warning-bg: #713f12;
+  --ts-tone-warning-fg: #fde68a;
+  --ts-tone-info-bg: #164e63;
+  --ts-tone-info-fg: #a5f3fc;
+
+  --ts-chart-series: #818cf8;
+  --ts-chart-muted: #a7b3c6;
+  --ts-chart-soft: rgba(167, 179, 198, 0.3);
+  --ts-chart-grid: rgba(167, 179, 198, 0.16);
+
+  --ts-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ts-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  --ts-shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.6);
+  --ts-shadow-accent: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ts-focus-color: rgba(129, 140, 248, 0.6);
+}
