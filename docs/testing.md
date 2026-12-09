@@ -1,10 +1,10 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-340)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-341)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
 **Latest full run** (`bash scripts/test_all.sh`, December 8, 2026, after Refactor R4a):
-**423 tests, all passing** — 380 unit + integration, 43 browser (e2e); parametrised cases
+**424 tests, all passing** — 381 unit + integration, 43 browser (e2e); parametrised cases
 counted separately. Coverage of unit + integration tests: **98.43 %** (the script fails below
 80 %). The 336 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
@@ -23,9 +23,13 @@ uv run pytest -m "not e2e" --cov --cov-report=html   # coverage report → open 
 bash scripts/test_all.sh --browser-channel chrome    # browser tests with your installed Google Chrome
 ```
 
-The browser tests need Chromium once: `uv run playwright install chromium`.
+The browser tests need Playwright's own Chromium, downloaded once and **again after a
+Playwright update**: `uv run playwright install chromium`. `make test` and `make e2e` check for
+it first (`scripts/check_browser.py`) and stop with one line naming that command when it is
+missing, instead of an "Executable doesn't exist" error in every browser test (T-341).
 
-`scripts/test_all.sh` runs, in order, and stops at the first failure:
+`scripts/test_all.sh` first checks that the test browser is there (above), then runs, in order,
+and stops at the first failure:
 1. `uv run ruff check .` — code style and common bugs
 2. `uv run python manage.py makemigrations --check --dry-run` — no forgotten migrations
 3. `uv run python manage.py check` — Django configuration
@@ -149,7 +153,7 @@ tests/
     test_ui_theme.py      # theme stylesheet, one status badge component, WCAG AA contrast (T-157–T-159)
     test_email_setup.py   # the launchd schedule, .env.example email settings, Makefile (T-294)
     test_design_system.py # Change 14: sidebar per role, style guide, tokens and dark contrast, vendored font and icons, toasts, one page width, filter bar, Admin / 500 / emails (T-296–T-300, T-308–T-310)
-    test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions (T-338–T-340)
+    test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions, the missing-test-browser check (T-338–T-341)
     test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
@@ -191,8 +195,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-341**, …): its docstring starts with the ID, e.g.
-  `"""T-341: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-342**, …): its docstring starts with the ID, e.g.
+  `"""T-342: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -544,6 +548,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-338"></a>T-338 | Tooling | Pre-commit blocks private files and secrets | The guard refuses `.env` files (not `.env.example`), SQLite databases and anything under `backups/`; the secrets check flags a secret-sounding name given a real-looking value — in `.env` form or in code — never prints the value, and leaves placeholders, template tags, code and the project's known fake values alone; the whole repository passes it; Ruff lint and format, merge-conflict, large-file and whitespace checks and gitleaks are configured, each third-party hook pinned to an exact commit (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_pre_commit_blocks_private_files_and_secrets` | ✅ Pass |
 | <a id="t-339"></a>T-339 | Tooling | CI needs no secrets and leaks nothing | The GitHub workflow runs on every push and pull request with read-only permission; it reads no stored secret, makes a random Django secret key for the run and masks it, never prints the environment, writes no `.env`, seeds no demo data and uploads no artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of the history and `scripts/test_all.sh`, and a separate vulnerability check that also runs weekly; every action is pinned to an exact commit (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_ci_needs_no_secrets_and_leaks_nothing` | ✅ Pass |
 | <a id="t-340"></a>T-340 | Tooling | Recorded versions match what is shipped | The project stays on Django 5.2 LTS and Python 3.13 with every Python package locked in `uv.lock`; `static/vendor/README.md` names the version each vendored front-end file really is (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_recorded_versions_match_what_is_shipped` | ✅ Pass |
+| <a id="t-341"></a>T-341 | Tooling | A missing test browser is one clear line | `scripts/test_all.sh` and `make e2e` check for the browser tests' browser before anything else (`scripts/check_browser.py` starts and closes the browser the tests would use); when it is missing — never downloaded, or Playwright was updated — the check fails with one line naming `uv run playwright install chromium`; a missing `--browser-channel` browser gets its own line; a browser that starts passes | `tests/site/test_ci_and_hooks.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

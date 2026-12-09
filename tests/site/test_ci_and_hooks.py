@@ -20,13 +20,15 @@ def hook(hook_id):
     return next(h for repo in HOOKS["repos"] for h in repo["hooks"] if h["id"] == hook_id)
 
 
-def no_secrets():
-    spec = importlib.util.spec_from_file_location(
-        "no_secrets", ROOT / "scripts/hooks/no_secrets.py"
-    )
+def script(path):
+    spec = importlib.util.spec_from_file_location(Path(path).stem, ROOT / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def no_secrets():
+    return script("scripts/hooks/no_secrets.py")
 
 
 def test_pre_commit_blocks_private_files_and_secrets(tmp_path):
@@ -158,3 +160,44 @@ def test_recorded_versions_match_what_is_shipped():
         assert found and recorded[library] == found.group(1), library
     script = (vendor / "bootstrap/bootstrap.bundle.min.js").read_text()[:300]
     assert f"Bootstrap v{recorded['Bootstrap']}" in script
+
+
+def test_missing_test_browser_is_one_clear_line(capsys):
+    """T-341: scripts/test_all.sh and `make e2e` check for the browser tests' browser before
+    anything else; when it is missing (never downloaded, or Playwright was updated) the check
+    fails with one line naming the command to run, and when a --browser-channel browser is
+    missing it says that instead; a browser that starts passes (D-187)."""
+    check = script("scripts/check_browser.py")
+
+    def missing(channel):
+        raise RuntimeError(
+            "BrowserType.launch: Executable doesn't exist at /somewhere/chrome-headless-shell\n"
+            "Looks like Playwright was just installed or updated.\n"
+            "Please run the following command: playwright install"
+        )
+
+    asked = []
+    assert check.problem([], start=asked.append) == "" and asked == [None]
+    assert check.problem(["--browser-channel", "chrome"], start=asked.append) == ""
+    assert check.problem(["-x", "--browser-channel=msedge"], start=asked.append) == ""
+    assert asked == [None, "chrome", "msedge"]  # it starts the browser the tests will use
+
+    line = check.problem([], start=missing)
+    assert line == check.MISSING and "uv run playwright install chromium" in line
+    assert "\n" not in line and "/somewhere" not in line
+    assert "--browser-channel (chrome)" in check.problem(["--browser-channel", "chrome"], missing)
+
+    def broken(channel):
+        raise RuntimeError("Target closed\nlong call log")
+
+    assert check.problem([], start=broken) == "The test browser could not start: Target closed"
+    check.start_and_close = missing
+    assert check.main([]) == 1
+    assert check.MISSING in capsys.readouterr().err
+
+    test_all = (ROOT / "scripts" / "test_all.sh").read_text()
+    first = 'uv run python scripts/check_browser.py "$@"'
+    assert first in test_all and test_all.index(first) < test_all.index("uv run ruff check")
+    makefile = (ROOT / "Makefile").read_text()
+    e2e = makefile[makefile.index("\ne2e:") :]
+    assert e2e.index("scripts/check_browser.py") < e2e.index("uv run pytest -m e2e")

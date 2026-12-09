@@ -16,6 +16,7 @@ test-fast:  ## Unit + integration tests (no browser)
 	uv run pytest -m "not e2e"
 
 e2e:  ## Browser tests only
+	uv run python scripts/check_browser.py
 	uv run pytest -m e2e
 
 lint:  ## Ruff

@@ -91,7 +91,7 @@
 | Change 14 (UI-1), Part B | The new look on every other page; one page width; filter bar; Django Admin, 500 page and emails in the brand colour and font — no behaviour change (post-release) | `0b311e9` | Done |
 | Change 15 (UI-2), Part A | Smooth interactions: pages without a full reload, transitions, autosave on the weekly grid, keyboard in the grid and the shortcuts dialog; safety nets for unsaved changes and an expired login — no rule changed (post-release) | `5435b29` | Done |
 | Change 15 (UI-2), Part B | Copy last week's rows, fill across, command palette (⌘K), phone day view — no rule changed (post-release) | `2f94439` | Done |
-| Refactor R4a | Package updates, pre-commit checks (private files and secrets guard, Ruff), GitHub Actions CI with no secrets — no change in behaviour (post-release) | (commit pending) | Done |
+| Refactor R4a | Package updates, pre-commit checks (private files and secrets guard, Ruff), GitHub Actions CI with no secrets — no change in behaviour (post-release) | `68d2cef` | Done |
 
 ---
 

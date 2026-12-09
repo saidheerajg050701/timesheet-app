@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Tooling
-- **From:** Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI (not committed yet)
+- **From:** Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI (`68d2cef`)
 - **Recorded:** 2026-12-08
 
 ## Context
@@ -53,9 +53,13 @@ browser tests. A second job runs the vulnerability check, also every Monday.
 - **Nothing leaks:** read-only permission, no artifact is uploaded, the environment is never
   printed, no demo data is seeded, and it never runs on `pull_request_target`.
 - **Pinned:** every action and every third-party hook is pinned to an exact commit.
+- **Test browser checked first (added after `68d2cef`):** a Playwright update needs its own
+  new Chromium (`uv run playwright install chromium`). `scripts/test_all.sh` and `make e2e`
+  start with `scripts/check_browser.py`, which stops with one line naming that command when
+  the browser the tests would use can't start.
 
 ## Consequences
 
-- **Checked by:** [T-338](../testing.md#t-338), [T-339](../testing.md#t-339), [T-340](../testing.md#t-340)
-- **Cited in code:** [`.pre-commit-config.yaml`](../../.pre-commit-config.yaml), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`scripts/hooks/no_secrets.py`](../../scripts/hooks/no_secrets.py), [`scripts/audit.sh`](../../scripts/audit.sh), [`.gitleaks.toml`](../../.gitleaks.toml), [`Makefile`](../../Makefile)
+- **Checked by:** [T-338](../testing.md#t-338), [T-339](../testing.md#t-339), [T-340](../testing.md#t-340), [T-341](../testing.md#t-341)
+- **Cited in code:** [`.pre-commit-config.yaml`](../../.pre-commit-config.yaml), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`scripts/hooks/no_secrets.py`](../../scripts/hooks/no_secrets.py), [`scripts/audit.sh`](../../scripts/audit.sh), [`scripts/check_browser.py`](../../scripts/check_browser.py), [`.gitleaks.toml`](../../.gitleaks.toml), [`Makefile`](../../Makefile)
 - **Related decisions:** [D-01](D-001-test-all-sh.md), [D-145](D-145-the-secret-key-can-t-stay-the.md)

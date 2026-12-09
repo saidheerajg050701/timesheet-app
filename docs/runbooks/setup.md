@@ -143,7 +143,7 @@ For a small, trusted office network only (plain HTTP, [D-97](../decisions/D-097-
 | Claude Code | `claude --version` | `curl -fsSL https://claude.ai/install.sh \| bash`, then a new Terminal |
 | Antigravity (optional editor) | `ls -d /Applications/Antigravity.app` | antigravity.google/download |
 | Git name and email | `git config --show-origin user.name` | `git config --global user.name "Your Name"` and `user.email` |
-| Chromium for the browser tests | — | `uv run playwright install chromium` (once) |
+| Chromium for the browser tests | — | `uv run playwright install chromium` (once, and again after a Playwright update; `make test` tells you) |
 
 - Do **not** set an `ANTHROPIC_API_KEY` environment variable: Claude Code would bill that key
   instead of your Claude plan.

@@ -7,7 +7,7 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | not committed yet | 2026-12-08 |
+| 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | `68d2cef` | 2026-12-08 |
 | 4.6 | [Change 15 (UI-2) – Smooth interactions, Part B](#46--change-15-ui-2--smooth-interactions-part-b) | `2f94439` | 2026-12-08 |
 | 4.5 | [Change 15 (UI-2) – Smooth interactions, Part A](#45--change-15-ui-2--smooth-interactions-part-a) | `5435b29` | 2026-12-08 |
 | 4.4 | [Change 14 (UI-1) – New visual design, Part B](#44--change-14-ui-1--new-visual-design-part-b) | `0b311e9` | 2026-12-07 |
@@ -36,7 +36,12 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 ## 4.7 – Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI
 
 Safety rails around the code, with no change in how the app looks or behaves
-([D-187](docs/decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md), T-338 … T-340). No migration.
+([D-187](docs/decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md), T-338 … T-341). No migration.
+- **Follow-up (after `68d2cef`):** the Playwright update needs its own new test browser, so
+  `make test` failed on the owner's Mac with 43 "Executable doesn't exist" errors until
+  `uv run playwright install chromium` was run. `scripts/test_all.sh` and `make e2e` now check
+  for the test browser first (`scripts/check_browser.py`) and stop with one line naming that
+  command (T-341); README, testing guide and the updating-packages runbook say so.
 - **Python packages updated** in `uv.lock`, still Django 5.2 LTS and Python 3.13:
 
   | Package | Before | After |

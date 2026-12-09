@@ -16,7 +16,7 @@ How changes are made to the Employee Timesheet App. This is a private project (s
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
-   (**T-341**, …): the test's docstring starts with its ID, and it gets a row in the table in
+   (**T-342**, …): the test's docstring starts with its ID, and it gets a row in the table in
    [docs/testing.md](docs/testing.md).
 6. **Update the docs**: the user guides and runbooks it affects, the
    [requirements](docs/requirements.md), [architecture](docs/architecture.md) if the structure

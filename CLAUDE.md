@@ -147,7 +147,7 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-341 and get a row in the
+  tests in the same change. New catalogued tests continue at T-342 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
 - Decisions: a new decision takes the next number (D-188 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in

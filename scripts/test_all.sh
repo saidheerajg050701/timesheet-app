@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "==> Test browser (needed for step 5; checked first so a missing one is found at once)"
+uv run python scripts/check_browser.py "$@"
+
 echo "==> 1/5 Ruff"
 uv run ruff check .
 
@@ -18,7 +21,8 @@ uv run pytest -m "not e2e" --cov --cov-fail-under=80
 
 echo "==> 5/5 End-to-end browser tests"
 # Mandatory since Phase 12 (D-95): no tests collected (exit code 5) fails like any other error.
-# Needs Chromium once: uv run playwright install chromium. Extra arguments go to this step,
+# Needs Chromium once, and again after a Playwright update: uv run playwright install chromium
+# (scripts/check_browser.py above says so when it is missing). Extra arguments go to this step,
 # e.g. bash scripts/test_all.sh --browser-channel chrome (use the installed Google Chrome).
 uv run pytest -m e2e "$@"
 

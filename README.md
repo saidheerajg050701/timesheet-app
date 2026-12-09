@@ -48,13 +48,14 @@ see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + 
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
 | **Running it** | [Setup and updating](docs/runbooks/setup.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-187)](docs/decisions/README.md) · [Testing (T-01 … T-340)](docs/testing.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-187)](docs/decisions/README.md) · [Testing (T-01 … T-341)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data):
 ```bash
 make run          # start the app (http://127.0.0.1:8000)
 make test         # everything: lint, checks, tests with coverage, browser tests
+                  # (says so first if the test browser is missing: uv run playwright install chromium)
 make test-fast    # unit + integration tests
 make backup       # back up both databases
 make migrate      # migrate both databases

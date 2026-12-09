@@ -23,6 +23,7 @@ django-axes 8 → 9), read that package's change notes first and update it on it
 ```bash
 uv lock --upgrade               # write the new versions into uv.lock
 uv sync                         # install them
+uv run playwright install chromium   # only if playwright is in the list: its new version needs its own browser
 make check                      # ✅ "No changes detected": no package brought a migration
 make test                       # ✅ "All checks passed."
 make audit                      # ✅ again
@@ -30,6 +31,10 @@ make audit                      # ✅ again
 - **"No changes detected" is not shown, or a package's notes say "run migrate":** stop. A
   migration changes the database; decide first, and [back up](backup-restore.md) before
   running `make migrate`.
+- **`make test` stops at once with "The test browser is missing":** Playwright was updated
+  and its browser was not downloaded yet (each Playwright version uses its own Chromium).
+  Run `uv run playwright install chromium` (about a minute, nothing to do with the app or
+  your data), then `make test` again. `make test` checks this before anything else.
 - **A test fails:** go back to the versions that worked — `git restore uv.lock && uv sync` —
   and update without that package: `uv lock --upgrade --upgrade-package "<name><that-major>"`
   (for example `"django-axes<10"`). The app's code is not changed to fit an update.
