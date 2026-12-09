@@ -114,6 +114,18 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   `data-autosave-url`; never on Edit directly or the Approvals edit; never a submit, never an
   email; no audit row for a draft, one UPDATE row marked `"autosave": true` per changed save of
   a reopened week. Save draft and Submit must keep working without JavaScript.
+- Grid helpers (D-183, D-184): "Copy last week's rows" (rows only, never hours; only the
+  employee's own week while it has no rows; grid_rows.copy_last_week / rows_from_week) and
+  "Copy to other weekdays" (grid_rows.fill_across: Mon–Fri, skips a day when the row has time
+  there or validate_entries finds a new problem that day) are row actions through
+  views/weeks.row_action(employee=…, own=…): they rewrite the week as typed, never save.
+- Command palette (D-185): GET /search/ → apps/directory/services/palette.py only; pages are
+  the person's sidebar (menu_for + navigation.sidebar), people come from team_scope (managers,
+  admins → Team member page) or, for payroll, everyone → the latest finished register with
+  ?employee=; names and Employee IDs only, never pay; it links to existing pages and grants
+  nothing (T-332 opens every result for every role).
+- Phone day view (D-186): below 576 px grid.js shows one day (data-day-shown, .is-day-view);
+  CSS only hides columns — every day's fields stay in the form.
 - Keyboard (D-182): grid arrow keys live in timesheets/grid.js; a new shortcut is added to
   templates/includes/shortcuts.html (the "?" dialog, static/js/keyboard.js) in the same change.
 - Small UI additions (D-177): Approvals count tiles and filter tabs come only from
@@ -135,9 +147,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-328 and get a row in the
+  tests in the same change. New catalogued tests continue at T-338 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-183 …) as a new file
+- Decisions: a new decision takes the next number (D-187 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.

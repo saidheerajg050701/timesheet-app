@@ -724,7 +724,7 @@ a:focus-visible, summary:focus-visible { border-radius: 4px; }
 .cell-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
 .cell-dialog-head h2 { font-size: 1rem; font-weight: 650; }
 .cell-dialog-day { display: block; color: var(--ts-text-muted); font-size: 0.8125rem; font-weight: 500; margin-top: 2px; }
-.cell-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.cell-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 /* Row actions (Change 7, D-129): "⋮" next to the row name, opening Change / Delete dialogs. */
 .grid-label-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .row-actions-toggle {
@@ -783,6 +783,64 @@ a:focus-visible, summary:focus-visible { border-radius: 4px; }
   .grid-slot .slot-remove { grid-column: 2; justify-self: end; }
   .week-grid th.grid-label { min-width: 150px; max-width: 170px; }
 }
+
+/* ---- Command palette (includes/palette.html, js/palette.js; Change 15, D-185) ------------ */
+.topbar-search { width: auto; gap: var(--ts-space-2); margin-left: auto; padding-inline: var(--ts-space-3); border: 1px solid var(--ts-border); color: var(--ts-text-muted); font-size: var(--ts-text-sm); }
+.topbar-search .icon { width: 16px; height: 16px; }
+.topbar-search + .app-user { margin-left: var(--ts-space-2); }
+dialog.palette { width: min(600px, calc(100vw - 32px)); margin-top: 12vh; padding: 0; overflow: hidden; }
+.palette-field { display: flex; align-items: center; gap: var(--ts-space-3); padding: var(--ts-space-3) var(--ts-space-4); border-bottom: 1px solid var(--ts-border); }
+.palette-field .icon { flex: none; width: 18px; height: 18px; color: var(--ts-text-subtle); }
+.palette-field .form-control { flex: 1 1 auto; min-width: 0; padding: 4px 0; border: 0; background: transparent; box-shadow: none; font-size: var(--ts-text-base); }
+.palette-results { max-height: min(52vh, 420px); overflow-y: auto; padding: var(--ts-space-2); }
+.palette-heading { padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-1); color: var(--ts-text-subtle); font-size: var(--ts-text-2xs); font-weight: var(--ts-weight-semibold); letter-spacing: 0.08em; text-transform: uppercase; }
+.palette-option { display: flex; align-items: center; gap: var(--ts-space-3); padding: var(--ts-space-2) var(--ts-space-3); border-radius: var(--ts-radius-sm); color: var(--ts-text); font-size: var(--ts-text-md); text-decoration: none; }
+.palette-option .icon { flex: none; width: 16px; height: 16px; color: var(--ts-text-subtle); }
+.palette-option:hover { background: var(--ts-surface-muted); color: var(--ts-text); }
+.palette-option.is-active { background: var(--ts-accent-soft); color: var(--ts-accent-soft-text); }
+.palette-option.is-active .icon, .palette-option.is-active .palette-detail { color: var(--ts-accent-soft-text); }
+.palette-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--ts-weight-medium); }
+.palette-detail { flex: none; color: var(--ts-text-muted); font-size: var(--ts-text-sm); }
+.palette-empty { margin: 0; padding: var(--ts-space-4); color: var(--ts-text-muted); text-align: center; }
+.palette-hint { margin: 0; padding: var(--ts-space-2) var(--ts-space-4); border-top: 1px solid var(--ts-border); color: var(--ts-text-muted); font-size: var(--ts-text-xs); }
+@media (max-width: 767.98px) {
+  .topbar-search { width: 36px; padding: 0; border: 0; }
+  .topbar-search .topbar-search-text, .topbar-search kbd, .palette-field kbd, .palette-hint { display: none; }
+  dialog.palette { margin-top: var(--ts-space-4); }
+}
+
+/* ---- The phone's one-day view of the weekly grid (Change 15, D-186; grid.js) ------------- */
+.day-nav {
+  position: sticky;
+  top: var(--ts-topbar-height);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--ts-space-2);
+  margin-bottom: var(--ts-space-2);
+  padding: var(--ts-space-2) var(--ts-space-3);
+  border: 1px solid var(--ts-border);
+  border-radius: var(--ts-radius);
+  background: var(--ts-surface);
+  box-shadow: var(--ts-shadow-sm);
+}
+.day-nav[hidden] { display: none; }
+.day-nav-name { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--ts-text-md); }
+.day-nav-total { flex: none; color: var(--ts-text-muted); font-size: var(--ts-text-sm); font-variant-numeric: tabular-nums; }
+.day-nav-total strong { color: var(--ts-text); font-size: var(--ts-text-base); }
+/* Three columns that always fit the phone: the row, the day, the row's total. */
+.is-day-view .week-grid { min-width: 0; width: 100%; table-layout: fixed; }
+.is-day-view .week-grid th.grid-label { width: 46%; min-width: 0; max-width: none; overflow-wrap: anywhere; }
+.is-day-view .week-grid .grid-total-head { width: 26%; white-space: normal; }
+.is-day-view .week-grid :is(.grid-row-total, .grid-day-total, .grid-week-total) { padding-inline: var(--ts-space-2) !important; }
+.is-day-view .week-grid :is(th.grid-day, td.grid-cell, td.grid-day-total) { display: none; }
+.is-day-view .week-grid[data-day-shown="0"] tr > :nth-child(2),
+.is-day-view .week-grid[data-day-shown="1"] tr > :nth-child(3),
+.is-day-view .week-grid[data-day-shown="2"] tr > :nth-child(4),
+.is-day-view .week-grid[data-day-shown="3"] tr > :nth-child(5),
+.is-day-view .week-grid[data-day-shown="4"] tr > :nth-child(6),
+.is-day-view .week-grid[data-day-shown="5"] tr > :nth-child(7),
+.is-day-view .week-grid[data-day-shown="6"] tr > :nth-child(8) { display: table-cell; }
 
 /* ---- Motion (Change 15, D-180) -------------------------------------------------------
    Gentle and short: a new page fades in, dialogs and menus fade in as they open, toasts

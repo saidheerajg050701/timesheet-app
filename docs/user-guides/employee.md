@@ -43,6 +43,11 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
   recent projects** (used in the 4 weeks before this week), then all active projects by I-code.
   "No matching project" means nothing fits; inactive projects never appear.
 
+- **Copy last week's rows:** on a week with no rows yet, this button adds the rows you used
+  last week (projects with their tasks, Meetings, Break, leave …) with every day empty — you
+  enter this week's hours. A project that has been closed since is left out, and the page
+  tells you.
+
 ### Entering time
 - **Click a day** to enter time. Work (Project work, Meetings, Training, Other) and **Break** use
   one or more **time slots**: a start and an end in 15-minute steps, on the same day, not
@@ -52,6 +57,12 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
   your slots are listed with an empty one ready — or use **+ Add another time slot**. The cell
   then shows e.g. "8.00 · 2 slots".
 - A day's work + Break + leave is at most 24 hours.
+- **The same hours every day?** Enter one day, open it again and press **Copy to other
+  weekdays**. Its time is copied to Monday–Friday. A day is skipped if that row already has
+  time there, or if the copy would clash with something else that day (for example a meeting
+  at the same time); the line under the grid tells you which days were filled and skipped.
+- **On a phone** the grid shows one day at a time: use the **‹ ›** buttons above it to change
+  the day. The week's total stays at the top while you scroll.
 
 ### Fixing a row
 Each row's **⋮** menu:
@@ -92,6 +103,11 @@ stays there until you close it.
 In the grid, the **arrow keys** move between days and rows, **Home** / **End** jump to the first
 / last day, **Enter** opens the day and **Esc** closes it. Press **?** anywhere (or choose
 **Keyboard shortcuts** in the menu under your name) to see the list.
+
+### Search (⌘K or Ctrl+K)
+Press **⌘K** (Mac) or **Ctrl+K**, or the **Search** button at the top, and start typing: a page
+("requests"), one of your weeks ("oct 11", "draft") or a project ("i-002", "portal"). Use ↑ ↓
+and Enter, or click. It only finds what you can already open.
 
 ## Asking for a change
 

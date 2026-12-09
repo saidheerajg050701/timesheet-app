@@ -1,6 +1,6 @@
 # Requirements
 
-What the app must do, as it works today (after Change 15 Part A). The detailed rules
+What the app must do, as it works today (after Change 15). The detailed rules
 are the decisions in [decisions/](decisions/README.md) — **a decision file wins over this page**.
 How it is built: [architecture.md](architecture.md). How it is tested: [testing.md](testing.md).
 How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD_GUIDE.md).
@@ -106,6 +106,11 @@ and a dark theme that follow the system setting or the person's choice (System /
 remembered per browser); messages after an action as toasts. WCAG 2.1 AA contrast in both
 themes; everything usable by keyboard.
 
+**Command palette** ([D-185](decisions/D-185-change-15-command-palette.md)): ⌘K / Ctrl+K or the Search
+button finds pages, the person's own weeks, projects and — for managers (their tree), admins
+(everyone) and payroll (through the pay register) — people. It only finds what the person may
+already open; it grants nothing.
+
 ### FR-5 Dashboard (own analytics)
 Rules: [D-74](decisions/D-074-dashboard-range-the-last-n-weeks-ending.md)–[D-80](decisions/D-080-charts-use-the-vendored-chart-js-with.md), [D-153](decisions/D-153-hours-by-task-and-by-charge-code.md). Range: last 4 / 12 / 26 weeks.
 - This week's status with a live countdown to Saturday 12:00
@@ -193,7 +198,16 @@ Rules: [D-32](decisions/D-032-submitting-requires-at-least-one-entry-add.md)–[
   No email; no audit row for a draft, one marked row per change on a reopened week.
 - **Keyboard** ([D-182](decisions/D-182-change-15-keyboard-in-the-grid-and-shortcuts-help.md)):
   arrow keys, Home and End move between day cells, Enter opens a day, Esc closes dialogs and
-  menus, `?` shows the keyboard shortcuts. The same grid is used read-only on submitted, approved and locked weeks, change
+  menus, `?` shows the keyboard shortcuts.
+- **Copy last week's rows** ([D-183](decisions/D-183-change-15-copy-last-weeks-rows.md)): on an empty week,
+  one button adds last week's rows — project + task and categories — without any hours; rows
+  that can't be booked any more are left out and named.
+- **Fill across** ([D-184](decisions/D-184-change-15-fill-across-the-weekdays.md)): from a day's box, its time
+  is copied to the other weekdays, Monday–Friday; a day is skipped when the row already has
+  time there or the copy would break a rule that day, and the grid says which. Both only
+  change the week as typed; saving applies every rule.
+- **On a phone** ([D-186](decisions/D-186-change-15-phone-day-view.md)): one day at a time, with previous /
+  next day and the week total always in view; the same fields and rules. The same grid is used read-only on submitted, approved and locked weeks, change
   requests, Approvals and Team.
 - **Save draft** / **Submit** before **Saturday 12:00** company time. After submitting the week
   is read-only. An unsubmitted week becomes **LOCKED / missed** at the deadline (worked out when

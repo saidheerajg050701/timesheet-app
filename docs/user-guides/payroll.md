@@ -71,3 +71,7 @@ admins only.
 
 Your own timesheet, Dashboard and Project hours work as for every employee
 ([employee guide](employee.md)).
+
+## Search (⌘K or Ctrl+K)
+
+The search (**⌘K** / **Ctrl+K**, or the **Search** button at the top) finds any employee by name or Employee ID and opens the latest finished pay period's register with the **Employee** filter set to them; it also finds pages, your own weeks and projects.

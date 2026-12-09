@@ -211,12 +211,31 @@ def slots_text(category, count):
 def row_notice(action, source, result):
     """The grid's status line after a row action (D-129, D-130)."""
     target = result.target
-    projects, tasks = _lookups([k for k in (source, target) if k])
+    left_out = list(result.skipped) if action == "copy" else []  # rows, not days
+    projects, tasks = _lookups([k for k in (source, target) if k] + left_out)
 
     def label(key):
         category, project, task = key
         return row_label(category, project, projects, task, tasks)
 
+    if action == "copy":  # last week's rows (D-183)
+        count = len(result.keys)
+        text = f"Added {count} row{'' if count == 1 else 's'} from last week. " if count else ""
+        text += "Click a day to enter this week's time." if count else ""
+        if result.skipped:
+            names = ", ".join(label(key) for key in result.skipped)
+            text += f" Left out, because it can't be booked any more: {names}."
+        return text.strip()
+    if action == "fill":  # one day's time to the other weekdays (D-184)
+        days = [f"{day:%a}" for day in result.filled]
+        if days:
+            listed = days[0] if len(days) == 1 else ", ".join(days[:-1]) + " and " + days[-1]
+            text = f"Copied to {listed}."
+        else:
+            text = "Nothing was copied."
+        skipped = "; ".join(f"{day:%a} ({why})" for day, why in result.skipped)
+        text += f" Skipped {skipped}." if skipped else ""
+        return text + (" Save to keep this change." if days else "")
     slots = slots_text(source[0], result.slots)
     if action == "delete" and not result.slots:
         return f"Deleted {label(source)}."  # an empty row: nothing to save

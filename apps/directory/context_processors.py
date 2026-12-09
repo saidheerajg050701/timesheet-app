@@ -17,4 +17,10 @@ def current_employee(request):
         menu["open_requests"] = open_request_count(me)
     match = getattr(request, "resolver_match", None)
     current = match.view_name if match else ""
-    return {"me": me, "menu": menu, "nav": sidebar(menu, current)}
+    return {
+        "me": me,
+        "menu": menu,
+        "nav": sidebar(menu, current),
+        # The command palette also finds people for those who may open a page about them (D-185).
+        "palette_people": menu["team"] or menu["payroll"],
+    }

@@ -6,8 +6,11 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from apps.directory.forms import LoginForm, ProfilePasswordForm, SignupForm
+from apps.directory.services import palette
 from apps.directory.services import styleguide as styleguide_service
 from apps.directory.services.accounts import change_password
 from apps.directory.services.permissions import admin_required
@@ -68,3 +71,12 @@ def styleguide(request):
     """Every colour, type size, icon, component and status badge, in light and dark: the
     reference for future work (D-176). Admins only."""
     return render(request, "styleguide.html", styleguide_service.context())
+
+
+@require_GET
+def palette_search(request):
+    """The command palette's results (D-185), as a piece of HTML: pages, own weeks, projects
+    and people — only links to pages this person may already open (services/palette.py)."""
+    text = request.GET.get("q", "")[:80]
+    groups = palette.search(request.user.employee, text, timezone.now())
+    return render(request, "includes/palette_results.html", {"groups": groups, "q": text.strip()})

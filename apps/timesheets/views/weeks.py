@@ -19,8 +19,11 @@ from apps.timesheets.services.calendar import company_tz, week_start_for, week_s
 from apps.timesheets.services.changes import can_request_change, open_request_for, raise_request
 from apps.timesheets.services.grid_rows import (
     change_row,
+    copy_last_week,
     delete_row,
+    fill_across,
     normalized,
+    rows_from_week,
     split_key,
     target_problem,
 )
@@ -186,6 +189,7 @@ def _week_context(me, state, attempt, now):
         "today_col": today_column(state.week_start, now),
         "tiles_state": state,  # the four tiles under the grid (D-177)
         "tiles_label": STATUS_LABELS[state.status],
+        "copy_rows": copy_offer(me, state.week_start, grid) if state.editable else 0,
         # The grid saves itself only on the employee's own editable week (D-181).
         "autosave_url": reverse("timesheet_autosave", args=[state.week_start])
         if state.editable
@@ -225,9 +229,17 @@ def project_list(request, employee, week_start):
     return render(request, "projects/_project_options.html", {"groups": groups})
 
 
-def row_action(request, week_start, urls, **extra):
-    """HTMX: the grid as typed with one row changed or deleted (D-129, D-130). Never saves:
-    the caller has already checked that this user may edit this week."""
+def copy_offer(employee, week_start, grid):
+    """How many of last week's rows "Copy last week's rows" would add: offered only on the
+    employee's own week while it has no rows (D-183)."""
+    return 0 if grid.rows else len(rows_from_week(employee, week_start)[0])
+
+
+def row_action(request, week_start, urls, *, employee, own=False, **extra):
+    """HTMX: the grid as typed with one row changed or deleted (D-129, D-130), one day's time
+    copied to the other weekdays (D-184) or, on the employee's `own` week, last week's rows
+    added (D-183). Never saves: the caller has already checked that this user may edit this
+    week of `employee`."""
     parsed = parse_entries(request.POST, week_start)
     keys = parse_grid_keys(request.POST)
     action = request.POST.get("row-action")
@@ -238,13 +250,22 @@ def row_action(request, week_start, urls, **extra):
             result = delete_row(parsed.rows, keys, source)
         elif action == "change":
             result = change_row(parsed.rows, keys, source, target)
+        elif action == "fill":
+            day = request.POST.get("fill-day", "")
+            result = fill_across(
+                parsed.rows, parsed.entries, keys, source, day, employee, week_start
+            )
+        elif action == "copy" and own:
+            result = copy_last_week(parsed.rows, keys, employee, week_start)
         else:
             raise ValidationError("Choose Change or Delete.")
     except ValidationError as exc:
         return HttpResponseBadRequest(" ".join(exc.messages))
+    grid = build_grid(result.rows, week_start, editable=True, keys=result.keys)
     context = {
-        "grid": build_grid(result.rows, week_start, editable=True, keys=result.keys),
+        "grid": grid,
         "notice": row_notice(action, source, result),
+        "copy_rows": copy_offer(employee, week_start, grid) if own else 0,
         **grid_choices(week_start, urls),
         **extra,
     }
@@ -258,7 +279,8 @@ def timesheet_rows(request, week):
     if not week_state(me, week_start, load_sheet(me, week_start), timezone.now()).editable:
         raise WeekLocked("This week can't be changed.")
     today = today_column(week_start, timezone.now())
-    return row_action(request, week_start, editor_urls("timesheet", week_start), today_col=today)
+    urls = editor_urls("timesheet", week_start)
+    return row_action(request, week_start, urls, employee=me, own=True, today_col=today)
 
 
 @require_GET

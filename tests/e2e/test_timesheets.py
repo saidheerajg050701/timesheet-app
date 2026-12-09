@@ -103,7 +103,7 @@ def test_week_locks_after_the_deadline(e2e_org, make_week, open_as, clock):
 
 
 def test_weekly_grid_in_the_browser(e2e_org, make_week, open_as):
-    """T-167: E2E grid: add rows, two slots by keyboard, live totals, saved by itself, narrow."""
+    """T-167: E2E grid: add rows, two slots by keyboard, live totals, saved by itself, phone."""
     page = open_as(e2e_org.dev1)
     page.goto(week_url(THIS_WEEK))
     add_row(page, "Project work", "I-001 Customer Portal")
@@ -155,9 +155,13 @@ def test_weekly_grid_in_the_browser(e2e_org, make_week, open_as):
     assert TimeEntry.objects.count() == 3
 
     page.set_viewport_size({"width": 390, "height": 844})
+    # Since Change 15 a phone shows one day at a time (D-186, T-337); the page never scrolls
+    # sideways. Without the script the table itself scrolls, with the first column fixed:
+    expect(page.locator("[data-role=day-nav]")).to_be_visible()
+    assert page.evaluate("() => { scrollTo(5000, 0); return scrollX; }") == 0  # the page doesn't
+    page.evaluate("document.querySelector('[data-week-grid]').classList.remove('is-day-view')")
     scroller = page.locator(".grid-scroll")
     assert scroller.evaluate("e => e.scrollWidth > e.clientWidth")  # the grid scrolls sideways
-    assert page.evaluate("() => { scrollTo(5000, 0); return scrollX; }") == 0  # the page doesn't
     first = page.locator("#entries tbody th.grid-label").first
     scroller.evaluate("e => e.scrollLeft = 300")
     assert first.evaluate("e => getComputedStyle(e).position") == "sticky"

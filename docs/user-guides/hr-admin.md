@@ -92,3 +92,7 @@ chose in the app (your name at the top right → Theme); it has no theme button 
 Timesheets, period approvals, change requests, payroll records and the **audit log** can be
 looked at in Admin but not changed there. Timesheets change only through the app's own pages
 (change requests and Approvals), so every rule and audit row applies.
+
+## Search (⌘K or Ctrl+K)
+
+As an admin, the search (**⌘K** / **Ctrl+K**, or the **Search** button at the top) finds every employee by name or Employee ID and opens their Team page; it also finds pages, your own weeks and projects.

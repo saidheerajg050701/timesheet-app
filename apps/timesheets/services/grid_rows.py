@@ -1,19 +1,22 @@
-"""Change or delete a whole row of the weekly grid (Change 7, D-129, D-130).
+"""Change or delete a whole row of the weekly grid (Change 7, D-129, D-130); add last week's
+rows to an empty week and copy one day's time to the other weekdays (Change 15, D-183, D-184).
 
 These work on the week as typed (the posted EntryRow slots and grid-row keys) and return it
 changed. Nothing is saved here: Save draft / Submit (save_week) and Edit directly
 (edit_directly) still check every entry rule and write the audit row when the week is saved.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 
 from apps.projects.models import Project, Task
 from apps.projects.services.tasks import task_problem
 from apps.timesheets.forms import CATEGORY_GROUPS, split_row_key
-from apps.timesheets.models import TimeEntry
-from apps.timesheets.services.validation import CATEGORY_LABELS
+from apps.timesheets.models import TimeEntry, Timesheet
+from apps.timesheets.services.calendar import week_days, working_days
+from apps.timesheets.services.validation import CATEGORY_LABELS, validate_entries
 
 
 @dataclass
@@ -23,6 +26,8 @@ class RowResult:
     slots: int  # filled slots moved or removed
     merged: bool = False  # the target row was already in the grid
     target: tuple = ()  # the row the slots moved to
+    filled: list = field(default_factory=list)  # fill across: the days that got the time
+    skipped: list = field(default_factory=list)  # fill across: (day, why); copy: rows left out
 
 
 def split_key(text):
@@ -100,3 +105,100 @@ def delete_row(rows, keys, source):
     removed = {r.index for r in _slots(rows, source)}
     kept = [r for r in rows if r.index not in removed]
     return RowResult(kept, [k for k in keys if k != source], len(removed))
+
+
+# --- copy last week's rows (Change 15, D-183) -------------------------------------------
+
+
+def rows_from_week(employee, week_start):
+    """(rows, left out): the grid rows of the week before `week_start` that can be rows again
+    — an active project with one of its allowed, active tasks, or a category (target_problem,
+    the "+ Add row" rule) — and the ones that can't. Rows only: never hours."""
+    sheet = Timesheet.objects.filter(
+        employee=employee, week_start=week_start - timedelta(weeks=1)
+    ).first()
+    if sheet is None:
+        return [], []
+    found = []
+    for entry in sheet.entries.select_related("task").order_by("work_date", "start_time", "pk"):
+        task = entry.task.code if entry.task else ""
+        key = normalized(entry.category, str(entry.project_id or ""), task)
+        if key not in found:
+            found.append(key)
+    rows = [key for key in found if not target_problem(*key)]
+    return rows, [key for key in found if key not in rows]
+
+
+def copy_last_week(rows, keys, employee, week_start):
+    """Last week's rows as empty rows of this week as typed. Only for a week with no rows yet,
+    so nothing typed is ever replaced."""
+    if keys or any(not row.is_blank for row in rows):
+        raise ValidationError("Copy last week's rows is for a week that has no rows yet.")
+    copied, left_out = rows_from_week(employee, week_start)
+    if not copied and not left_out:
+        raise ValidationError("Last week has no rows to copy.")
+    return RowResult(rows, copied, 0, skipped=left_out)
+
+
+# --- fill across: one day's time to the other weekdays (Change 15, D-184) ----------------
+
+CLASHES = (
+    ("overlap", "it would overlap other time that day"),
+    ("more than 24 hours", "the day would have more than 24 hours"),
+    ("not employed", "not employed that day"),
+)
+
+
+def _why_not(messages):
+    """A short reason from validate_entries' messages about one day."""
+    for needle, reason in CLASHES:
+        if any(needle in message for message in messages):
+            return reason
+    return "it would break a rule that day"
+
+
+def fill_across(rows, entries, keys, source, day, employee, week_start):
+    """Copy the slots of row `source` on `day` (ISO date) to the week's other weekdays,
+    Monday–Friday, as typed. A day is skipped when the row already has time there, or when
+    the copy would break an entry rule on that day — checked with validate_entries, the
+    rule used when saving, on that day's entries with and without the copy.
+
+    `entries` are the EntryData parse_entries read from `rows`. Nothing is saved here.
+    """
+    if day not in {d.isoformat() for d in week_days(week_start)}:
+        raise ValidationError("Choose a day of this week.")
+    mine = _slots(rows, source)
+    slots = [row for row in mine if row.work_date == day]
+    if not slots:
+        raise ValidationError("Enter this day's time first, then copy it to the other weekdays.")
+
+    def in_row(entry):
+        project = str(entry.project.pk) if entry.project else ""
+        task = entry.task.code if entry.task else ""
+        return normalized(entry.category, project, task) == source
+
+    typed = [e for e in entries if in_row(e) and e.work_date.isoformat() == day]
+    if len(typed) != len(slots):  # a slot of this day couldn't be read (a bad time, …)
+        raise ValidationError("Fix this day's time first: it has a problem.")
+    index = max((row.index for row in rows), default=-1) + 1
+    result = RowResult(rows, keys, 0, target=source)
+    for other in working_days(week_start):
+        iso = other.isoformat()
+        if iso == day:
+            continue
+        if any(row.work_date == iso for row in mine):
+            result.skipped.append((other, "this row already has time"))
+            continue
+        there = [e for e in entries if e.work_date == other]
+        before = validate_entries(employee, week_start, there)
+        copies = [replace(entry, work_date=other) for entry in typed]
+        new = [m for m in validate_entries(employee, week_start, there + copies) if m not in before]
+        if new:
+            result.skipped.append((other, _why_not(new)))
+            continue
+        for slot in slots:
+            rows.append(replace(slot, index=index, work_date=iso))
+            index += 1
+        result.filled.append(other)
+        result.slots += len(slots)
+    return result

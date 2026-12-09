@@ -34,7 +34,23 @@ def cell(page, row, day):
     return page.get_by_role("button", name=re.compile(f"^{name}"))
 
 
+def show_day(page, day):
+    """On a phone the grid shows one day at a time (D-186): step to `day` with the day bar,
+    as a person would. Does nothing on a wide screen."""
+    bar = page.locator("[data-role=day-nav]").first
+    if not bar.is_visible():
+        return
+    wanted = (day.weekday() + 1) % 7  # columns run Sunday (0) to Saturday (6)
+    table = page.locator("table.week-grid").first
+    for _ in range(7):
+        shown = int(table.get_attribute("data-day-shown"))
+        if shown == wanted:
+            return
+        bar.get_by_role("button", name="Next day" if shown < wanted else "Previous day").click()
+
+
 def open_cell(page, row, day):
+    show_day(page, day)
     cell(page, row, day).click()
     panel = page.locator("dialog[open]")
     expect(panel).to_be_visible()

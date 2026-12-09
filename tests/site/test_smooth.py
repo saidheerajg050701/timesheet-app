@@ -3,6 +3,7 @@ load normally is not; every page script starts through TS.onPage; motion comes f
 and stops for reduced motion; the keyboard shortcuts dialog."""
 
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,8 @@ APP_JS = (ROOT / "static" / "js" / "app.js").read_text()
 PAGE_SCRIPTS = sorted(ROOT.glob("apps/*/static/*/*.js"))
 # A link or form whose answer is a file, the Admin, or the login page: never boosted.
 FILE_LINK = re.compile(r"csv|xlsx|excel|\sdownload[\s>]", re.I)
+
+THIS_WEEK = date(2026, 10, 18)  # fixed_now's week
 
 pytestmark = pytest.mark.django_db(databases=["default", "payroll"])
 
@@ -167,3 +170,41 @@ def test_motion_tokens_reduced_motion_and_the_shortcuts_dialog(org, login_as, cl
     assert "js/keyboard.js" in html
     client.logout()  # visitors have no shortcuts to show
     assert 'id="shortcuts"' not in client.get(reverse("login")).content.decode()
+
+
+def test_palette_and_phone_day_view_are_part_of_every_page(org, login_as, client, fixed_now):
+    """T-333: every logged-in page has the command palette (dialog, Search button, its script)
+    and names it in the Keyboard shortcuts; it mentions people only to those it finds people
+    for; visitors have none. The weekly grid carries the phone's day bar, hidden until the
+    script shows it, and the one-day view only hides columns — below 576 px, with no change to
+    the form (D-185, D-186)."""
+    html = login_as(org.dev1).get(reverse("timesheet_week", args=[THIS_WEEK])).content.decode()
+    palette = html.split('<dialog class="cell-dialog palette" id="palette"')[1].split("</dialog>")[
+        0
+    ]
+    assert f'data-search-url="{reverse("search")}"' in palette
+    assert 'role="combobox"' in palette and 'id="palette-results" role="listbox"' in palette
+    assert "data-palette-open" in html and "js/palette.js" in html
+    assert "people" not in palette  # an employee finds no people
+    shortcuts = html.split('id="shortcuts"')[1].split("</dialog>")[0]
+    assert "<kbd>⌘K</kbd>" in shortcuts and "Search pages, your weeks, projects</dd>" in shortcuts
+    for person in (org.manager, org.hr, org.payroll):
+        page = login_as(person).get(reverse("home")).content.decode()
+        assert "Search pages, your weeks, projects, people…" in page, person
+    client.logout()
+    assert 'id="palette"' not in client.get(reverse("login")).content.decode()
+
+    bar = html.split('data-role="day-nav"')[1].split("</div>")[0]
+    assert html.count('data-role="day-nav" hidden') == 1  # hidden without the script
+    assert 'data-grid-action="day-prev"' in bar and 'aria-label="Previous day"' in bar
+    whole_bar = html.split('data-role="day-nav"')[1].split('class="table-responsive')[0]
+    for part in ('aria-label="Next day"', 'data-role="day-name"', 'data-role="day-nav-total"'):
+        assert part in whole_bar, part
+    grid = (ROOT / "apps/timesheets/static/timesheets/grid.js").read_text()
+    assert 'window.matchMedia("(max-width: 575.98px)")' in grid
+    view = THEME.split("The phone's one-day view")[1].split("/* ---- Motion")[0]
+    hidden = ".is-day-view .week-grid :is(th.grid-day, td.grid-cell, td.grid-day-total)"
+    assert hidden + " { display: none; }" in view
+    for day in range(7):  # day n is the table's column n + 2
+        assert f'[data-day-shown="{day}"] tr > :nth-child({day + 2})' in view
+    assert "name=" not in view and "disabled" not in view  # nothing leaves the form

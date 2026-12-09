@@ -1,12 +1,12 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-327)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-337)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
-**Latest full run** (`bash scripts/test_all.sh`, December 8, 2026, after Change 15 Part A):
-**410 tests, all passing** — 371 unit + integration, 39 browser (e2e); parametrised cases
-counted separately. Coverage of unit + integration tests: **98.40 %** (the script fails below
-80 %). The 323 catalogued tests are the ones with an ID; the rest are small helper checks
+**Latest full run** (`bash scripts/test_all.sh`, December 8, 2026, after Change 15 Part B):
+**420 tests, all passing** — 377 unit + integration, 43 browser (e2e); parametrised cases
+counted separately. Coverage of unit + integration tests: **98.43 %** (the script fails below
+80 %). The 333 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -68,6 +68,7 @@ tests/
       test_admin_edit.py  # audited edits, read-only/no delete, deactivate, password reset, 403s (T-133–T-141, T-144, T-145)
       test_auth_views.py
       test_import_employees.py
+      test_palette.py     # Change 15: the command palette finds only what a person may open; every result opens (T-331, T-332)
       test_seed_demo.py
   timesheets/
     unit/
@@ -84,6 +85,7 @@ tests/
       test_timesheet_flow.py
       test_ui_additions.py # Change 14: today's column and week tiles, Approvals counts and filter tags, "Waiting for you" (T-301–T-304)
       test_autosave.py    # Change 15: the grid saving itself — Save draft's checks, never a submit, refused weeks, audit rows, no email (T-312–T-314)
+      test_grid_helpers.py # Change 15: copy last week's rows, fill across — rules and the week editors (T-328–T-330)
   payroll/
     unit/
       test_payroll_split.py
@@ -132,7 +134,7 @@ tests/
     test_ui_theme.py      # theme stylesheet, one status badge component, WCAG AA contrast (T-157–T-159)
     test_email_setup.py   # the launchd schedule, .env.example email settings, Makefile (T-294)
     test_design_system.py # Change 14: sidebar per role, style guide, tokens and dark contrast, vendored font and icons, toasts, one page width, filter bar, Admin / 500 / emails (T-296–T-300, T-308–T-310)
-    test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog (T-315–T-317)
+    test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
     helpers.py             # shared helpers: addresses, grid cells and dialogs, project search, row menus, downloads
@@ -146,6 +148,7 @@ tests/
     test_layout.py         # theme remembered, sidebar collapse and phone menu, Approvals filter tabs, one page width and the filter bar (T-305–T-307, T-311)
     test_smooth.py         # Change 15: pages without a reload, Back / Forward, forms and downloads, autosave, unsaved changes, keyboard, reduced motion (T-318–T-322)
     test_safety_nets.py    # Change 15: expired login (link, button, Back, autosave, row action, day summary), 404 / 500, "Leave without saving?" after a failed autosave and on Back (T-323–T-327)
+    test_helpers_and_palette.py # Change 15: copy last week's rows, fill across, the command palette, the phone day view (T-334–T-337)
 ```
 
 ## Speed and screenshots
@@ -172,8 +175,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-328**, …): its docstring starts with the ID, e.g.
-  `"""T-328: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-338**, …): its docstring starts with the ID, e.g.
+  `"""T-338: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -512,10 +515,22 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-325"></a>T-325 | E2E | Not found and server errors without a reload | A link to a page that doesn't exist shows "Page not found" inside the layout without a reload; a link whose page fails on the server (500) opens the real error page; a button whose save fails on the server leaves the page as it is and says so (D-179). | [`e2e/test_safety_nets.py`](../tests/e2e/test_safety_nets.py) `test_not_found_and_server_errors_without_a_reload` | ✅ Pass |
 | <a id="t-326"></a>T-326 | E2E | Leaving my own week after a failed autosave | When the autosave has failed, leaving by a link or by Back first tries to save again and then asks "Leave without saving?": staying keeps the page, its address and what was typed; leaving discards it. When the autosave works, Back saves and asks nothing (D-179, D-181). | [`e2e/test_safety_nets.py`](../tests/e2e/test_safety_nets.py) `test_leaving_my_own_week_after_a_failed_autosave` | ✅ Pass |
 | <a id="t-327"></a>T-327 | E2E | Back on a manager's edit asks first | On a manager's edit of an employee's week, the browser's Back with changes typed asks first: staying keeps the page, its address and what was typed; leaving goes back; nothing is saved either way (D-179). | [`e2e/test_safety_nets.py`](../tests/e2e/test_safety_nets.py) `test_back_on_a_managers_edit_asks_first` | ✅ Pass |
+| <a id="t-328"></a>T-328 | Timesheets | Copy last week's rows | Adds last week's rows — project + task and categories — to a week that has no rows, without any hours; a project that is no longer active is left out and named; nothing is saved; offered only on the employee's own editable week while it has no rows and last week has some, refused once the week has rows, and not available in a manager's edit (D-183). | [`timesheets/integration/test_grid_helpers.py`](../tests/timesheets/integration/test_grid_helpers.py) `test_copy_last_weeks_rows` | ✅ Pass |
+| <a id="t-329"></a>T-329 | Timesheets | Fill across: the rules | Copies one day's slots of a row — times, hours and reasons — to the week's other weekdays, Monday to Friday only (also from a Saturday), as typed. A day is skipped when the row already has time there, when the copy would overlap other time, push the day over 24 hours, fall on a day the person isn't employed or break another entry rule (`validate_entries` decides); it needs time on the source day, and a day whose time can't be read is refused (D-184). | [`timesheets/integration/test_grid_helpers.py`](../tests/timesheets/integration/test_grid_helpers.py) `test_fill_across_rules` | ✅ Pass |
+| <a id="t-330"></a>T-330 | Timesheets | Fill across in the week editors | The "fill" row action re-draws the grid with the day's time copied and says which days were filled and skipped; nothing is saved by it; an empty day is refused; a week that can't be changed is refused (403); in a manager's edit it works the same, by the employment dates of the employee whose week it is (D-184). | [`timesheets/integration/test_grid_helpers.py`](../tests/timesheets/integration/test_grid_helpers.py) `test_fill_across_in_the_week_editors` | ✅ Pass |
+| <a id="t-331"></a>T-331 | Search | The palette finds only what a person may open | The palette's pages are exactly the person's sidebar plus Profile; it finds their own recent weeks and projects by I-code or name; people only for those who may open a page about them — a manager their reporting tree (direct and indirect), an admin everyone, payroll everyone through the pay register, a payroll manager both — never the viewer, never anyone for an employee, and never pay; projects and people need two letters (D-185). | [`directory/integration/test_palette.py`](../tests/directory/integration/test_palette.py) `test_palette_finds_only_what_a_person_may_open` | ✅ Pass |
+| <a id="t-332"></a>T-332 | Search | Every palette result opens for the person who found it | Every link the palette shows — for an employee, a manager, a director, HR, payroll and a payroll manager, over ten searches — opens (200) for that person. The search needs a login, is GET only, shows "Nothing found" without leaking a name, and marks the Admin link as a whole-page load (D-185). | [`directory/integration/test_palette.py`](../tests/directory/integration/test_palette.py) `test_every_palette_result_opens_for_the_person_who_found_it` | ✅ Pass |
+| <a id="t-333"></a>T-333 | Layout | Palette and phone day bar on the page | Every logged-in page has the command palette (dialog, Search button, script) and names it in Keyboard shortcuts; it mentions people only to those it finds people for; visitors have none. The weekly grid carries the phone's day bar, hidden until the script shows it, and the one-day view only hides columns (D-185, D-186). | [`site/test_smooth.py`](../tests/site/test_smooth.py) `test_palette_and_phone_day_view_are_part_of_every_page` | ✅ Pass |
+| <a id="t-334"></a>T-334 | E2E | Copy last week's rows in the browser | On an empty week the button adds last week's rows with every day empty and says so; nothing is saved until time is entered, then the week saves itself; the button is gone once the week has rows. With the login expired it leads to the login page and back to the week, never showing the login page in the grid (D-183). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_copy_last_weeks_rows_in_the_browser` | ✅ Pass |
+| <a id="t-335"></a>T-335 | E2E | Fill across in the browser | "Copy to other weekdays" in a day's box copies its time to Monday–Friday, skips the day where it would overlap and says which; the week then saves itself (as a draft); an empty day says to enter time first. In a manager's edit the same button works and nothing is saved until the manager saves (D-184). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_fill_across_in_the_browser` | ✅ Pass |
+| <a id="t-336"></a>T-336 | E2E | Command palette in the browser | Ctrl/⌘+K or the Search button opens the palette; typing finds pages, weeks, projects and — for a manager — their people; Up / Down and Enter open a result without a reload; Esc closes it; it doesn't open over another dialog; an employee finds no people. Opening a result from a manager's edit with unsaved changes asks first, and with the login expired the palette leads to the login page (D-185). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_command_palette_in_the_browser` | ✅ Pass |
+| <a id="t-337"></a>T-337 | E2E | Phone day view | At phone width the grid shows one day at a time — today in the current week — with previous / next day and the week total always in view; neither the page nor the grid scrolls sideways; a day filled in there saves like any other (the hidden days untouched) and the total follows; Left / Right change the day; a read-only week starts on Monday; on a wide screen every day shows again (D-186). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_phone_day_view` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 
 Some changes updated existing tests without changing a rule; these notes say what changed.
+
+*Change 15 Part B, existing tests updated:* T-167's phone part used to check that the grid scrolls sideways at 390 px; a phone now shows one day at a time (D-186, T-337), so it checks the day bar and that the page doesn't scroll sideways, and keeps the old check for the table without the script's day view. The browser helper `open_cell` steps to the wanted day with the day bar when the screen is a phone (T-202 and T-244's phone runs use it).
 
 *Change 15 Part A, existing tests updated:* T-167 used to check that leaving the week with unsaved changes asks first and saves nothing; the week now saves itself (D-181), so it checks that leaving asks nothing and the hours are saved, and that Save draft still works — the question for pages that don't save themselves is the new T-321. T-306 waits for the sidebar's width to arrive (it glides now, D-180). The grid's browser tests that press Save draft now wait for its "Draft saved." message before reading the database: the status may already be Draft from an autosave, so it no longer shows that the button's save has finished. T-302's page check is unchanged, but `approvals.js` is now loaded by `base.html` (D-179).
 

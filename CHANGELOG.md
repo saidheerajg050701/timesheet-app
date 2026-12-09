@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.5 | [Change 15 (UI-2) – Smooth interactions, Part A](#45--change-15-ui-2--smooth-interactions-part-a) | not committed yet | 2026-12-08 |
+| 4.6 | [Change 15 (UI-2) – Smooth interactions, Part B](#46--change-15-ui-2--smooth-interactions-part-b) | not committed yet | 2026-12-08 |
+| 4.5 | [Change 15 (UI-2) – Smooth interactions, Part A](#45--change-15-ui-2--smooth-interactions-part-a) | `5435b29` | 2026-12-08 |
 | 4.4 | [Change 14 (UI-1) – New visual design, Part B](#44--change-14-ui-1--new-visual-design-part-b) | `0b311e9` | 2026-12-07 |
 | 4.3 | [Change 14 (UI-1) – New visual design, Part A](#43--change-14-ui-1--new-visual-design-part-a) | `4bb6c6f` | 2026-12-07 |
 | 4.2 | [Change 13 – Email notifications](#42--change-13--email-notifications) | `d4cb9ab` | 2026-11-03 |
@@ -30,6 +31,29 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.6 – Change 15 (UI-2) – Smooth interactions, Part B
+
+Four helpers on top of Part A, with no change to deadlines, statuses, approvals, permissions,
+payroll, numbers, downloads, emails or URLs (T-328 … T-337). No new library, no migration.
+- **Copy last week's rows** ([D-183](docs/decisions/D-183-change-15-copy-last-weeks-rows.md)): on an
+  empty week, one button adds last week's rows (project + task, categories) — never hours;
+  rows that can't be booked any more are left out and named.
+- **Fill across** ([D-184](docs/decisions/D-184-change-15-fill-across-the-weekdays.md)): "Copy to other
+  weekdays" in a day's box copies its time to Monday–Friday, skipping a day when the row
+  already has time there or the copy would break a rule that day (the saving rule decides),
+  and says which days were filled and skipped. Works in a manager's edit too.
+- **Command palette** ([D-185](docs/decisions/D-185-change-15-command-palette.md)): ⌘K / Ctrl+K or the
+  Search button finds pages, your weeks, projects and — managers their tree, admins everyone,
+  payroll through the pay register — people. It only links to pages the person may already
+  open; a test opens every result for every role.
+- **Phone day view** ([D-186](docs/decisions/D-186-change-15-phone-day-view.md)): below 576 px the weekly
+  grid shows one day at a time with previous / next day and the week total always in view;
+  the same fields and rules.
+- **Part A's safety nets apply to all four:** the unsaved-changes question, the login page
+  when the login has expired, and the autosave rules. One more hole closed: a click or Back
+  while a save is still on its way is no longer taken for "saved".
+- Both row helpers only change the week as typed; nothing is saved until the week is saved.
 
 ## 4.5 – Change 15 (UI-2) – Smooth interactions, Part A
 

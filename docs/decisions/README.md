@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-183, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-187, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-182).
+and the guide write it (D-01 … D-186).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -120,7 +120,7 @@ and the guide write it (D-01 … D-182).
 | [D-107](D-107-cells-and-slots.md) | Cells and slots | Grid | Change 2 – Weekly grid | Updated later |
 | [D-108](D-108-errors-on-the-right-cell.md) | Errors on the right cell | Grid | Change 2 – Weekly grid | Accepted |
 | [D-109](D-109-one-grid-component.md) | One grid component | Grid | Change 2 – Weekly grid | Accepted |
-| [D-110](D-110-comfort-and-accessibility.md) | Comfort and accessibility | Grid | Change 2 – Weekly grid | Accepted |
+| [D-110](D-110-comfort-and-accessibility.md) | Comfort and accessibility | Grid | Change 2 – Weekly grid | Updated later |
 | [D-111](D-111-weeks-run-sunday-saturday.md) | Change 3 – weeks run Sunday → Saturday | Calendar | Change 3 – Sunday-to-Saturday week | Accepted |
 | [D-112](D-112-the-deadline-stays-saturday-12-00-noon.md) | The deadline stays Saturday 12:00 noon company time, now the last day of the week… | Calendar | Change 3 – Sunday-to-Saturday week | Accepted |
 | [D-113](D-113-pay-periods.md) | Pay periods | Calendar | Change 3 – Sunday-to-Saturday week | Accepted |
@@ -193,3 +193,7 @@ and the guide write it (D-01 … D-182).
 | [D-180](D-180-change-15-motion-tokens-and-transitions.md) | Change 15 – motion tokens and gentle transitions | UI | Change 15 – Smooth interactions | Accepted |
 | [D-181](D-181-change-15-autosave-on-the-weekly-grid.md) | Change 15 – autosave on the weekly grid | Timesheets | Change 15 – Smooth interactions | Accepted |
 | [D-182](D-182-change-15-keyboard-in-the-grid-and-shortcuts-help.md) | Change 15 – keyboard in the grid and the shortcuts dialog | UI | Change 15 – Smooth interactions | Accepted |
+| [D-183](D-183-change-15-copy-last-weeks-rows.md) | Change 15 – copy last week's rows | Timesheets | Change 15 – Smooth interactions | Accepted |
+| [D-184](D-184-change-15-fill-across-the-weekdays.md) | Change 15 – fill across: one day's time to the other weekdays | Timesheets | Change 15 – Smooth interactions | Accepted |
+| [D-185](D-185-change-15-command-palette.md) | Change 15 – command palette (⌘K / Ctrl+K) | UI | Change 15 – Smooth interactions | Accepted |
+| [D-186](D-186-change-15-phone-day-view.md) | Change 15 – phone day view of the weekly grid | UI | Change 15 – Smooth interactions | Accepted |

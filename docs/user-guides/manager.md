@@ -55,7 +55,9 @@ from the people you approve. Open one and choose:
 - **Edit directly** — change the week yourself with the same rules as the timesheet page; the
   week ends **submitted**. Unlike an employee's own week, your edit of someone's week **never
   saves itself**: nothing changes until you press the save button, and the page asks before you
-  leave it with changes that are not saved (by a link or by the browser's Back button). The same goes for **Edit** on the Approvals page.
+  leave it with changes that are not saved (by a link or by the browser's Back button).
+  **Copy to other weekdays** in a day's box works here too (Monday–Friday, skipping days
+  that would clash); it is saved only when you save. The same goes for **Edit** on the Approvals page.
 
 Every step is in the audit log. Changing a week of an **approved** period puts that period back
 to pending (approve it again) and supersedes its payroll record; if it was already paid, payroll
@@ -116,3 +118,9 @@ project's budget.
   employee** (hourly rate used and cost). You never see anyone's salary or pay history.
 - **Rate missing:** hours of someone with no pay record for those days are listed, not costed.
 - Downloads: **Costs Excel / CSV** and **Hours Excel / CSV**; each is audited.
+
+## Search (⌘K or Ctrl+K)
+
+Press **⌘K** or **Ctrl+K** (or the **Search** button at the top) and type a name or an
+Employee ID to open the Team page of someone in your reporting tree, or a page, one of your
+own weeks or a project. People outside your tree are not found.

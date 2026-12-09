@@ -21,7 +21,9 @@
         {% if grid.editable %}
           <div class="grid-slots" data-role="slots">{% for slot in cell.slots %}{% include "timesheets/_grid_slot.html" %}{% endfor %}</div>
           <template data-role="slot-template">{% include "timesheets/_grid_slot.html" with slot=grid.template_slot %}</template>
+          <p class="invalid-feedback d-block" data-role="row-error" role="alert" hidden></p>
           <div class="cell-dialog-actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary me-auto" data-grid-action="fill-across" title="Copies this day's time to Monday–Friday, skipping days that already have time">Copy to other weekdays</button>
             <button type="button" class="btn btn-sm btn-outline-primary" data-grid-action="add-slot">+ Add another {% if row.kind == "leave" %}leave entry{% else %}time slot{% endif %}</button>
             <button type="button" class="btn btn-sm btn-primary" data-grid-action="close">Done</button>
           </div>

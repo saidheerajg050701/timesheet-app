@@ -10,9 +10,9 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 1. **One change at a time.** Describe the change; it gets a name (Change 15, Refactor R4, …).
 2. **Plan first.** Before any code: explain how the app works today in that area, ask the open
    questions, and agree the plan. Rules that are unclear are asked about, never guessed.
-3. **Record the decisions.** Every new rule is a decision with the next number (**D-183**, …):
+3. **Record the decisions.** Every new rule is a decision with the next number (**D-187**, …):
    a new file in [docs/decisions/](docs/decisions/README.md) (copy the shape of the latest one;
-   file name padded, e.g. `D-183-short-title.md`) and a row in the index. A decision that changes
+   file name padded, e.g. `D-187-short-title.md`) and a row in the index. A decision that changes
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
@@ -62,6 +62,14 @@ How changes are made to the Employee Timesheet App. This is a private project (s
   `hx-boost="false"`. Every URL must still answer with a whole page.
 - **Motion** (D-180): durations and the curve are tokens (`--ts-motion-fast / base / slow`,
   `--ts-ease`); animate things on the way in only; reduced motion must switch it off.
+- **Grid helpers** (D-183, D-184): Copy last week's rows and Fill across are row actions in
+  `apps/timesheets/services/grid_rows.py`; they only rewrite the week as typed and never save.
+  Fill across decides "would it clash?" with `validation.validate_entries`, never its own rule.
+- **Command palette** (D-185): results come only from `apps/directory/services/palette.py`,
+  built on `permissions.py`; a new kind of result must link to an existing page the person
+  may open, and T-332 must still open every result for every role.
+- **Phone day view** (D-186): only hides columns (CSS + `grid.js`); never remove a day's
+  fields from the form.
 - **Autosave** (D-181): only `weeks.autosave_week` (which calls `save_week`); only on the
   employee's own editable week; never on a manager's edit; never a submit.
 - **Front end:** Django templates, Bootstrap 5, HTMX and Chart.js from `static/vendor/`; no

@@ -68,6 +68,15 @@ def answering(browser, live_server, employee, *answers):
     return context, page, asked
 
 
+def wait_for_question(page, asked, count):
+    """Until the page has asked `count` questions (a week that saves itself tries first)."""
+    for _ in range(100):
+        if len(asked) >= count:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"asked {len(asked)} question(s), expected {count}")
+
+
 def test_expired_login_on_a_link_a_button_and_back(e2e_org, open_as):
     """T-323: E2E with the login expired, a sidebar link, a form button and the browser's Back
     each land on the real login page (a whole page, no sidebar, nothing half-drawn), and
@@ -227,10 +236,12 @@ def test_leaving_my_own_week_after_a_failed_autosave(e2e_org, browser, live_serv
     expect(page.locator("#autosave-note")).to_contain_text("Could not save")
 
     menu(page, "Dashboard").click()  # a link — stay
+    wait_for_question(page, asked, 1)
     expect(cell(page, PORTAL, MONDAY)).to_contain_text("3.00")
     expect(page).to_have_url(re.compile(re.escape(week_url(THIS_WEEK)) + "$"))
 
     page.go_back()  # Back — stay
+    wait_for_question(page, asked, 2)
     expect(page).to_have_url(re.compile(re.escape(week_url(THIS_WEEK)) + "$"))
     expect(page.get_by_role("heading", level=1)).to_contain_text("Week of Sunday, Oct 18, 2026")
     expect(cell(page, PORTAL, MONDAY)).to_contain_text("3.00")

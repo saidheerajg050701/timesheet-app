@@ -64,8 +64,68 @@
       + (button.getAttribute("aria-invalid") === "true" ? ", has errors" : ""));
   }
 
+  // --- phone: one day at a time (Change 15, D-186) ---------------------------------------
+  // Below 576 px the grid shows the label, one day and the row total; the bar above it has
+  // previous / next day and the week total. Only what is shown changes: every day's fields
+  // stay in the form, so saving, autosave and every rule work exactly as on a wide screen.
+  // Without this script the table scrolls sideways, as before.
+  var PHONE = window.matchMedia("(max-width: 575.98px)");
+  var keptDay = {}; // table id → the day shown, kept when the server re-draws the grid
+  var keptFor = window.location.pathname; // … and after Save draft, while it is the same page
+
+  function showDay(grid, day) {
+    var table = grid.querySelector("table.week-grid");
+    var nav = grid.querySelector("[data-role=day-nav]");
+    day = Math.max(0, Math.min(6, day));
+    keptDay[table.id] = day;
+    table.dataset.dayShown = String(day);
+    var head = table.querySelectorAll("thead th.grid-day")[day];
+    nav.querySelector("[data-role=day-name]").textContent =
+      head.querySelector(".grid-dayname").firstChild.textContent.trim() + ", "
+      + head.querySelector(".grid-date").textContent.trim()
+      + (head.classList.contains("is-today") ? " · Today" : "");
+    nav.querySelector("[data-grid-action=day-prev]").disabled = day === 0;
+    nav.querySelector("[data-grid-action=day-next]").disabled = day === 6;
+  }
+
+  function dayView(grid) {
+    var nav = grid.querySelector("[data-role=day-nav]");
+    if (!nav) return;
+    var table = grid.querySelector("table.week-grid");
+    var on = PHONE.matches;
+    grid.classList.toggle("is-day-view", on);
+    nav.hidden = !on;
+    nav.querySelector("[data-role=day-nav-total]").textContent =
+      table.querySelector("[data-role=week-total]").textContent;
+    if (!on) {
+      delete table.dataset.dayShown;
+      return;
+    }
+    var day = keptDay[table.id];
+    if (day === undefined) day = table.dataset.today !== undefined ? Number(table.dataset.today) : 1; // today, else Monday
+    showDay(grid, day);
+  }
+
+  function showDayOf(element) {
+    // Make sure the day this cell (or its dialog) belongs to is the one shown.
+    var cell = element.closest("td.grid-cell");
+    var grid = element.closest("[data-week-grid]");
+    if (!cell || !grid || !grid.classList.contains("is-day-view")) return;
+    showDay(grid, Array.from(cell.parentElement.querySelectorAll("td.grid-cell")).indexOf(cell));
+  }
+
+  function allGrids(work) {
+    document.querySelectorAll("[data-week-grid]").forEach(work);
+  }
+  if (PHONE.addEventListener) PHONE.addEventListener("change", function () { allGrids(dayView); });
+
   // --- totals -------------------------------------------------------------------------
   function refresh(grid) {
+    refreshTotals(grid);
+    dayView(grid); // also copies the week total into the phone's day bar
+  }
+
+  function refreshTotals(grid) {
     var dayTotals = [0, 0, 0, 0, 0, 0, 0];
     grid.querySelectorAll("tbody tr.grid-row").forEach(function (row) {
       var rowTotal = 0;
@@ -111,7 +171,6 @@
   // Save draft and Submit stay, and are all there is when this script doesn't run.
   var saveTimer = null;
   var saving = null; // the save that is on its way, if any
-  var saveAgain = false;
 
   function autosaveForm() {
     return document.querySelector("form[data-autosave-url]");
@@ -139,12 +198,12 @@
     // Resolves to true when nothing is left unsaved.
     clearTimeout(saveTimer);
     var form = autosaveForm();
-    if (!form || !dirty) return Promise.resolve(true);
+    if (!form) return Promise.resolve(true);
+    // One save at a time: after the one on its way, whatever is still unsaved (it failed, or
+    // more was typed meanwhile) is saved next.
+    if (saving) return saving.then(function () { return dirty ? autosave() : true; });
+    if (!dirty) return Promise.resolve(true);
     if (dialogOpen()) return Promise.resolve(false);
-    if (saving) {
-      saveAgain = true;
-      return saving.then(function () { return !dirty; });
-    }
     saveNote("saving", "Saving…");
     dirty = false; // whatever is typed from now on is a new change
     saving = fetch(form.dataset.autosaveUrl, {
@@ -179,10 +238,6 @@
       return false;
     }).then(function (ok) {
       saving = null;
-      if (saveAgain) {
-        saveAgain = false;
-        scheduleSave();
-      }
       return ok;
     });
     return saving;
@@ -201,7 +256,7 @@
       saving.then(function () { event.detail.issueRequest(true); });
       return;
     }
-    if (!dirty) return;
+    if (!dirty && !saving) return; // a save still on its way isn't "saved" yet
     event.preventDefault();
     function leave() {
       dirty = false;
@@ -223,7 +278,7 @@
   // that saves itself is saved first. Leaving after all goes back to where the browser was
   // heading. Registered before HTMX's own listener, so it runs first.
   window.addEventListener("popstate", function (event) {
-    if (!dirty || window.TS.leaving) return;
+    if ((!dirty && !saving) || window.TS.leaving) return;
     if (!autosaveForm()) {
       if (window.confirm(LEAVE)) {
         dirty = false; // HTMX carries on to that page
@@ -273,6 +328,7 @@
   // --- dialogs ------------------------------------------------------------------------
   function open(dialog, from) {
     opener = from || null;
+    showDayOf(dialog); // a dialog inside a hidden day couldn't be shown (the phone's day view)
     if (!dialog.open) dialog.showModal();
     var slots = dialog.querySelector("[data-role=slots]");
     var row = dialog.closest("tr.grid-row");
@@ -417,31 +473,44 @@
     note.hidden = !note.textContent;
   }
 
-  function rowAction(row, values, focusKey) {
-    // Post the week as typed; the server returns the whole grid with the row changed.
-    var grid = row.closest("[data-week-grid]");
+  function gridAction(grid, values, focus) {
+    // Post the week as typed; the server returns the whole grid changed (a row changed or
+    // deleted, a day copied to the other weekdays, last week's rows added). Nothing is saved
+    // by this. `focus`: a selector inside the new grid for where the keyboard goes.
     var tableId = grid.querySelector("table.week-grid").id;
-    values["row-key"] = row.dataset.rowKey;
     return htmx.ajax("POST", grid.dataset.rowsUrl, {
       source: grid, target: grid, swap: "outerHTML", values: values,
     }).then(function () {
-      if (document.contains(grid)) return; // refused: the message is in the open dialog
+      if (document.contains(grid)) return; // refused: the message is shown
       opener = null;
       var fresh = document.getElementById(tableId).closest("[data-week-grid]");
       changed(fresh);
       var area = fresh.querySelector("[data-role=grid-notice]");
       notice(fresh, area.dataset.notice);
-      var focus = focusKey && fresh.querySelector('tr[data-row-key="' + focusKey + '"] .row-actions-toggle');
-      (focus || fresh.querySelector("[data-grid-action=add-row]")).focus();
+      var target = focus && fresh.querySelector(focus);
+      if (target) showDayOf(target); // the phone's one-day view shows the day it is in
+      (target || fresh.querySelector("[data-grid-action=add-row]")).focus();
     }).catch(function () {}); // a network error leaves the grid as it was
   }
 
+  function rowAction(row, values, focusKey) {
+    values["row-key"] = row.dataset.rowKey;
+    return gridAction(row.closest("[data-week-grid]"), values,
+      focusKey && 'tr[data-row-key="' + focusKey + '"] .row-actions-toggle');
+  }
+
   document.body.addEventListener("htmx:responseError", function (event) {
-    var error = document.querySelector("dialog[open] [data-role=row-error]");
-    if (!error) return;
+    var from = event.detail.elt;
+    if (!from || !from.matches || !from.matches("[data-week-grid]")) return; // a grid action
     var status = event.detail.xhr.status;
-    error.textContent = status === 400 ? event.detail.xhr.responseText
+    var message = status === 400 ? event.detail.xhr.responseText
       : "This week can't be changed any more. Reload the page to see it.";
+    var error = document.querySelector("dialog[open] [data-role=row-error]");
+    if (!error) {
+      notice(from, message); // no dialog is open (Copy last week's rows)
+      return;
+    }
+    error.textContent = message;
     error.hidden = false;
   });
 
@@ -463,6 +532,7 @@
   document.addEventListener("click", function (event) {
     var button = event.target.closest("[data-grid-action]");
     if (!button) return;
+    var values;
     var action = button.dataset.gridAction;
     var dialog = button.closest("dialog");
     if (action === "open") {
@@ -524,6 +594,23 @@
       }, pick.key);
     } else if (action === "confirm-delete") {
       rowAction(dialog.closest("tr.grid-row"), { "row-action": "delete" });
+    } else if (action === "day-prev" || action === "day-next") {
+      var wrap = button.closest("[data-week-grid]");
+      var shown = Number(wrap.querySelector("table.week-grid").dataset.dayShown);
+      showDay(wrap, shown + (action === "day-next" ? 1 : -1));
+    } else if (action === "copy-last-week") {
+      // Last week's rows, without hours, on a week that has no rows yet (D-183).
+      gridAction(button.closest("[data-week-grid]"), { "row-action": "copy" }, ".cell-button");
+    } else if (action === "fill-across") {
+      // This day's time to the other weekdays, Mon–Fri; the server skips days that already
+      // have time or where it would break a rule, and says which (D-184).
+      dialog.querySelector("[data-role=row-error]").hidden = true;
+      dialog.querySelectorAll(".grid-slot").forEach(function (slot) {
+        if (isEmpty(slot)) slot.remove(); // the empty slot offered on opening is nothing typed
+      });
+      var filling = dialog.closest("tr.grid-row");
+      values = { "row-action": "fill", "fill-day": dialog.dataset.day, "row-key": filling.dataset.rowKey };
+      gridAction(filling.closest("[data-week-grid]"), values, '[aria-controls="' + dialog.id + '"]');
     }
   });
 
@@ -577,6 +664,7 @@
     }
     if (!target) return;
     event.preventDefault();
+    showDayOf(target); // on a phone, Left / Right also change the day shown
     target.focus();
   });
 
@@ -587,12 +675,11 @@
       if (isEmpty(slot)) slot.remove();
     });
     clearTimeout(saveTimer);
-    saveAgain = false;
     dirty = false; // leaving by saving is fine
   }, true);
 
   window.addEventListener("beforeunload", function (event) {
-    if (!dirty || window.TS.leaving) return;
+    if ((!dirty && !saving) || window.TS.leaving) return;
     event.preventDefault();
     event.returnValue = ""; // the browser shows its own "leave this page?" question
   });
@@ -601,6 +688,8 @@
   window.TS.onPage(function () {
     dirty = false;
     clearTimeout(saveTimer);
-    document.querySelectorAll("[data-week-grid]").forEach(refresh);
+    if (keptFor !== window.location.pathname) keptDay = {}; // another page: start at today
+    keptFor = window.location.pathname;
+    allGrids(refresh);
   });
 })();

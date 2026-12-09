@@ -206,9 +206,9 @@ def _editable(request, period, employee_code, week):
 @approvals_required
 def approval_week_rows(request, period, employee_code, week):
     """HTMX: the edit grid's row actions (D-129); saved with the week (D-140)."""
-    _editable(request, period, employee_code, week)
+    employee = _editable(request, period, employee_code, week)
     urls = editor_urls("approval_week", period, employee_code, week)
-    return row_action(request, week, urls)
+    return row_action(request, week, urls, employee=employee)
 
 
 @require_GET

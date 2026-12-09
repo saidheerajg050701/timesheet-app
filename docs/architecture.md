@@ -169,6 +169,8 @@ a service, render. One rule lives in one place; for example:
 | Pay in force and labour cost | `apps/compensation/services/pay.py` (`record_on`, `labour_cost`) |
 | Report numbers | `apps/reports/services/project_report/` (hours) and `apps/reports/services/project_costs.py` (money) |
 | Audit rows | `apps/audit/services/log.py` (`record`, `build`) |
+| The command palette's results | `apps/directory/services/palette.py` (`search`) — built only on `permissions.py`, `navigation.sidebar`, `weeks.my_weeks`, `projects.search_projects`; it finds, it never grants ([D-185](decisions/D-185-change-15-command-palette.md)) |
+| Grid row actions: change, delete, copy last week's rows, fill across | `apps/timesheets/services/grid_rows.py` — the week as typed only; `validate_entries` decides a clash |
 | Sidebar groups and items; Approvals count tiles and filter tabs; "Waiting for you" | `apps/directory/services/navigation.py` (`sidebar`); `apps/timesheets/services/approvals.py` (`list_summary`, `PeriodRow.filters`); `apps/timesheets/services/pending.py` (`waiting_for`) — views of existing data, never a permission ([D-177](decisions/D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md)) |
 | Emails: who gets what, once, after commit, never off this Mac | `apps/notifications/services/` (`events.py`, `send.py`, `messages.py`, `reminders.py`, `safety.py`); the approver(s): `permissions.approvers_for` |
 
@@ -381,6 +383,7 @@ moments are stored in UTC and shown in company time; money is `Decimal`, never f
 
 HTMX helpers (not pages): `…/row/`, `…/rows/`, `…/totals/`, `…/projects/` under each week editor,
 `/timesheets/<week>/autosave/` (the employee's own open week saving itself, JSON, D-181),
+`/search/` (the command palette's results, D-185),
 and `/reports/projects/` (the report's project search).
 
 ## Settings and configuration
@@ -465,6 +468,9 @@ flowchart LR
 | Pages without a reload | `templates/base.html` (`hx-boost`, `hx-history-elt`), `static/js/app.js` | HTMX fetches links and forms; only `<main>` is swapped, and the sidebar's active item, breadcrumbs and toasts are copied from the answer ([D-179](decisions/D-179-change-15-pages-without-a-reload.md)) |
 | Page scripts | `apps/*/static/*/*.js`, all loaded in `base.html` | each prepares its page inside `TS.onPage(...)`: first load, every swap, Back / Forward |
 | Motion | `--ts-motion-*`, `--ts-ease` in `tokens.css`; "Motion" in `theme.css` | page fade, dialogs, menus, toasts, sidebar width; off with reduced motion ([D-180](decisions/D-180-change-15-motion-tokens-and-transitions.md)) |
+| Copy last week, Fill across | `apps/timesheets/services/grid_rows.py` (`copy_last_week`, `fill_across`), `views/weeks.py` (`row_action`) | row actions on the week as typed; nothing saved ([D-183](decisions/D-183-change-15-copy-last-weeks-rows.md), [D-184](decisions/D-184-change-15-fill-across-the-weekdays.md)) |
+| Command palette | `apps/directory/services/palette.py`, `/search/`, `static/js/palette.js`, `templates/includes/palette*.html` | ⌘K / Ctrl+K: pages, own weeks, projects, people — only what the person may open ([D-185](decisions/D-185-change-15-command-palette.md)) |
+| Phone day view | `grid.js` (`dayView`), "one-day view" in `theme.css`, the day bar in `_grid.html` | one day at a time below 576 px; columns hidden, fields kept ([D-186](decisions/D-186-change-15-phone-day-view.md)) |
 | Autosave note, keyboard | `apps/timesheets/static/timesheets/grid.js`, `static/js/keyboard.js`, `templates/includes/shortcuts.html` | the grid saves itself and shows "Saved at …" ([D-181](decisions/D-181-change-15-autosave-on-the-weekly-grid.md)); arrow keys in the grid and the `?` dialog ([D-182](decisions/D-182-change-15-keyboard-in-the-grid-and-shortcuts-help.md)) |
 
 **Moving between pages** ([D-179](decisions/D-179-change-15-pages-without-a-reload.md)). The server always

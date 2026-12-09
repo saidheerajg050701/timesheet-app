@@ -1,5 +1,12 @@
 {# The weekly grid (D-106–D-110). Context: grid (timesheets.grid.Grid), optional grid_id when a page shows several, optional today_col (0–6: that day's column is highlighted, D-177); editable grids also need row_url, rows_url, projects_url (D-157), category_groups, task_choices (D-152), and after a row action its notice (D-129). #}{% load timesheet_tags %}
 <div class="week-grid-wrap{% if grid.editable %} is-editable{% endif %}" data-week-grid{% if grid.editable %} data-rows-url="{{ rows_url }}" data-projects-url="{{ projects_url }}"{% endif %}>
+  {# The phone's one-day view (D-186): shown and filled in by grid.js below 576 px; hidden otherwise and without JavaScript. #}
+  <div class="day-nav" data-role="day-nav" hidden>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-grid-action="day-prev" aria-label="Previous day">{% include "includes/icon.html" with name="chevron-left" only %}</button>
+    <strong class="day-nav-name" data-role="day-name" aria-live="polite"></strong>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-grid-action="day-next" aria-label="Next day">{% include "includes/icon.html" with name="chevron-right" only %}</button>
+    <span class="day-nav-total">Week <strong data-role="day-nav-total">{{ grid.worked|hours2 }}</strong></span>
+  </div>
   <div class="table-responsive grid-scroll">
     <table class="table week-grid mb-0" id="{{ grid_id|default:'entries' }}" data-next-index="{{ grid.next_index }}"{% if today_col is not None %} data-today="{{ today_col }}"{% endif %} aria-label="Week of {{ grid.week_start|date:'M j, Y' }}: hours per project or category and day">
       <thead>
@@ -27,6 +34,7 @@
     {{ task_choices|json_script:"task-choices" }}
     <div class="grid-notice-area" data-role="grid-notice" role="status" data-notice="{{ notice|default:'' }}"></div>
     <button type="button" class="btn btn-outline-secondary mt-3" data-grid-action="add-row">+ Add row</button>
+    {% if copy_rows %}<button type="button" class="btn btn-outline-secondary mt-3" data-grid-action="copy-last-week" title="Adds the rows of last week, without hours">Copy last week's rows</button>{% endif %}
     <dialog class="cell-dialog" id="add-row-dialog" aria-labelledby="add-row-title" data-row-url="{{ row_url }}">
       <div class="cell-dialog-head">
         <h2 class="h6 mb-0" id="add-row-title">Add a row</h2>

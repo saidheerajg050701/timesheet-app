@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** UI
-- **From:** Change 15 (UI-2) – Smooth interactions, Part A (not committed yet)
+- **From:** Change 15 (UI-2) – Smooth interactions, Part A (`5435b29`)
 - **Recorded:** 2026-12-08
 
 ## Context

@@ -63,6 +63,7 @@ def pages():
         ("dev1", "week-current-dialog", dev1_week),  # a cell's time slots, open
         ("dev1", "week-current-saved", dev1_week),  # after a change: "Saved at …" (D-181)
         ("dev1", "week-current-shortcuts", dev1_week),  # the "?" dialog (D-182)
+        ("eng.manager", "dashboard-palette", reverse("home")),  # Ctrl/⌘+K, "an" typed (D-185)
         ("dev1", "week-submitted", past_week),
         ("dev1", "requests", reverse("requests")),
         ("dev1", "project-hours", reverse("project_hours")),
@@ -168,7 +169,12 @@ def shoot(browser, live_server, out, theme, size, viewport):
         assert not overflow, (theme, size, who, name)  # tables scroll, the page never does
         path = out / f"{theme}-{size}-{who or 'visitor'}-{name}.png"
         if name.endswith("-dialog"):  # a modal covers the window, not the whole page
-            page.locator("#entries .cell-button[title]").first.click()
+            target = page.locator("#entries .cell-button[title]").first
+            for _ in range(6):  # a phone shows one day at a time (D-186): go to that day
+                if target.is_visible():
+                    break
+                page.get_by_role("button", name="Previous day").click()
+            target.click()
             page.locator("dialog[open]").wait_for()
             page.screenshot(path=path, animations=DONE)
             continue
@@ -185,6 +191,19 @@ def shoot(browser, live_server, out, theme, size, viewport):
                 page.clock.run_for(500)
                 page.wait_for_timeout(100)
             note.wait_for()
+        if name.endswith("-palette"):
+            page.keyboard.press("Control+k")
+            page.locator("#palette-input").fill("an")
+            for _ in range(40):  # the search waits 150 ms on this browser's own clock
+                if page.locator("#palette .palette-group").count() > 1:
+                    break
+                page.clock.run_for(200)
+                page.wait_for_timeout(100)
+            page.locator("#palette .palette-option").first.wait_for()
+            page.wait_for_timeout(400)
+            page.screenshot(path=path, animations=DONE)
+            page.keyboard.press("Escape")
+            continue
         if name.endswith("-shortcuts"):
             page.keyboard.press("?")
             page.locator("#shortcuts[open]").wait_for()

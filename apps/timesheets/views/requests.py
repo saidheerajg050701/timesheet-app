@@ -124,7 +124,9 @@ def request_edit(request, pk):
 def request_rows(request, pk):
     """HTMX: Edit directly's row actions (D-129); saved and audited with the week (D-49)."""
     change = _handleable(request, pk, open_only=True)
-    return row_action(request, change.timesheet.week_start, editor_urls("request", change.pk))
+    sheet = change.timesheet
+    urls = editor_urls("request", change.pk)
+    return row_action(request, sheet.week_start, urls, employee=sheet.employee)
 
 
 @require_GET

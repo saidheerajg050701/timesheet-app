@@ -8,4 +8,5 @@ urlpatterns = [
     path("signup/", views.signup, name="signup"),
     path("profile/", views.profile, name="profile"),
     path("styleguide/", views.styleguide, name="styleguide"),
+    path("search/", views.palette_search, name="search"),
 ]

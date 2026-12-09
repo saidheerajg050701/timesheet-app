@@ -31,6 +31,7 @@
               {% block crumb %}{% endblock %}
             </ol>
           </nav>
+          <button type="button" class="topbar-button topbar-search" data-palette-open aria-haspopup="dialog" aria-label="Search" title="Search pages, weeks, projects{% if palette_people %}, people{% endif %} (⌘K or Ctrl+K)">{% include "includes/icon.html" with name="search" only %}<span class="topbar-search-text">Search</span><kbd>⌘K</kbd></button>
           <div class="dropdown app-user">
             <button type="button" class="app-user-link dropdown-toggle" id="who-am-i" data-bs-toggle="dropdown" aria-expanded="false" title="Your menu">
               <span class="avatar" aria-hidden="true">{{ me|initials }}</span>
@@ -80,7 +81,7 @@
   {# A toast js/app.js fills in for a problem it meets itself (TS.toast), and the page announcer. #}
   <template id="toast-template"><div class="toast show app-toast toast-danger" role="alert" data-level="error">{% include "includes/icon.html" with name="circle-alert" only %}<div class="toast-text"></div><button type="button" class="btn-close" data-toast-close aria-label="Close"></button></div></template>
   <div class="visually-hidden" id="route-status" role="status" aria-live="polite"></div>
-  {% if me %}{% include "includes/shortcuts.html" %}{% endif %}
+  {% if me %}{% include "includes/shortcuts.html" %}{% include "includes/palette.html" %}{% endif %}
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
@@ -89,6 +90,7 @@
   <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
   <script src="{% static 'js/charts.js' %}"></script>
   <script src="{% static 'js/keyboard.js' %}"></script>
+  <script src="{% static 'js/palette.js' %}"></script>
   <script src="{% static 'timesheets/countdown.js' %}"></script>
   <script src="{% static 'projects/project_search.js' %}"></script>
   <script src="{% static 'timesheets/grid.js' %}"></script>

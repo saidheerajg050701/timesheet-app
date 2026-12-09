@@ -93,3 +93,11 @@
 <h3 class="h6 mt-4">Saved-by-itself note and keyboard keys</h3>
 <div class="guide-row mb-2"><span class="autosave-note" data-state="saving">Saving…</span><span class="autosave-note" data-state="saved">Saved at 10:42 AM</span><span class="autosave-note" data-state="error">Could not save: Monday overlaps another entry.</span></div>
 <dl class="shortcut-list"><div><dt><kbd>?</kbd></dt><dd>Show the keyboard shortcuts</dd></div><div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>The day before / after in the weekly grid</dd></div></dl>
+
+<h3 class="h6 mt-4">Command palette results and the phone's day bar</h3>
+<div class="card mb-2"><div class="palette-results">
+  <div class="palette-heading">Pages</div>
+  <a class="palette-option is-active" href="#guide-components">{% include "includes/icon.html" with name="calendar-days" only %}<span class="palette-label">Timesheets</span><span class="palette-detail">My work</span></a>
+  <a class="palette-option" href="#guide-components">{% include "includes/icon.html" with name="chart-column" only %}<span class="palette-label">I-001 Customer Portal</span><span class="palette-detail">Project hours</span></a>
+</div></div>
+<div class="day-nav position-static mb-0"><button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Previous day (example)">{% include "includes/icon.html" with name="chevron-left" only %}</button><strong class="day-nav-name">Wed, Oct 21, 2026 · Today</strong><button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Next day (example)">{% include "includes/icon.html" with name="chevron-right" only %}</button><span class="day-nav-total">Week <strong>15.25</strong></span></div>
