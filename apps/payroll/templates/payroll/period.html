@@ -24,8 +24,8 @@
       {% if state.status == "PAID" %}Paid {{ state.register.paid_at|date:"M j, Y, g:i A" }}.{% else %}Finalized and exported {{ state.register.finalized_at|date:"M j, Y, g:i A" }} by {{ state.register.finalized_by_name }}. These lines never change; later corrections are carried forward to the next register.{% endif %}
     </p>
     <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-outline-primary" href="{% url 'payroll_register_csv' period %}">Download register CSV</a>
-      <a class="btn btn-outline-secondary" href="{% url 'payroll_detail_csv' period %}">Download detailed CSV</a>
+      <a class="btn btn-outline-primary" href="{% url 'payroll_register_csv' period %}" hx-boost="false">Download register CSV</a>
+      <a class="btn btn-outline-secondary" href="{% url 'payroll_detail_csv' period %}" hx-boost="false">Download detailed CSV</a>
       {% if state.status == "FINALIZED" %}
         <form method="post" action="{% url 'payroll_register_paid' period %}">{% csrf_token %}<button type="submit" class="btn btn-success">Mark as paid</button></form>
       {% endif %}

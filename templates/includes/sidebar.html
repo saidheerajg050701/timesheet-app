@@ -12,7 +12,7 @@
           <h2 class="sidebar-heading" id="nav-group-{{ forloop.counter }}">{{ group.label }}</h2>
           <ul class="sidebar-list" aria-labelledby="nav-group-{{ forloop.counter }}">
             {% for item in group.items %}
-              <li><a class="sidebar-link{% if item.active %} active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}{% if item.dom_id %} id="{{ item.dom_id }}"{% endif %} title="{{ item.label }}">{% include "includes/icon.html" with name=item.icon only %}<span class="sidebar-label">{{ item.label }}</span>{% if item.badge %} <span class="badge rounded-pill tone-warning sidebar-badge" title="Open change requests">{{ item.badge }}</span>{% endif %}</a></li>
+              <li><a class="sidebar-link{% if item.active %} active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}{% if item.dom_id %} id="{{ item.dom_id }}"{% endif %}{% if item.outside %} hx-boost="false"{% endif %} title="{{ item.label }}">{% include "includes/icon.html" with name=item.icon only %}<span class="sidebar-label">{{ item.label }}</span>{% if item.badge %} <span class="badge rounded-pill tone-warning sidebar-badge" title="Open change requests">{{ item.badge }}</span>{% endif %}</a></li>
             {% endfor %}
           </ul>
         </section>

@@ -1,6 +1,7 @@
 // Team charts (FR-6). Data only from the json_script block #team-data (D-80); every chart
 // has a table with the same numbers. Same style and validated colour as the dashboard.
-(function () {
+// Started for every page through TS.onPage (D-179): pages change without a reload.
+window.TS.onPage(function () {
   var source = document.getElementById("team-data");
   if (!source || typeof Chart === "undefined" || !window.TS) return;
   var data = JSON.parse(source.textContent);
@@ -57,4 +58,4 @@
       },
     });
   });
-})();
+});

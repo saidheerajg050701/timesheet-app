@@ -71,14 +71,27 @@ After you save or submit, a short message appears at the bottom right of the pag
 stays there until you close it.
 
 ### Saving and the deadline
-- **Save draft** any time; **Submit** before **Saturday 12:00 noon** company time. You may enter
-  the rest of Saturday in advance.
+- **Your week saves itself.** A moment after you finish a change (for example when you close a
+  day), a small note next to the buttons says **Saving…** and then **Saved at 10:42 AM**. If it
+  says **Could not save**, it tells you the first problem; press **Save draft** to see every
+  problem on its cell. Saving by itself never submits your week.
+- **Save draft** still works any time; **Submit** before **Saturday 12:00 noon** company time.
+  You may enter the rest of Saturday in advance.
 - To submit, the week needs at least one entry, and not only Break.
 - After submitting the week is read-only. A week not submitted by the deadline is **locked** and
   counts as **missed** — even if your manager approves it later.
 - Only the current week and earlier weeks can be opened.
-- Every rule is checked when you save; problems are shown on the cell they belong to. The page
-  warns you before you leave with unsaved changes.
+- Every rule is checked when you save; problems are shown on the cell they belong to. If
+  something could not be saved, the page asks before you leave it — by a link or by the
+  browser's Back button.
+- If your login has run out while the week was open, the page tells you and takes you to the
+  login page; after logging in you are back on the same week. Anything typed after the last
+  "Saved at …" has to be entered again.
+
+### Keyboard
+In the grid, the **arrow keys** move between days and rows, **Home** / **End** jump to the first
+/ last day, **Enter** opens the day and **Esc** closes it. Press **?** anywhere (or choose
+**Keyboard shortcuts** in the menu under your name) to see the list.
 
 ## Asking for a change
 

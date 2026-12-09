@@ -21,6 +21,9 @@ urlpatterns = [
     path("timesheets/", weeks.timesheet_list, name="timesheets"),
     path("timesheets/<isodate:week>/", weeks.timesheet_week, name="timesheet_week"),
     path("timesheets/<isodate:week>/totals/", weeks.timesheet_totals, name="timesheet_totals"),
+    path(
+        "timesheets/<isodate:week>/autosave/", weeks.timesheet_autosave, name="timesheet_autosave"
+    ),
     path("timesheets/<isodate:week>/row/", weeks.timesheet_row, name="timesheet_row"),
     path("timesheets/<isodate:week>/rows/", weeks.timesheet_rows, name="timesheet_rows"),
     path(

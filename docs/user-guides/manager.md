@@ -53,7 +53,9 @@ from the people you approve. Open one and choose:
 - **Unlock** — the employee can edit until the later of 48 hours from now and the week's
   Saturday 12:00.
 - **Edit directly** — change the week yourself with the same rules as the timesheet page; the
-  week ends **submitted**.
+  week ends **submitted**. Unlike an employee's own week, your edit of someone's week **never
+  saves itself**: nothing changes until you press the save button, and the page asks before you
+  leave it with changes that are not saved (by a link or by the browser's Back button). The same goes for **Edit** on the Approvals page.
 
 Every step is in the audit log. Changing a week of an **approved** period puts that period back
 to pending (approve it again) and supersedes its payroll record; if it was already paid, payroll

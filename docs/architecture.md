@@ -160,7 +160,7 @@ a service, render. One rule lives in one place; for example:
 |---|---|
 | Weeks, deadlines, pay periods, employment days | `apps/timesheets/services/calendar.py` (`week_start_for`, `deadline_for`, `effective_status`, `pay_period_for`, `expected_minutes_for`) |
 | What a valid week is | `apps/timesheets/services/validation.py` (`validate_entries`) with `apps/projects/services/tasks.py` (`task_problem`) |
-| Saving a week, Edit directly, the Approvals edit | `apps/timesheets/services/weeks.py` (`save_week`), `apps/timesheets/services/changes.py` (`edit_directly`, `edit_for_approval`) |
+| Saving a week, Edit directly, the Approvals edit | `apps/timesheets/services/weeks.py` (`save_week`; `autosave_week` is the grid saving itself — the same function, never a submit, [D-181](decisions/D-181-change-15-autosave-on-the-weekly-grid.md)), `apps/timesheets/services/changes.py` (`edit_directly`, `edit_for_approval`) |
 | Approve / reject / unlock — the only code that moves a week to or from APPROVED | `apps/timesheets/services/approvals.py` ([D-10](decisions/D-010-periodapproval-is-the-source-of-truth.md)) |
 | Who may see / approve / edit whom | `apps/directory/services/permissions.py`; pay and costs: `apps/compensation/services/access.py` |
 | Regular / overtime / leave split | `apps/payroll/services/hours.py` (`split_hours`) |
@@ -380,6 +380,7 @@ moments are stored in UTC and shown in company time; money is `Decimal`, never f
 | `/admin/` | admins | Django Admin; projects and tasks under **Projects**; pay on each employee (`/admin/directory/employee/<id>/pay/`); the read-only **Email logs** (`/admin/notifications/emaillog/`, + `send-reminders/`, `preview/`) |
 
 HTMX helpers (not pages): `…/row/`, `…/rows/`, `…/totals/`, `…/projects/` under each week editor,
+`/timesheets/<week>/autosave/` (the employee's own open week saving itself, JSON, D-181),
 and `/reports/projects/` (the report's project search).
 
 ## Settings and configuration
@@ -446,7 +447,7 @@ flowchart LR
     NAV["directory/services/navigation.py<br/>groups and items (from menu_for)"] --> BASE
     INC["templates/includes/<br/>icon · stat_tile · status_badge · empty_state"] --> PAGES["page templates<br/>apps/*/templates"]
     BASE --> PAGES
-    JS["static/js: theme-init.js · app.js · charts.js"] --> BASE
+    JS["static/js: theme-init.js · app.js · charts.js · keyboard.js<br/>+ every page script, loaded once"] --> BASE
 ```
 
 | Piece | Where | What |
@@ -460,7 +461,32 @@ flowchart LR
 | Theme and sidebar state | `static/js/theme-init.js`, `static/js/app.js` | follows the system; System / Light / Dark and the collapsed sidebar are remembered in the browser (`localStorage`), never on the server |
 | Messages | Django messages → toasts in `base.html` | success and info leave after 6 s, warnings and errors stay; work without JavaScript |
 | Status badges | `templates/includes/status_badge.html` | one component, one tone per status everywhere ([D-102](decisions/D-102-one-status-badge-component.md)) |
-| Charts | `static/js/charts.js` | Chart.js colours from the tokens, re-coloured when the theme changes ([D-103](decisions/D-103-charts-use-the-tokens.md)) |
+| Charts | `static/js/charts.js` | Chart.js colours from the tokens, re-coloured when the theme changes ([D-103](decisions/D-103-charts-use-the-tokens.md)); destroyed when their page leaves |
+| Pages without a reload | `templates/base.html` (`hx-boost`, `hx-history-elt`), `static/js/app.js` | HTMX fetches links and forms; only `<main>` is swapped, and the sidebar's active item, breadcrumbs and toasts are copied from the answer ([D-179](decisions/D-179-change-15-pages-without-a-reload.md)) |
+| Page scripts | `apps/*/static/*/*.js`, all loaded in `base.html` | each prepares its page inside `TS.onPage(...)`: first load, every swap, Back / Forward |
+| Motion | `--ts-motion-*`, `--ts-ease` in `tokens.css`; "Motion" in `theme.css` | page fade, dialogs, menus, toasts, sidebar width; off with reduced motion ([D-180](decisions/D-180-change-15-motion-tokens-and-transitions.md)) |
+| Autosave note, keyboard | `apps/timesheets/static/timesheets/grid.js`, `static/js/keyboard.js`, `templates/includes/shortcuts.html` | the grid saves itself and shows "Saved at …" ([D-181](decisions/D-181-change-15-autosave-on-the-weekly-grid.md)); arrow keys in the grid and the `?` dialog ([D-182](decisions/D-182-change-15-keyboard-in-the-grid-and-shortcuts-help.md)) |
+
+**Moving between pages** ([D-179](decisions/D-179-change-15-pages-without-a-reload.md)). The server always
+answers with a whole page; what changes is what the browser does with it:
+
+```mermaid
+sequenceDiagram
+    participant U as Person
+    participant H as HTMX (body hx-boost)
+    participant S as Django view
+    participant A as static/js/app.js
+    U->>H: clicks a link / sends a form
+    H->>S: the same request as always (+ HX-Boosted header)
+    S-->>H: the whole page
+    H->>A: htmx:beforeSwap
+    A-->>H: app page? swap only main#main · otherwise load it normally
+    H->>A: htmx:afterSwap
+    A->>A: copy active item, breadcrumbs, toasts · run TS.onPage starters
+```
+
+Downloads, Log out and the Admin are marked `hx-boost="false"` and load the ordinary way.
+Back / Forward fetch the page again and replace the app shell; no page is kept in the browser.
 
 Dark mode, keyboard use and contrast: every text/background pair of the tokens is WCAG 2.1 AA
 in both themes (tested), one focus ring for every control, `prefers-reduced-motion` respected.

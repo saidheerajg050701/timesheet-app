@@ -62,7 +62,7 @@ def test_sidebar_collapses_and_slides_in_on_a_phone(e2e_org, open_as):
     toggle.click()
     expect(page.locator("html")).to_have_class("sidebar-collapsed")
     expect(toggle).to_have_attribute("aria-pressed", "true")
-    assert sidebar.bounding_box()["width"] == 68
+    expect(sidebar).to_have_css("width", "68px")  # once the width has glided there (D-180)
     page.reload()
     expect(page.locator("html")).to_have_class("sidebar-collapsed")
     page.keyboard.press("Tab")  # the skip link first, for keyboard users

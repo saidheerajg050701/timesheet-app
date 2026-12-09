@@ -10,11 +10,11 @@
     <p class="page-subtitle">{% if report.hours.filters.scopes and not report.viewer.is_admin and not report.viewer.is_payroll %}Labour cost of your people's approved project hours, against each project's budget.{% else %}Labour cost of approved project hours, against each project's budget.{% endif %}</p>
   </div>
   <div class="d-flex flex-wrap gap-2 justify-content-end" id="budget-downloads">
-    <a class="btn btn-sm btn-outline-primary" href="{{ xlsx_url }}" download>Costs Excel</a>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ csv_url }}" download>Costs CSV</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ xlsx_url }}" download hx-boost="false">Costs Excel</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ csv_url }}" download hx-boost="false">Costs CSV</a>
     {% if hours_xlsx_url %}
-      <a class="btn btn-sm btn-outline-secondary" href="{{ hours_xlsx_url }}" download>Hours Excel</a>
-      <a class="btn btn-sm btn-outline-secondary" href="{{ hours_csv_url }}" download>Hours CSV</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ hours_xlsx_url }}" download hx-boost="false">Hours Excel</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ hours_csv_url }}" download hx-boost="false">Hours CSV</a>
     {% endif %}
   </div>
 </header>
@@ -151,12 +151,4 @@
 
 <p class="small text-body-secondary" id="budget-footnote">Teams and managers are as they are today (moves are not tracked). Budget status: On track below {{ at_risk }} % used, At risk from {{ at_risk }} % to {{ over }} %, Over budget above {{ over }} %.</p>
 {{ chart|json_script:"budget-chart-data" }}
-{% endblock %}
-
-{% block scripts %}
-<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
-<script src="{% static 'js/charts.js' %}"></script>
-<script src="{% static 'projects/project_search.js' %}"></script>
-<script src="{% static 'reports/report.js' %}"></script>
-<script src="{% static 'reports/budget.js' %}"></script>
 {% endblock %}

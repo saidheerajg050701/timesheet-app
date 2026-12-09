@@ -26,8 +26,8 @@
           <td class="text-end fw-semibold">{% if p.status == "OPEN" %}<span class="text-body-secondary fw-normal">—</span>{% else %}{{ p.pay_total|hours2 }}{% endif %}</td>
           <td>{% if p.register %}{{ p.register.export_batch }}{% else %}—{% endif %}</td>
           <td class="text-nowrap">{% if p.register %}
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'payroll_register_csv' p.period_start %}">Register CSV</a>
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'payroll_detail_csv' p.period_start %}">Detailed CSV</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'payroll_register_csv' p.period_start %}" hx-boost="false">Register CSV</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'payroll_detail_csv' p.period_start %}" hx-boost="false">Detailed CSV</a>
           {% elif p.status == "OPEN" %}<a class="small" href="{% url 'payroll_pending' %}?period={{ p.period_start|date:'Y-m-d' }}">Who's pending</a>
           {% else %}<span class="text-body-secondary small">after finalizing</span>{% endif %}</td>
         </tr>
@@ -38,7 +38,7 @@
   </table>
 </div>
 
-<form method="get" action="{% url 'payroll_registers_csv' %}" class="filter-bar" id="download-all">
+<form method="get" action="{% url 'payroll_registers_csv' %}" hx-boost="false" class="filter-bar" id="download-all">
   <div class="filter-bar-title"><h2>Download all periods</h2><p>Every finalized or paid register in one Register CSV, with period start and end columns. Leave the dates empty for all of them.</p></div>
   <div class="filter-field"><label for="id_from" class="form-label">From</label><input type="date" name="from" id="id_from" class="form-control form-control-sm"></div>
   <div class="filter-field"><label for="id_to" class="form-label">To</label><input type="date" name="to" id="id_to" class="form-control form-control-sm"></div>

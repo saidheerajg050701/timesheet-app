@@ -16,6 +16,6 @@
       el.textContent = format(new Date(el.dataset.deadline) - new Date());
     });
   }
-  tick();
+  window.TS.onPage(tick); // every new page (D-179); the clock below keeps them fresh
   setInterval(tick, 30000);
 })();

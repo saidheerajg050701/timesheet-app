@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** UI
-- **From:** Change 14 (UI-1) – New visual design, Part A (not committed yet)
+- **From:** Change 14 (UI-1) – New visual design, Part A (`4bb6c6f`)
 - **Recorded:** 2026-12-07
 
 ## Context
@@ -91,6 +91,8 @@ animations off, existing labels and aria attributes kept.
 menu or page-wide text changed (`tests/e2e/test_auth.py`, `tests/e2e/test_reports.py`,
 `tests/site/test_ui_theme.py`, `tests/payroll/integration/test_payroll_register.py`).
 `scripts/visual_review` takes every page in light and dark at desktop and phone width.
+
+**Updated later:** Change 15 keeps this layout and makes it continuous: pages change without a full reload and every page script is loaded once in `base.html` and starts through `TS.onPage` ([D-179](D-179-change-15-pages-without-a-reload.md)); motion became tokens and the sidebar's collapse is animated ([D-180](D-180-change-15-motion-tokens-and-transitions.md)).
 
 ## Consequences
 

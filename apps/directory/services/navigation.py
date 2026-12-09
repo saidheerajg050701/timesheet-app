@@ -103,6 +103,8 @@ def sidebar(menu, current=""):
                 "badge": menu.get(item.badge) if item.badge else None,
                 "dom_id": item.dom_id,
                 "group": label if label in CRUMB_GROUPS else "",
+                # The Django Admin is its own site: its link loads a whole page (D-179).
+                "outside": item.url_name.startswith("admin:"),
             }
             if entry["active"]:
                 here = entry

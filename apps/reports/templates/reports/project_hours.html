@@ -10,8 +10,8 @@
     <p class="page-subtitle">{% if report.own %}Your own hours by project, task and week.{% elif report.viewer.is_admin %}Everyone's hours by project, task, team, manager and person.{% else %}Your hours and your reporting tree's, by project, task, team, manager and person.{% endif %}</p>
   </div>
   <div class="d-flex gap-2" id="report-downloads">
-    <a class="btn btn-sm btn-outline-primary" href="{{ xlsx_url }}" download>Download Excel</a>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ csv_url }}" download>Download CSV</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ xlsx_url }}" download hx-boost="false">Download Excel</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ csv_url }}" download hx-boost="false">Download CSV</a>
   </div>
 </header>
 
@@ -184,11 +184,4 @@
 
 <p class="small text-body-secondary" id="report-footnote">{{ footnote }}</p>
 {{ chart|json_script:"report-chart-data" }}
-{% endblock %}
-
-{% block scripts %}
-<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
-<script src="{% static 'js/charts.js' %}"></script>
-<script src="{% static 'projects/project_search.js' %}"></script>
-<script src="{% static 'reports/report.js' %}"></script>
 {% endblock %}

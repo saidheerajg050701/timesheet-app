@@ -1,0 +1,21 @@
+{# The "Keyboard shortcuts" dialog (Change 15, D-182): opened with ? or from your menu by js/keyboard.js. A new shortcut is added here in the same change. #}
+<dialog class="cell-dialog" id="shortcuts" aria-labelledby="shortcuts-title">
+  <div class="cell-dialog-head">
+    <h2 class="h6 mb-0" id="shortcuts-title">Keyboard shortcuts</h2>
+    <button type="button" class="btn-close" data-shortcuts-close aria-label="Close"></button>
+  </div>
+  <h3 class="shortcut-group">Everywhere</h3>
+  <dl class="shortcut-list">
+    <div><dt><kbd>?</kbd></dt><dd>Show this list</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Close a dialog or a menu</dd></div>
+    <div><dt><kbd>Tab</kbd> / <kbd>Shift</kbd> <kbd>Tab</kbd></dt><dd>Next / previous button, link or field</dd></div>
+  </dl>
+  <h3 class="shortcut-group">Weekly timesheet</h3>
+  <dl class="shortcut-list">
+    <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>The day before / after, in the same row</dd></div>
+    <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>The same day, one row up / down</dd></div>
+    <div><dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>The first / last day of the row</dd></div>
+    <div><dt><kbd>Enter</kbd></dt><dd>Open the day to enter or read its time</dd></div>
+  </dl>
+  <div class="cell-dialog-actions"><button type="button" class="btn btn-primary btn-sm" data-shortcuts-close>Done</button></div>
+</dialog>

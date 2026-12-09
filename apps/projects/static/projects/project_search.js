@@ -46,7 +46,13 @@
     box.input.dataset.seq = seq;
     var url = box.input.closest("[data-projects-url]").dataset.projectsUrl;
     fetch(url + "?q=" + encodeURIComponent(query), { credentials: "same-origin" })
-      .then(function (response) { return response.ok ? response.text() : ""; })
+      .then(function (response) {
+        if (response.redirected && window.TS && window.TS.loginExpired(response.url)) {
+          window.TS.toLogin(); // the login has expired: never the login page in the list
+          return "";
+        }
+        return response.ok ? response.text() : "";
+      })
       .then(function (html) {
         if (box.input.dataset.seq !== seq) return; // an older answer arriving late
         box.list.innerHTML = html;

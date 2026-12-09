@@ -12,12 +12,12 @@
   <div class="page-actions">
     <form method="get" class="d-flex gap-2" id="pending-period">
       <label for="id_period" class="visually-hidden">Pay period</label>
-      <select name="period" id="id_period" class="form-select form-select-sm" onchange="this.form.submit()">
+      <select name="period" id="id_period" class="form-select form-select-sm" onchange="this.form.requestSubmit()">
         {% for start in periods %}<option value="{{ start|date:'Y-m-d' }}"{% if start == period %} selected{% endif %}>{{ start|date:"M j" }} – {{ start|add_days:13|date:"M j, Y" }}</option>{% endfor %}
         {% if period not in periods %}<option value="{{ period|date:'Y-m-d' }}" selected>{{ period|date:"M j" }} – {{ period_end|date:"M j, Y" }}</option>{% endif %}
       </select>
     </form>
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'payroll_pending_csv' %}?period={{ period|date:'Y-m-d' }}">Download CSV</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'payroll_pending_csv' %}?period={{ period|date:'Y-m-d' }}" hx-boost="false">Download CSV</a>
     <a class="btn btn-outline-secondary btn-sm" href="{% url 'payroll_period' period %}">Register</a>
   </div>
 </header>

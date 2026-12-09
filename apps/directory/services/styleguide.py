@@ -22,6 +22,7 @@ TYPE_SIZES = ("3xl", "2xl", "xl", "lg", "base", "md", "sm", "xs", "2xs")
 SPACES = ("1", "2", "3", "4", "5", "6", "7")
 RADII = ("sm", "", "lg", "pill")
 SHADOWS = ("sm", "", "lg")
+MOTION = ("fast", "base", "slow")  # --ts-motion-*: how long things move (D-180)
 
 
 def light_tokens():
@@ -63,4 +64,5 @@ def context():
         "spaces": SPACES,
         "radii": RADII,
         "shadows": SHADOWS,
+        "motion": MOTION,
     }

@@ -33,6 +33,9 @@ PERIOD = date(2026, 9, 27)  # most recent completed period: still pending in the
 PAID_PERIOD = date(2026, 9, 13)  # approved and published, its register not finalized yet
 SIZES = {"desktop": {"width": 1440, "height": 900}, "narrow": {"width": 390, "height": 844}}
 THEMES = ("light", "dark")  # the browser's system setting; the app follows it (D-176)
+# Pictures show things where they end up, never half-way through a transition (D-180): a
+# full-page picture resizes the window, which would catch the sidebar mid-glide.
+DONE = "disabled"
 OUT = os.environ.get("SCREENSHOTS_DIR")
 ONLY = {name for name in os.environ.get("SCREENSHOT_ONLY", "").split(",") if name}
 # Can the page itself be scrolled sideways? Wide tables must scroll inside their own box.
@@ -58,6 +61,8 @@ def pages():
         ("dev1", "timesheets", reverse("timesheets")),
         ("dev1", "week-current", dev1_week),
         ("dev1", "week-current-dialog", dev1_week),  # a cell's time slots, open
+        ("dev1", "week-current-saved", dev1_week),  # after a change: "Saved at …" (D-181)
+        ("dev1", "week-current-shortcuts", dev1_week),  # the "?" dialog (D-182)
         ("dev1", "week-submitted", past_week),
         ("dev1", "requests", reverse("requests")),
         ("dev1", "project-hours", reverse("project_hours")),
@@ -165,17 +170,38 @@ def shoot(browser, live_server, out, theme, size, viewport):
         if name.endswith("-dialog"):  # a modal covers the window, not the whole page
             page.locator("#entries .cell-button[title]").first.click()
             page.locator("dialog[open]").wait_for()
-            page.screenshot(path=path)
+            page.screenshot(path=path, animations=DONE)
+            continue
+        if name.endswith("-saved"):  # a change (an empty row changes no data): it saves itself
+            page.get_by_role("button", name="+ Add row").click()
+            adder = page.locator("dialog[open]")
+            adder.get_by_label("Category").select_option(label="Holiday")
+            adder.get_by_role("button", name="Add row", exact=True).click()
+            page.locator('#entries tr[data-row-key="HOLIDAY:"]').wait_for()
+            note = page.locator("#autosave-note[data-state=saved]")
+            for _ in range(40):  # this browser's clock is ours: move it until the save is done
+                if note.is_visible():
+                    break
+                page.clock.run_for(500)
+                page.wait_for_timeout(100)
+            note.wait_for()
+        if name.endswith("-shortcuts"):
+            page.keyboard.press("?")
+            page.locator("#shortcuts[open]").wait_for()
+            page.wait_for_timeout(400)  # it has faded in
+            page.screenshot(path=path, animations=DONE)
+            page.keyboard.press("Escape")
             continue
         if name.endswith("-menu"):
             page.locator("#sidebar-open").click()
             page.locator("#sidebar.show").wait_for()
             page.wait_for_timeout(400)  # the slide-in has finished
-            page.screenshot(path=path)
+            page.screenshot(path=path, animations=DONE)
             continue
         height = page.evaluate("document.documentElement.scrollHeight")
         page.screenshot(
             path=path,
+            animations=DONE,
             full_page=True,
             clip={"x": 0, "y": 0, "width": viewport["width"], "height": height},
         )

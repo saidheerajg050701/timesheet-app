@@ -215,6 +215,8 @@ code { color: var(--ts-code); }
     width: var(--ts-sidebar-width);
     height: 100vh;
     z-index: 1030;
+    overflow: hidden;
+    transition: width var(--ts-motion-base) var(--ts-ease); /* collapse / expand (D-180) */
   }
   .sidebar-collapsed .app-sidebar { width: var(--ts-sidebar-width-collapsed); }
   .sidebar-collapsed .sidebar-head { justify-content: center; padding-inline: 0; }
@@ -642,7 +644,7 @@ a:focus-visible, summary:focus-visible { border-radius: 4px; }
 .cell-meta { white-space: pre; color: var(--ts-text-muted); font-size: 0.6875rem; font-weight: 500; }
 .cell-meta:empty { display: none; }
 /* "+ Add row" for a row that is already there points at it (D-127). */
-.week-grid tbody tr.grid-row > * { transition: box-shadow 0.6s ease; }
+.week-grid tbody tr.grid-row > * { transition: box-shadow var(--ts-motion-slow) var(--ts-ease); }
 .week-grid tbody tr.grid-row.is-highlighted > * { --bs-table-bg-state: var(--ts-accent-soft); }
 .week-grid tbody tr.grid-row.is-highlighted > th.grid-label { box-shadow: inset 3px 0 0 var(--ts-accent), inset 0 0 0 9999px var(--ts-accent-soft); }
 .grid-notice {
@@ -782,7 +784,22 @@ a:focus-visible, summary:focus-visible { border-radius: 4px; }
   .week-grid th.grid-label { min-width: 150px; max-width: 170px; }
 }
 
-/* ---- Motion ------------------------------------------------------------------------- */
+/* ---- Motion (Change 15, D-180) -------------------------------------------------------
+   Gentle and short: a new page fades in, dialogs and menus fade in as they open, toasts
+   slide in, the sidebar's width glides. Durations and the curve are tokens. Things only
+   animate on the way in, so nothing that has been closed is left in the way. */
+.app-main.page-enter { animation: ts-page-enter var(--ts-motion-base) var(--ts-ease); }
+@keyframes ts-page-enter { from { opacity: 0; } }
+dialog.cell-dialog[open] {
+  transition: opacity var(--ts-motion-base) var(--ts-ease), transform var(--ts-motion-base) var(--ts-ease);
+}
+dialog.cell-dialog[open]::backdrop { transition: opacity var(--ts-motion-base) var(--ts-ease); }
+.dropdown-menu.show { transition: opacity var(--ts-motion-fast) var(--ts-ease); }
+@starting-style {
+  dialog.cell-dialog[open] { opacity: 0; transform: translateY(8px) scale(0.98); }
+  dialog.cell-dialog[open]::backdrop { opacity: 0; }
+  .dropdown-menu.show { opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
@@ -938,6 +955,30 @@ a.stat-tile:hover { border-color: var(--ts-accent-border-strong); box-shadow: va
 .table-compact > :not(caption) > * > * { padding: 6px 10px; font-size: var(--ts-text-md); }
 .table > thead > tr > th.text-end { text-align: right; }
 
+/* ---- The grid's "Saving… / Saved at 10:42 / Could not save" note (Change 15, D-181) ------ */
+.autosave-note { align-self: center; color: var(--ts-text-muted); font-size: var(--ts-text-sm); }
+.autosave-note[data-state="saved"] { color: var(--ts-success-text); }
+.autosave-note[data-state="error"] { color: var(--ts-danger-text); font-weight: var(--ts-weight-medium); }
+
+/* ---- Keyboard shortcuts dialog (includes/shortcuts.html, js/keyboard.js; D-182) ---------- */
+kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--ts-border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--ts-radius-sm);
+  background: var(--ts-surface-muted);
+  color: var(--ts-text);
+  font-family: var(--ts-font-mono);
+  font-size: var(--ts-text-xs);
+}
+.dropdown-item kbd { float: right; margin-left: var(--ts-space-3); }
+.shortcut-list { display: grid; gap: var(--ts-space-2); margin: 0; }
+.shortcut-list > div { display: grid; grid-template-columns: 9.5rem 1fr; gap: var(--ts-space-3); align-items: baseline; }
+.shortcut-list dt { font-weight: var(--ts-weight-normal); white-space: nowrap; }
+.shortcut-list dd { margin: 0; color: var(--ts-text-strong); font-size: var(--ts-text-md); }
+.shortcut-group { margin: var(--ts-space-4) 0 var(--ts-space-2); color: var(--ts-text-subtle); font-size: var(--ts-text-2xs); font-weight: var(--ts-weight-semibold); letter-spacing: 0.08em; text-transform: uppercase; }
+.shortcut-group:first-of-type { margin-top: 0; }
+
 /* ---- Empty states (includes/empty_state.html) -------------------------------------------- */
 .empty-state { display: grid; justify-items: center; gap: var(--ts-space-2); padding: var(--ts-space-6) var(--ts-space-4); color: var(--ts-text-muted); text-align: center; }
 .empty-state .icon { width: 32px; height: 32px; color: var(--ts-text-subtle); }
@@ -970,9 +1011,11 @@ a.stat-tile:hover { border-color: var(--ts-accent-border-strong); box-shadow: va
   box-shadow: var(--ts-shadow);
   font-size: var(--ts-text-md);
   pointer-events: auto;
-  transition: opacity 200ms ease;
+  transition: opacity var(--ts-motion-base) var(--ts-ease), transform var(--ts-motion-base) var(--ts-ease);
 }
-.app-toast.show { display: flex; }
+.app-toast.show { display: flex; animation: ts-toast-in var(--ts-motion-base) var(--ts-ease); }
+.app-toast.is-leaving { opacity: 0; transform: translateY(8px); }
+@keyframes ts-toast-in { from { opacity: 0; transform: translateY(8px); } }
 .app-toast > .icon { margin-top: 2px; }
 .app-toast .toast-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .app-toast .btn-close { flex: none; width: 0.6rem; height: 0.6rem; margin-top: 3px; }
@@ -1032,6 +1075,9 @@ a.stat-tile:hover { border-color: var(--ts-accent-border-strong); box-shadow: va
 .swatch-name { display: block; padding: 6px 8px; font-family: var(--ts-font-mono); overflow-wrap: anywhere; }
 .guide-section { margin-bottom: var(--ts-space-6); }
 .guide-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ts-space-3); }
+.motion-demo { display: grid; gap: var(--ts-space-1); width: 160px; }
+.motion-demo-bar { display: block; width: 24px; height: 8px; border-radius: var(--ts-radius-pill); background: var(--ts-accent); transition-property: width; transition-timing-function: var(--ts-ease); }
+.motion-demo:hover .motion-demo-bar { width: 160px; }
 .guide-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--ts-space-2); font-size: var(--ts-text-xs); color: var(--ts-text-muted); }
 .guide-icons > span { display: flex; align-items: center; gap: var(--ts-space-2); }
 .guide-icons .icon { width: 20px; height: 20px; color: var(--ts-text); }

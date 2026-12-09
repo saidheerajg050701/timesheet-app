@@ -1,6 +1,6 @@
 # Requirements
 
-What the app must do, as it works today (after Change 14 Part B). The detailed rules
+What the app must do, as it works today (after Change 15 Part A). The detailed rules
 are the decisions in [decisions/](decisions/README.md) — **a decision file wins over this page**.
 How it is built: [architecture.md](architecture.md). How it is tested: [testing.md](testing.md).
 How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD_GUIDE.md).
@@ -185,7 +185,15 @@ Rules: [D-32](decisions/D-032-submitting-requires-at-least-one-entry-add.md)–[
 - To submit, a week needs at least one entry and not only Break rows. Only the current week and
   earlier can be opened.
 - Problems are shown on their cell and in its dialog; the page warns before leaving with unsaved
-  changes. The same grid is used read-only on submitted, approved and locked weeks, change
+  changes (on a week that saves itself it saves first).
+- **Autosave** ([D-181](decisions/D-181-change-15-autosave-on-the-weekly-grid.md)): the
+  employee's own week saves itself as a draft about 1.5 s after a change is finished, with
+  Save draft's checks, and shows "Saving… / Saved at 10:42 AM / Could not save". It never
+  submits, never touches a submitted, locked or approved week, and is not on a manager's edit.
+  No email; no audit row for a draft, one marked row per change on a reopened week.
+- **Keyboard** ([D-182](decisions/D-182-change-15-keyboard-in-the-grid-and-shortcuts-help.md)):
+  arrow keys, Home and End move between day cells, Enter opens a day, Esc closes dialogs and
+  menus, `?` shows the keyboard shortcuts. The same grid is used read-only on submitted, approved and locked weeks, change
   requests, Approvals and Team.
 - **Save draft** / **Submit** before **Saturday 12:00** company time. After submitting the week
   is read-only. An unsubmitted week becomes **LOCKED / missed** at the deadline (worked out when
@@ -344,6 +352,9 @@ transaction as its `PeriodApproval` ([D-10](decisions/D-010-periodapproval-is-th
   ([D-86](decisions/D-086-performance.md), [D-164](decisions/D-164-speed.md)).
 - **Accessibility:** keyboard use, labels and focus on the grid and dialogs ([D-110](decisions/D-110-comfort-and-accessibility.md)); AA
   contrast in the light and the dark theme, reduced motion respected ([D-176](decisions/D-176-change-14-design-system-sidebar-layout-and-dark-mode.md)).
+- **Smoothness without new rules:** pages change without a full reload, with short transitions
+  ([D-179](decisions/D-179-change-15-pages-without-a-reload.md), [D-180](decisions/D-180-change-15-motion-tokens-and-transitions.md)); every URL still
+  answers with a whole page, and everything works with JavaScript off.
 - **Tests:** every rule has a catalogued test; `bash scripts/test_all.sh` passes before every
   commit ([testing](testing.md)).
 

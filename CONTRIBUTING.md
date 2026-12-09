@@ -10,9 +10,9 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 1. **One change at a time.** Describe the change; it gets a name (Change 15, Refactor R4, …).
 2. **Plan first.** Before any code: explain how the app works today in that area, ask the open
    questions, and agree the plan. Rules that are unclear are asked about, never guessed.
-3. **Record the decisions.** Every new rule is a decision with the next number (**D-178**, …):
+3. **Record the decisions.** Every new rule is a decision with the next number (**D-183**, …):
    a new file in [docs/decisions/](docs/decisions/README.md) (copy the shape of the latest one;
-   file name padded, e.g. `D-178-short-title.md`) and a row in the index. A decision that changes
+   file name padded, e.g. `D-183-short-title.md`) and a row in the index. A decision that changes
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
@@ -54,6 +54,16 @@ How changes are made to the Employee Timesheet App. This is a private project (s
   status badge, empty state; the classes in `theme.css`) — the style guide `/styleguide/` shows
   them all. A new component or token goes on the style guide in the same change and must read
   well in both themes.
+- **Pages change without a reload** (D-179): logged-in pages are boosted by HTMX, and
+  `static/js/app.js` swaps only `<main>`. So: every page script is loaded once in
+  `templates/base.html` and prepares its page inside `TS.onPage(function () { … })` — never
+  put a `<script>` in a page template, and never rely on code that runs once per page load. A
+  link or form that answers with a file, or leaves the app (the Admin), gets
+  `hx-boost="false"`. Every URL must still answer with a whole page.
+- **Motion** (D-180): durations and the curve are tokens (`--ts-motion-fast / base / slow`,
+  `--ts-ease`); animate things on the way in only; reduced motion must switch it off.
+- **Autosave** (D-181): only `weeks.autosave_week` (which calls `save_week`); only on the
+  employee's own editable week; never on a manager's edit; never a submit.
 - **Front end:** Django templates, Bootstrap 5, HTMX and Chart.js from `static/vendor/`; no
   JavaScript build step and nothing loaded from another site (fonts and icons are vendored). Each app keeps its templates in `apps/<app>/templates/<app>/` and its JS
   in `apps/<app>/static/<app>/`.

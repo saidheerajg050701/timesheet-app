@@ -44,11 +44,12 @@ def load_sheet(employee, week_start):
     return Timesheet.objects.filter(employee=employee, week_start=week_start).first()
 
 
-def save_week(employee, week_start, entries, *, now, submit=False):
+def save_week(employee, week_start, entries, *, now, submit=False, autosave=False):
     """Replace the week's entries (save draft) and optionally submit it.
 
     Raises WeekLocked (403) if the week is not editable, ValidationError with plain-English
-    messages if the entries break a rule. Nothing is written in either case.
+    messages if the entries break a rule. Nothing is written in either case. `autosave` only
+    marks the audit row of a reopened week (D-181); autosave_week is its one caller.
     """
     state = week_state(employee, week_start, load_sheet(employee, week_start), now)
     if not state.editable:
@@ -76,7 +77,7 @@ def save_week(employee, week_start, entries, *, now, submit=False):
                 sheet.pk,
                 actor=employee,
                 before={"entries": before},
-                after={"entries": after},
+                after={"entries": after, "autosave": True} if autosave else {"entries": after},
             )
         if submit:
             reopened = sheet.status == Timesheet.Status.REOPENED  # by an unlock or a rejection
@@ -100,6 +101,36 @@ def save_week(employee, week_start, entries, *, now, submit=False):
             )
             approvals.notifications().week_submitted(audit_row, resubmitted=reopened)
     return sheet
+
+
+@dataclass
+class Autosave:
+    """What an autosave did (D-181): `saved` is False when there was nothing to write."""
+
+    sheet: Timesheet | None
+    saved: bool
+
+
+def autosave_week(employee, week_start, entries, *, now):
+    """The weekly grid saving itself (Change 15, D-181): Save draft without the button.
+
+    It is save_week(submit=False) — the same checks, the same WeekLocked / ValidationError —
+    and can never submit. Nothing is written when the entries equal what is saved, or when
+    the week has no timesheet yet and nothing was entered (the week stays "Not started").
+    """
+    sheet = load_sheet(employee, week_start)
+    state = week_state(employee, week_start, sheet, now)
+    if not state.editable:
+        label = STATUS_LABELS[state.status].lower()
+        raise WeekLocked(f"This week is {label} and can't be changed.")
+    if sheet is None and not entries:
+        return Autosave(None, saved=False)
+    if sheet is not None:
+        saved = entries_snapshot(sheet.entries.select_related("project", "task"))
+        if saved == entries_snapshot(entries):
+            return Autosave(sheet, saved=False)
+    sheet = save_week(employee, week_start, entries, now=now, submit=False, autosave=True)
+    return Autosave(sheet, saved=True)
 
 
 def submission_errors(entries):

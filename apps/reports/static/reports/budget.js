@@ -1,7 +1,8 @@
 // Reports → Project budget (Change 12, D-170): cost to date against budget per project.
 // Data only from the json_script block #budget-chart-data; the table below the chart has the
 // same numbers, so nothing depends on this file.
-(function () {
+// Started for every page through TS.onPage (D-179): pages change without a reload.
+window.TS.onPage(function () {
   var source = document.getElementById("budget-chart-data");
   var canvas = document.getElementById("budget-chart");
   if (!source || !canvas || typeof Chart === "undefined" || !window.TS) return;
@@ -41,4 +42,4 @@
       },
     },
   });
-})();
+});

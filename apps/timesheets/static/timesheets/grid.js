@@ -5,9 +5,14 @@
 // the cell / row / day totals and the multi-slot hint live, and warn before leaving with
 // unsaved changes. Every slot is posted as the usual entry-N-* fields and the server
 // checks every rule again when saving; it also recomputes the day summary below the grid.
+// Change 15: the employee's own open week saves itself a moment after a change (D-181), the
+// arrow keys move between day cells (D-182), and pages change without a reload (D-179), so
+// the grid on a new page is started through TS.onPage.
 (function () {
   var dirty = false;
   var opener = null;
+  var LEAVE = "This week has changes that are not saved. Leave without saving them?";
+  var here = null; // the address of the page the unsaved changes are on
 
   function minutesOf(value) {
     var match = /^(\d{1,2}):(\d{2})/.exec(value || "");
@@ -94,9 +99,150 @@
 
   function changed(grid) {
     dirty = true;
+    here = window.location.href;
     refresh(grid);
     document.body.dispatchEvent(new Event("rows-changed")); // the server's day summary
+    if (!dialogOpen()) scheduleSave(); // typing in an open day box waits until it is closed
   }
+
+  // --- autosave (Change 15, D-181) ------------------------------------------------------
+  // Only a form with data-autosave-url saves itself: the employee's own week while it can
+  // be changed. The server runs Save draft's checks (never a submit) and answers in JSON.
+  // Save draft and Submit stay, and are all there is when this script doesn't run.
+  var saveTimer = null;
+  var saving = null; // the save that is on its way, if any
+  var saveAgain = false;
+
+  function autosaveForm() {
+    return document.querySelector("form[data-autosave-url]");
+  }
+
+  function dialogOpen() {
+    return !!document.querySelector("[data-week-grid] dialog[open]");
+  }
+
+  function saveNote(state, message) {
+    var note = document.getElementById("autosave-note");
+    if (!note) return;
+    note.hidden = false;
+    note.dataset.state = state;
+    note.textContent = message;
+  }
+
+  function scheduleSave() {
+    if (!autosaveForm()) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(autosave, 1500);
+  }
+
+  function autosave() {
+    // Resolves to true when nothing is left unsaved.
+    clearTimeout(saveTimer);
+    var form = autosaveForm();
+    if (!form || !dirty) return Promise.resolve(true);
+    if (dialogOpen()) return Promise.resolve(false);
+    if (saving) {
+      saveAgain = true;
+      return saving.then(function () { return !dirty; });
+    }
+    saveNote("saving", "Saving…");
+    dirty = false; // whatever is typed from now on is a new change
+    saving = fetch(form.dataset.autosaveUrl, {
+      method: "POST", body: new FormData(form), credentials: "same-origin",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    }).then(function (response) {
+      if (response.redirected && window.TS.loginExpired(response.url)) return { expired: true };
+      return response.json();
+    }).then(function (answer) {
+      if (!document.contains(form)) return true; // another page meanwhile
+      if (answer.expired) {
+        dirty = true;
+        saveNote("error", "Could not save: your login has expired. Log in again — what you changed since the last save will have to be entered again.");
+        window.TS.toLogin(); // back to this week after logging in
+        return false;
+      }
+      if (answer.saved) {
+        saveNote("saved", "Saved at " + answer.at);
+        var badge = document.getElementById("week-status");
+        if (badge && answer.badges) badge.closest(".badges").outerHTML = answer.badges;
+        if (answer.changed) document.body.dispatchEvent(new Event("rows-changed")); // Status tile
+        return true;
+      }
+      dirty = true;
+      var problems = answer.errors || [];
+      saveNote("error", "Could not save: " + (problems[0] || "please try Save draft.")
+        + (problems.length > 1 ? " (and " + (problems.length - 1) + " more — press Save draft to see them all)" : ""));
+      return false;
+    }).catch(function () {
+      dirty = true;
+      saveNote("error", "Could not save — no answer from the server. Your changes are still on this page; press Save draft to try again.");
+      return false;
+    }).then(function (ok) {
+      saving = null;
+      if (saveAgain) {
+        saveAgain = false;
+        scheduleSave();
+      }
+      return ok;
+    });
+    return saving;
+  }
+
+  // Leaving by a link inside the app doesn't reload the page any more (D-179), so the
+  // browser's own "leave this page?" question isn't asked: save first, or ask here.
+  document.addEventListener("htmx:confirm", function (event) {
+    var from = event.detail.elt;
+    if (!from || !from.matches || !from.matches("a, form")) return; // not the grid's own requests
+    if (from.matches("form") && from.querySelector("[data-week-grid]")) {
+      // Save draft / Submit: an autosave still on its way finishes first, so the button's
+      // save is always the last word.
+      if (!saving) return;
+      event.preventDefault();
+      saving.then(function () { event.detail.issueRequest(true); });
+      return;
+    }
+    if (!dirty) return;
+    event.preventDefault();
+    function leave() {
+      dirty = false;
+      event.detail.issueRequest(true);
+    }
+    if (!autosaveForm()) {
+      if (window.confirm(LEAVE)) leave();
+      return;
+    }
+    autosave().then(function (ok) {
+      if (window.TS.leaving) return; // the login expired: on the way to the login page
+      if (ok || window.confirm(LEAVE)) leave();
+    });
+  });
+
+  // Back / Forward (D-179): the browser has already moved to the other address when it tells
+  // us, and inside the app nothing is unloaded, so its own question isn't asked. With unsaved
+  // changes we stop HTMX from loading that page and put this page's address back; a week
+  // that saves itself is saved first. Leaving after all goes back to where the browser was
+  // heading. Registered before HTMX's own listener, so it runs first.
+  window.addEventListener("popstate", function (event) {
+    if (!dirty || window.TS.leaving) return;
+    if (!autosaveForm()) {
+      if (window.confirm(LEAVE)) {
+        dirty = false; // HTMX carries on to that page
+        return;
+      }
+      event.stopImmediatePropagation();
+      window.history.pushState({ htmx: true }, "", here);
+      return;
+    }
+    event.stopImmediatePropagation();
+    window.history.pushState({ htmx: true }, "", here);
+    autosave().then(function (ok) {
+      if (window.TS.leaving) return;
+      if (ok || window.confirm(LEAVE)) {
+        dirty = false;
+        window.history.back();
+      }
+    });
+  }, true);
 
   // --- slots --------------------------------------------------------------------------
   function nextIndex() {
@@ -151,6 +297,7 @@
     if (grid) refresh(grid);
     if (opener && document.contains(opener)) opener.focus();
     opener = null;
+    if (dirty) scheduleSave(); // the day box is closed: what was typed in it can be saved
   }, true);
 
   // --- add a row ----------------------------------------------------------------------
@@ -405,19 +552,55 @@
     }
   });
 
+  // --- arrow keys between day cells (Change 15, D-182) -----------------------------------
+  // Left / Right: the day before / after; Up / Down: the same day in the row above / below;
+  // Home / End: the first / last day of the row. Enter opens the day (it is a button).
+  var MOVES = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+  document.addEventListener("keydown", function (event) {
+    var button = event.target.closest && event.target.closest(".week-grid td.grid-cell .cell-button");
+    if (!button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    var move = MOVES[event.key];
+    if (!move && event.key !== "Home" && event.key !== "End") return;
+    var row = button.closest("tr.grid-row");
+    var rows = Array.from(row.parentElement.querySelectorAll("tr.grid-row"));
+    var at = rows.indexOf(row);
+    var day = Array.from(row.querySelectorAll("td.grid-cell")).indexOf(button.closest("td"));
+    var step = move || [0, event.key === "Home" ? 1 : -1];
+    if (!move) day = event.key === "Home" ? -1 : 7; // walk in from the edge
+    var target = null;
+    while (!target) { // skip cells that have nothing to open (a read-only week)
+      at += step[0];
+      day += step[1];
+      if (at < 0 || at >= rows.length || day < 0 || day > 6) break;
+      var cell = rows[at].querySelectorAll("td.grid-cell")[day];
+      target = cell && cell.querySelector(".cell-button");
+    }
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  });
+
+  // Capture: before HTMX reads the form for a boosted save (D-179).
   document.addEventListener("submit", function (event) {
     if (!event.target.querySelector("[data-week-grid]")) return;
     event.target.querySelectorAll(".grid-slot").forEach(function (slot) {
       if (isEmpty(slot)) slot.remove();
     });
+    clearTimeout(saveTimer);
+    saveAgain = false;
     dirty = false; // leaving by saving is fine
-  });
+  }, true);
 
   window.addEventListener("beforeunload", function (event) {
-    if (!dirty) return;
+    if (!dirty || window.TS.leaving) return;
     event.preventDefault();
     event.returnValue = ""; // the browser shows its own "leave this page?" question
   });
 
-  document.querySelectorAll("[data-week-grid]").forEach(refresh);
+  // Every page that shows a grid, at the first load and after each page change (D-179).
+  window.TS.onPage(function () {
+    dirty = false;
+    clearTimeout(saveTimer);
+    document.querySelectorAll("[data-week-grid]").forEach(refresh);
+  });
 })();

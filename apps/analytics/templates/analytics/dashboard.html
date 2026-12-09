@@ -36,10 +36,3 @@
 {% endif %}
 {% include "analytics/_dashboard.html" with dash=dash own=True %}
 {% endblock %}
-
-{% block scripts %}
-<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
-<script src="{% static 'js/charts.js' %}"></script>
-<script src="{% static 'timesheets/countdown.js' %}"></script>
-<script src="{% static 'analytics/dashboard.js' %}"></script>
-{% endblock %}

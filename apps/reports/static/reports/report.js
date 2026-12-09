@@ -1,7 +1,8 @@
 // Reports → Project hours (Change 11, D-160–D-163). Convenience only: the filters are a plain
 // GET form (every value is checked again on the server), and the chart has a table with the
 // same numbers. Chosen projects become removable chips posted as project=I-001.
-(function () {
+// Started for every page through TS.onPage (D-179): pages change without a reload.
+window.TS.onPage(function () {
   var form = document.getElementById("report-filters");
   if (form) {
     var period = form.querySelector("[data-role=period]");
@@ -86,4 +87,4 @@
       } } } },
     },
   });
-})();
+});

@@ -2,7 +2,8 @@
 // on the page (each row lists its tabs in data-filters); nothing is asked from the server and
 // who can be approved doesn't change. A row that is hidden is unticked, so "Bulk approve
 // selected" only ever acts on rows you can see.
-(function () {
+// Started for every page through TS.onPage (D-179): pages change without a reload.
+window.TS.onPage(function () {
   var tabs = document.querySelectorAll("#approval-filters [data-filter]");
   var rows = document.querySelectorAll("#approval-rows tbody tr[data-employee]");
   var empty = document.getElementById("filter-empty");
@@ -23,4 +24,4 @@
   tabs.forEach(function (tab) {
     tab.addEventListener("click", function () { show(tab.getAttribute("data-filter")); });
   });
-})();
+});

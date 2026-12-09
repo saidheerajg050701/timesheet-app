@@ -11,12 +11,13 @@
 
 - **Audience:** You (the project owner), building the app with Claude Code inside the Google Antigravity IDE
 - **Target:** A web application that runs entirely on your Mac (localhost), with local databases
-- **Version:** 4.4 — December 7, 2026 (Change 14 Part B: new visual design on every page; version 1 of the app was complete at 2.3, Phases 0–12)
+- **Version:** 4.5 — December 8, 2026 (Change 15 Part A: pages without a reload, transitions, autosave, keyboard; version 1 of the app was complete at 2.3, Phases 0–12)
 
 ### What changed
 
 | Version | Change | Details |
 |---|---|---|
+| 4.5 | **Change 15 (UI-2) – Smooth interactions, Part A (no rule changed)** | Pages change without a full reload (HTMX boost: only the main content is swapped; Back / Forward, deep links and reload keep working; downloads, Log out and the Admin load normally); motion tokens and gentle transitions, off with reduced motion; the employee's own open week saves itself as a draft with Save draft's checks (never a submit, never a manager's edit, no email; audit: none for a draft, one marked row per changed save of a reopened week); arrow keys in the grid and a "Keyboard shortcuts" dialog on `?`. D-179 – D-182, T-312 – T-327. No new library, no migration. |
 | 4.4 | **Change 14 (UI-1) – New visual design, Part B (no change in behaviour)** | The same look on every remaining page (timesheet list, requests, Team, both reports, Payroll, Profile, 403 / 404), one page width with one left edge, the filter bar (one row, Apply next to it) and "Reports › Project hours" in the top bar; the Django Admin on the tokens (indigo, Inter, light / dark), the 500 page and the emails in the brand colour and font. 394 tests, coverage 98.38 % (D-178, T-308–T-311) |
 | 4.3 | **Change 14 (UI-1) – New visual design, Part A (no change in behaviour)** | Design tokens for light and dark in `static/css/tokens.css` (indigo brand), Inter and Lucide vendored with their licences, a left sidebar grouped by role with a top bar and breadcrumb, dark mode (System / Light / Dark, remembered per browser), components styled once (toasts instead of page-top banners), an admins-only style guide at `/styleguide/`; the weekly grid, Approvals and the Dashboard reworked; small additions: today's column and week tiles, Approvals count tiles and filter tabs, "Waiting for you". 390 tests, coverage 98.36 % (D-176, D-177, T-296–T-307). Part B follows after review |
 | 4.2 | **Change 13 – Email notifications, tested locally with Mailpit** | New app **notifications**: nine emails (Friday reminder, Submitted, Team member submitted, Edited and resubmitted, Approved, Rejected, Unlocked, Change request raised, Edited by your manager), sent only after the action commits and at most once (the email log), never with pay data; off by default, the Terminal by default, only a mail server on this Mac allowed (`notifications.E001`) unless `EMAIL_ALLOW_EXTERNAL`; `send_timesheet_reminders` with a launchd schedule file; Admin → Email logs with Send reminders now and Preview emails; data commands never email. 375 tests, coverage 98.34 % (D-175, T-271–T-295) |
@@ -84,8 +85,9 @@
 | Refactor R2 | projects, compensation and reports apps; all apps in apps/; templates and JS per app — no behaviour change | `6421d8e` | Done |
 | Refactor R3 | Documentation split into architecture, requirements, decisions, testing, runbooks and user guides; CHANGELOG, CONTRIBUTING, LICENSE — docs only | `4a9c7b7` | Done |
 | Change 13 | Email notifications (reminder, submitted, team, resubmitted, approved, rejected, unlocked, change request, edited), local only, tested with Mailpit (post-release) | `d4cb9ab` | Done |
-| Change 14 (UI-1), Part A | New visual design: design tokens, indigo, Inter and Lucide (vendored), sidebar layout, dark mode, components, style guide; weekly grid, Approvals and Dashboard reworked; three small additions — no behaviour change (post-release) | (commit pending) | Part A done — reviewed and approved by the owner |
-| Change 14 (UI-1), Part B | The new look on every other page; one page width; filter bar; Django Admin, 500 page and emails in the brand colour and font — no behaviour change (post-release) | (commit pending) | Done |
+| Change 14 (UI-1), Part A | New visual design: design tokens, indigo, Inter and Lucide (vendored), sidebar layout, dark mode, components, style guide; weekly grid, Approvals and Dashboard reworked; three small additions — no behaviour change (post-release) | `4bb6c6f` | Done |
+| Change 14 (UI-1), Part B | The new look on every other page; one page width; filter bar; Django Admin, 500 page and emails in the brand colour and font — no behaviour change (post-release) | `0b311e9` | Done |
+| Change 15 (UI-2), Part A | Smooth interactions: pages without a full reload, transitions, autosave on the weekly grid, keyboard in the grid and the shortcuts dialog — no rule changed (post-release) | (commit pending) | Part A done — waiting for the owner's OK before Part B (copy last week, fill across, command palette, phone day view) |
 
 ---
 

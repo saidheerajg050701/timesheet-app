@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Notifications
-- **From:** Change 13 – Email notifications (not committed yet)
+- **From:** Change 13 – Email notifications (`d4cb9ab`)
 - **Recorded:** 2026-11-03
 
 ## Context

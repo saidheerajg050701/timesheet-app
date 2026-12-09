@@ -70,7 +70,7 @@
   </div>
 {% endif %}
 
-<form method="post" id="week-form" novalidate>
+<form method="post" id="week-form" novalidate{% if autosave_url %} data-autosave-url="{{ autosave_url }}"{% endif %}>
   {% csrf_token %}
   {% include "timesheets/_grid.html" %}
   {% if state.editable %}
@@ -78,21 +78,18 @@
       <button type="submit" name="action" value="save" class="btn btn-outline-primary">Save draft</button>
       <button type="submit" name="action" value="submit" class="btn btn-primary"
               onclick="return confirm('Submit this week? It becomes read-only.')">Submit</button>
+      {# Filled in by grid.js when the week saves itself (D-181); empty without JavaScript. #}
+      <span class="autosave-note" id="autosave-note" role="status" aria-live="polite" hidden></span>
     </div>
     <p class="small text-body-secondary">
       Click a day to enter time. Work and Break need a start and end time (15-minute steps, same
       day, no overlaps); leave (PTO, Sick, Holiday) is entered in hours. A reason is optional.
       Break time is unpaid and never counted in Total worked hours. Everything is checked
-      again when you save.
+      again when you save. Your changes are saved as a draft automatically; nothing is
+      submitted until you press Submit.
     </p>
   {% endif %}
   <h2 class="section-title" id="week-summary-title">This week</h2>
   {% include "timesheets/_summary.html" with live=state.editable %}
 </form>
-{% endblock %}
-
-{% block scripts %}
-<script src="{% static 'timesheets/countdown.js' %}"></script>
-<script src="{% static 'projects/project_search.js' %}"></script>
-<script src="{% static 'timesheets/grid.js' %}"></script>
 {% endblock %}

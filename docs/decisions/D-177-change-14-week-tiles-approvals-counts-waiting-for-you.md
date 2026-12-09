@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** UI
-- **From:** Change 14 (UI-1) – New visual design, Part A (not committed yet)
+- **From:** Change 14 (UI-1) – New visual design, Part A (`4bb6c6f`)
 - **Recorded:** 2026-12-07
 
 ## Context

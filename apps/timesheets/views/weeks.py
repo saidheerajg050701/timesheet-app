@@ -2,8 +2,9 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
@@ -27,6 +28,7 @@ from apps.timesheets.services.summary import summarize
 from apps.timesheets.services.weeks import (
     STATUS_LABELS,
     WeekLocked,
+    autosave_week,
     entry_rows,
     load_sheet,
     my_weeks,
@@ -87,6 +89,35 @@ def timesheet_week(request, week):
                 return redirect("timesheet_week", week=week_start)
     context = _week_context(me, state, attempt, now)
     return render(request, "timesheets/week.html", context)
+
+
+@require_POST
+def timesheet_autosave(request, week):
+    """The grid saving itself a moment after a change (Change 15, D-181): Save draft without
+    the button, answered as JSON for the "Saved at 10:42" note. The rules are autosave_week's
+    (save_week, never a submit: the posted "action" is not read). 403 when the week can't be
+    changed, 400 with the problems when a rule is broken; nothing is saved in either case."""
+    me, week_start = _own_week(request, week)
+    now = timezone.now()
+    attempt = SaveAttempt(request.POST, week_start)
+    errors = [str(message) for message in attempt.errors]
+    result = None
+    if not errors:
+        try:
+            result = autosave_week(me, week_start, attempt.entries, now=now)
+        except WeekLocked as exc:
+            return JsonResponse({"saved": False, "locked": True, "errors": [str(exc)]}, status=403)
+        except ValidationError as exc:
+            errors = list(exc.messages)
+    if errors:
+        return JsonResponse({"saved": False, "errors": errors}, status=400)
+    state = week_state(me, week_start, result.sheet, now)
+    badges = render_to_string(
+        "includes/week_badges.html",
+        {"state": state, "label": STATUS_LABELS[state.status], "badge_id": "week-status"},
+    )
+    saved_at = now.astimezone(company_tz()).strftime("%-I:%M %p")
+    return JsonResponse({"saved": True, "changed": result.saved, "at": saved_at, "badges": badges})
 
 
 class SaveAttempt:
@@ -155,6 +186,10 @@ def _week_context(me, state, attempt, now):
         "today_col": today_column(state.week_start, now),
         "tiles_state": state,  # the four tiles under the grid (D-177)
         "tiles_label": STATUS_LABELS[state.status],
+        # The grid saves itself only on the employee's own editable week (D-181).
+        "autosave_url": reverse("timesheet_autosave", args=[state.week_start])
+        if state.editable
+        else "",
         "previous_week": state.week_start - timedelta(weeks=1),
         "next_week": state.week_start + timedelta(weeks=1)
         if state.week_start < current_week

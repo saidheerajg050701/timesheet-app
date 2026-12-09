@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-179, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-183, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-178).
+and the guide write it (D-01 … D-182).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -189,3 +189,7 @@ and the guide write it (D-01 … D-178).
 | [D-176](D-176-change-14-design-system-sidebar-layout-and-dark-mode.md) | Change 14 – design system, sidebar layout and dark mode | UI | Change 14 – New visual design | Accepted |
 | [D-177](D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md) | Change 14 – week tiles, Approvals counts and filters, "Waiting for you" | UI | Change 14 – New visual design | Accepted |
 | [D-178](D-178-change-14-part-b-one-page-width-filter-bar-admin-and-emails.md) | Change 14 Part B – one page width, filter bar, Admin and emails in the new look | UI | Change 14 – New visual design | Accepted |
+| [D-179](D-179-change-15-pages-without-a-reload.md) | Change 15 – pages change without a full reload | UI | Change 15 – Smooth interactions | Accepted |
+| [D-180](D-180-change-15-motion-tokens-and-transitions.md) | Change 15 – motion tokens and gentle transitions | UI | Change 15 – Smooth interactions | Accepted |
+| [D-181](D-181-change-15-autosave-on-the-weekly-grid.md) | Change 15 – autosave on the weekly grid | Timesheets | Change 15 – Smooth interactions | Accepted |
+| [D-182](D-182-change-15-keyboard-in-the-grid-and-shortcuts-help.md) | Change 15 – keyboard in the grid and the shortcuts dialog | UI | Change 15 – Smooth interactions | Accepted |

@@ -7,8 +7,9 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.4 | [Change 14 (UI-1) – New visual design, Part B](#44--change-14-ui-1--new-visual-design-part-b) | not committed yet | 2026-12-07 |
-| 4.3 | [Change 14 (UI-1) – New visual design, Part A](#43--change-14-ui-1--new-visual-design-part-a) | not committed yet | 2026-12-07 |
+| 4.5 | [Change 15 (UI-2) – Smooth interactions, Part A](#45--change-15-ui-2--smooth-interactions-part-a) | not committed yet | 2026-12-08 |
+| 4.4 | [Change 14 (UI-1) – New visual design, Part B](#44--change-14-ui-1--new-visual-design-part-b) | `0b311e9` | 2026-12-07 |
+| 4.3 | [Change 14 (UI-1) – New visual design, Part A](#43--change-14-ui-1--new-visual-design-part-a) | `4bb6c6f` | 2026-12-07 |
 | 4.2 | [Change 13 – Email notifications](#42--change-13--email-notifications) | `d4cb9ab` | 2026-11-03 |
 | 4.1 | [Refactor R3 – Documentation](#41--refactor-r3--documentation) | `4a9c7b7` | 2026-10-30 |
 | 4.0 | [Refactor R2 – Own apps; everything in apps/](#40--refactor-r2--own-apps-everything-in-apps) | `6421d8e` | 2026-10-30 |
@@ -29,6 +30,39 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.5 – Change 15 (UI-2) – Smooth interactions, Part A
+
+The app feels continuous, with no change to deadlines, statuses, approvals, permissions,
+payroll, numbers, downloads, emails or URLs (T-312 … T-327). No new library, no migration.
+- **No full page reloads** ([D-179](docs/decisions/D-179-change-15-pages-without-a-reload.md)): sidebar
+  and in-page links and forms swap only the main content; the sidebar and top bar stay; the
+  active item, breadcrumbs, title, address, Back / Forward, deep links and reload keep working;
+  charts, theme and toasts work after every swap. Downloads, Log out and the Admin load the
+  ordinary way. Every page script is now loaded once and starts through `TS.onPage`.
+- **Transitions** ([D-180](docs/decisions/D-180-change-15-motion-tokens-and-transitions.md)): motion
+  tokens; a new page fades in, dialogs and menus fade in, toasts slide, the sidebar's collapse
+  glides; all off with reduced motion.
+- **Autosave** ([D-181](docs/decisions/D-181-change-15-autosave-on-the-weekly-grid.md)): the employee's
+  own open week saves itself as a draft about 1.5 s after a change, with Save draft's checks
+  and a "Saving… / Saved at 10:42 AM / Could not save" note. Never a submit, never on a
+  submitted, locked or approved week, never on a manager's edit, never an email. Audit: nothing
+  for a draft (as Save draft); on a reopened week one UPDATE row per changed save, marked
+  `autosave`. Save draft and Submit stay and work without JavaScript.
+- **Keyboard** ([D-182](docs/decisions/D-182-change-15-keyboard-in-the-grid-and-shortcuts-help.md)):
+  arrow keys, Home and End between grid cells; Enter opens a day; Esc closes dialogs and menus;
+  `?` (or the user menu) opens "Keyboard shortcuts".
+- **When things go wrong** (added after the owner's review, D-179): with unsaved changes the
+  browser's Back / Forward ask first, on your own week (after trying to save) and on a
+  manager's edit; when the login has expired, a link, a button, Back, the autosave, the day
+  summary, row actions and the project search all lead to the login page and back to the same
+  page — the login page is never drawn inside the week, and the autosave note gives the
+  reason; 404 shows inside the layout, a failing page opens the real error page, a failing
+  save says so and leaves the page as it is.
+- **Behaviour that changed on purpose:** leaving your own week no longer asks about unsaved
+  changes, because it saves itself first (T-167 updated); a manager's edit still asks.
+- **Docs:** the wording about "the same floor as payroll" in D-177 was corrected; the Change 14
+  commit ids are filled in.
 
 ## 4.4 – Change 14 (UI-1) – New visual design, Part B
 

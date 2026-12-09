@@ -49,6 +49,14 @@
   </div>
 </section>
 
+<section class="guide-section" id="guide-motion">
+  <h2 class="section-title">Motion</h2>
+  <div class="card card-body">
+    <p class="text-body-secondary">Short and gentle, and only on the way in: a new page fades in, dialogs and menus fade in as they open, toasts slide in, the sidebar's width glides. All of it is switched off for people who ask their system for reduced motion. Point at a bar to see each duration with the curve <code>--ts-ease</code>.</p>
+    <div class="guide-row">{% for m in motion %}<span class="motion-demo small"><span class="motion-demo-bar" style="transition-duration: var(--ts-motion-{{ m }})"></span><code>--ts-motion-{{ m }}</code></span>{% endfor %}</div>
+  </div>
+</section>
+
 <section class="guide-section" id="guide-icons">
   <h2 class="section-title">Icons</h2>
   <div class="card card-body">

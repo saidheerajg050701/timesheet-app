@@ -95,6 +95,27 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   static/css/admin.css (tokens only). templates/500.html and the email templates are the only
   files with literal colours; they must equal the tokens' values (T-310). The sidebar group
   shown before the page in the top bar is navigation.CRUMB_GROUPS.
+- Pages without a reload (D-179): logged-in pages are boosted (`<body hx-boost>`); static/js/app.js
+  swaps only `<main id="main">` and copies the sidebar's active item, the breadcrumbs (#crumbs)
+  and the toasts; Back/Forward re-fetch the app shell (`hx-history-elt`, history cache off).
+  Every URL still answers with a whole page. Every page script is loaded once in base.html and
+  prepares its page inside `TS.onPage(...)` (first load, every swap, Back/Forward) — never a
+  `<script>` in a page template, never code that assumes one load per page. A link or form that
+  answers with a file or leaves the app (downloads, Log out, the Admin) carries
+  `hx-boost="false"` (T-315 checks every template). Charts are destroyed on `ts:pageleave`.
+  A background request (fetch or htmx.ajax) must never put the login page on the page: check
+  `TS.loginExpired(url)` and call `TS.toLogin()` (non-boosted HTMX swaps are covered in app.js).
+  Unsaved grid changes are guarded for in-app links (`htmx:confirm`), Back/Forward (`popstate`,
+  before HTMX's listener) and the tab (`beforeunload`) — all in timesheets/grid.js.
+- Motion (D-180): durations and the curve are tokens (--ts-motion-fast/base/slow, --ts-ease);
+  things animate on the way in only; the reduced-motion rule must keep switching it all off.
+- Autosave (D-181): only weeks.autosave_week (→ save_week, submit=False) through
+  POST /timesheets/<week>/autosave/; only the employee's own editable week has
+  `data-autosave-url`; never on Edit directly or the Approvals edit; never a submit, never an
+  email; no audit row for a draft, one UPDATE row marked `"autosave": true` per changed save of
+  a reopened week. Save draft and Submit must keep working without JavaScript.
+- Keyboard (D-182): grid arrow keys live in timesheets/grid.js; a new shortcut is added to
+  templates/includes/shortcuts.html (the "?" dialog, static/js/keyboard.js) in the same change.
 - Small UI additions (D-177): Approvals count tiles and filter tabs come only from
   approvals.list_summary / PeriodRow.filters and never decide who can approve; "Waiting for you"
   only from pending.waiting_for; today's column from views/weeks.today_column.
@@ -114,9 +135,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-312 and get a row in the
+  tests in the same change. New catalogued tests continue at T-328 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-179 …) as a new file
+- Decisions: a new decision takes the next number (D-183 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.

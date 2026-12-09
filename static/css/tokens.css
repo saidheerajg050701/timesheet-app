@@ -150,6 +150,11 @@
   --ts-focus-color: rgba(79, 70, 229, 0.45);
   --ts-focus: 0 0 0 3px var(--ts-focus-color);
   --ts-transition: 150ms ease;
+  /* Motion (Change 15, D-180): how long things move, and the curve they follow */
+  --ts-motion-fast: 120ms;
+  --ts-motion-base: 200ms;
+  --ts-motion-slow: 320ms;
+  --ts-ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* Layout */
   --ts-max-width: 1400px;

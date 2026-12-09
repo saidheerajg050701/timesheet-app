@@ -27,6 +27,8 @@ from tests.factories import (
 )
 
 pytestmark = E2E
+# Since Change 15 a week may already be a Draft (it saves itself, D-181), so the status alone
+# no longer shows that Save draft has finished: these tests wait for its "Draft saved." message.
 
 
 def test_save_draft_then_submit_before_the_deadline(e2e_org, open_as):
@@ -62,6 +64,7 @@ def test_save_draft_then_submit_before_the_deadline(e2e_org, open_as):
     expect(cell(page, PORTAL, MONDAY)).to_have_text("8.00 · 2 slots")
     expect(page.locator("#entries [data-role=week-total]")).to_have_text("8.00")  # Break not in it
     page.get_by_role("button", name="Save draft").click()
+    expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
     assert TimeEntry.objects.count() == 3
 
@@ -100,7 +103,7 @@ def test_week_locks_after_the_deadline(e2e_org, make_week, open_as, clock):
 
 
 def test_weekly_grid_in_the_browser(e2e_org, make_week, open_as):
-    """T-167: E2E grid: add rows, two slots by keyboard, live totals, unsaved warning, narrow."""
+    """T-167: E2E grid: add rows, two slots by keyboard, live totals, saved by itself, narrow."""
     page = open_as(e2e_org.dev1)
     page.goto(week_url(THIS_WEEK))
     add_row(page, "Project work", "I-001 Customer Portal")
@@ -134,23 +137,22 @@ def test_weekly_grid_in_the_browser(e2e_org, make_week, open_as):
     panel.get_by_role("button", name="Done").click()
     expect(page.locator("#entries [data-role=week-total]")).to_have_text("8.50")  # leave not in it
 
+    # Change 15 (D-181): the week has saved itself, so leaving loses nothing and nobody is
+    # asked. (The question for pages that don't save themselves: T-321.)
+    expect(page.locator("#autosave-note")).to_contain_text("Saved at")
     warnings = []
     page.on("dialog", lambda dialog: warnings.append(dialog.type))
-    page.get_by_role("link", name="Dashboard").click()  # unsaved changes: the browser asks first
+    page.get_by_role("link", name="Dashboard").click()
     expect(page).to_have_url(re.compile(r"/$"))
-    assert "beforeunload" in warnings
+    assert warnings == []
+    assert TimeEntry.objects.count() == 3  # two time slots and the leave
     page.goto(week_url(THIS_WEEK))
-    assert TimeEntry.objects.count() == 0  # nothing was saved by leaving
-
-    add_row(page, "Project work", "I-001 Customer Portal")
-    panel = open_cell(page, PORTAL, tuesday)
-    panel.get_by_label("Start").fill("09:00")
-    panel.get_by_label("End").fill("12:00")
-    panel.get_by_label("Reason").fill("Bug fixes")
-    panel.get_by_role("button", name="Done").click()
-    page.get_by_role("button", name="Save draft").click()
     expect(status_of(page)).to_have_text("Draft")
-    assert TimeEntry.objects.count() == 1
+    expect(cell(page, PORTAL, tuesday)).to_contain_text("8.50")
+
+    page.get_by_role("button", name="Save draft").click()  # the button is still there
+    expect(page.get_by_role("alert")).to_contain_text("Draft saved.")
+    assert TimeEntry.objects.count() == 3
 
     page.set_viewport_size({"width": 390, "height": 844})
     scroller = page.locator(".grid-scroll")
@@ -206,6 +208,7 @@ def test_time_without_a_reason(e2e_org, open_as):
     panel.get_by_role("button", name="Done").click()
     expect(cell(page, PORTAL, MONDAY)).to_have_text("8.00")
     page.get_by_role("button", name="Save draft").click()
+    expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
     expect(page.locator("#errors")).to_have_count(0)
     assert TimeEntry.objects.get().reason == ""
@@ -268,6 +271,7 @@ def test_change_and_delete_rows(e2e_org, open_as):
     expect(page.locator("#day-summary")).to_contain_text("3:00")  # the server's summary too
 
     page.get_by_role("button", name="Save draft").click()
+    expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
     saved = TimeEntry.objects.get()
     assert (saved.project.code, saved.start_time, saved.end_time, saved.reason) == (
@@ -387,6 +391,7 @@ def test_tasks_and_charge_codes_in_a_real_browser(e2e_org, open_as):
     expect(cell(page, tst, MONDAY)).to_have_text("3.00")
     expect(page.locator("#entries").get_by_title("Charge code")).to_have_text(["I-002-TST"])
     page.get_by_role("button", name="Save draft").click()
+    expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
     page.get_by_role("button", name="Submit").click()
     expect(status_of(page)).to_have_text("Submitted")
@@ -438,6 +443,7 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     panel.get_by_label("End").fill("12:00")
     panel.get_by_role("button", name="Done").click()
     page.get_by_role("button", name="Save draft").click()
+    expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
 
     page.get_by_role("button", name=f"Row actions for {PORTAL}").click()
@@ -464,6 +470,7 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     mobile = "I-002 Mobile App · DEV Development"
     expect(cell(page, mobile, MONDAY)).to_have_text("3.00")
     page.get_by_role("button", name="Save draft").click()
+    expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
     assert TimeEntry.objects.get().project.code == "I-002"
     assert page.evaluate("document.documentElement.scrollWidth") <= size["width"]

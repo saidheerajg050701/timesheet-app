@@ -1,6 +1,7 @@
 // Dashboard charts (FR-5). Data comes only from the json_script block #dashboard-data
 // (D-80); every chart has a table with the same numbers, so nothing depends on this file.
-(function () {
+// Started for every page through TS.onPage (D-179): pages change without a reload.
+window.TS.onPage(function () {
   var source = document.getElementById("dashboard-data");
   if (!source || typeof Chart === "undefined" || !window.TS) return;
   var data = JSON.parse(source.textContent);
@@ -63,4 +64,4 @@
       },
     });
   });
-})();
+});

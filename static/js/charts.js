@@ -1,7 +1,8 @@
 // The Chart.js theme (Change 14, D-176; D-103): chart colours come from the design tokens in
 // css/tokens.css and follow light/dark. Load after chart.umd.min.js and before a page's own
 // chart script, which asks TS.chartTheme() for its colours. When the theme changes, every
-// chart on the page is re-coloured in place.
+// chart on the page is re-coloured in place. Pages change without a reload (D-179): a page's
+// charts are destroyed when it leaves, and its script draws them again through TS.onPage.
 (function () {
   if (typeof Chart === "undefined") return;
   var NAMES = { series: "--ts-chart-series", muted: "--ts-chart-muted", soft: "--ts-chart-soft", grid: "--ts-chart-grid" };
@@ -45,6 +46,10 @@
       chart.update("none");
     });
     current = next;
+  });
+
+  document.addEventListener("ts:pageleave", function () {
+    Object.keys(Chart.instances).forEach(function (id) { Chart.instances[id].destroy(); });
   });
 
   window.TS = window.TS || {};

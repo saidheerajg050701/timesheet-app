@@ -13,6 +13,8 @@ A decision in the **Timesheet** area, recorded during Version 1 (Phases 1–12).
 
 A reopened past week stays editable by its employee until `reopen_until`; D-33 only stops future weeks. Employee saves in a REOPENED week write an UPDATE audit row with before/after entries.
 
+**Added later:** since Change 15 a reopened week also saves itself; each autosave that changes the entries writes the same UPDATE row, marked `"autosave": true` ([D-181](D-181-change-15-autosave-on-the-weekly-grid.md)).
+
 ## Consequences
 
 - **Checked by:** [T-86](../testing.md#t-86)

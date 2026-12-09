@@ -6,15 +6,18 @@
   <title>{% block title %}Timesheets{% endblock %}</title>
   {# Sets light/dark and the collapsed sidebar before the page paints (D-176). #}
   <script src="{% static 'js/theme-init.js' %}"></script>
+  {# Back/Forward always ask the server again: no page copies kept in the browser (D-179). #}
+  <meta name="htmx-config" content='{"historyCacheSize": 0}'>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/theme.css' %}">
   {% block head %}{% endblock %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if not me %} class="is-anon"{% endif %}>
+{# Logged in, links and forms are "boosted" (D-179): js/app.js swaps only <main> and keeps the sidebar and top bar. #}
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if me %} hx-boost="true" data-login-url="{% url 'login' %}"{% else %} class="is-anon"{% endif %}>
   <a class="skip-link" href="#main">Skip to the content</a>
   <div class="htmx-bar" id="htmx-bar" aria-hidden="true"></div>
-  <div class="app-shell">
+  <div class="app-shell" hx-history-elt>
     {% if me %}{% include "includes/sidebar.html" %}{% endif %}
     <div class="app-column">
       <header class="app-topbar">
@@ -23,7 +26,7 @@
           <button type="button" class="topbar-button d-lg-none" id="sidebar-open" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open the menu">{% include "includes/icon.html" with name="menu" only %}</button>
           <button type="button" class="topbar-button d-none d-lg-inline-flex" id="sidebar-collapse" aria-controls="sidebar" aria-pressed="false" aria-label="Collapse the sidebar" title="Collapse or expand the sidebar">{% include "includes/icon.html" with name="panel-left-close" cls="when-open" only %}{% include "includes/icon.html" with name="panel-left-open" cls="when-collapsed" only %}</button>
           <nav class="app-crumbs" aria-label="Breadcrumb">
-            <ol>
+            <ol id="crumbs">
               {% if nav.current.group %}<li class="crumb-group">{{ nav.current.group }}</li>{% endif %}{% if nav.current %}<li>{% if nav.current.is_index %}<span class="crumb-here">{{ nav.current.label }}</span>{% else %}<a href="{{ nav.current.url }}">{{ nav.current.label }}</a>{% endif %}</li>{% endif %}
               {% block crumb %}{% endblock %}
             </ol>
@@ -44,8 +47,10 @@
               <li><button type="button" class="dropdown-item" data-theme-choice="light" aria-pressed="false">{% include "includes/icon.html" with name="sun" only %} Light</button></li>
               <li><button type="button" class="dropdown-item" data-theme-choice="dark" aria-pressed="false">{% include "includes/icon.html" with name="moon" only %} Dark</button></li>
               <li><hr class="dropdown-divider"></li>
+              <li><button type="button" class="dropdown-item" data-shortcuts-open>{% include "includes/icon.html" with name="keyboard" only %} Keyboard shortcuts <kbd class="ms-auto">?</kbd></button></li>
+              <li><hr class="dropdown-divider"></li>
               <li>
-                <form method="post" action="{% url 'logout' %}" class="m-0">
+                <form method="post" action="{% url 'logout' %}" class="m-0" hx-boost="false">
                   {% csrf_token %}
                   <button type="submit" class="dropdown-item">{% include "includes/icon.html" with name="log-out" only %} Log out</button>
                 </form>
@@ -72,10 +77,27 @@
       <div class="toast show app-toast toast-{% if message.level_tag == 'error' %}danger{% else %}{{ message.level_tag }}{% endif %}" role="alert" data-level="{{ message.level_tag }}">{% if message.level_tag == 'error' %}{% include "includes/icon.html" with name="circle-alert" only %}{% elif message.level_tag == 'warning' %}{% include "includes/icon.html" with name="triangle-alert" only %}{% elif message.level_tag == 'success' %}{% include "includes/icon.html" with name="circle-check" only %}{% else %}{% include "includes/icon.html" with name="info" only %}{% endif %}<div class="toast-text">{{ message }}</div><button type="button" class="btn-close" data-toast-close aria-label="Close"></button></div>
     {% endfor %}
   </div>
+  {# A toast js/app.js fills in for a problem it meets itself (TS.toast), and the page announcer. #}
+  <template id="toast-template"><div class="toast show app-toast toast-danger" role="alert" data-level="error">{% include "includes/icon.html" with name="circle-alert" only %}<div class="toast-text"></div><button type="button" class="btn-close" data-toast-close aria-label="Close"></button></div></template>
+  <div class="visually-hidden" id="route-status" role="status" aria-live="polite"></div>
+  {% if me %}{% include "includes/shortcuts.html" %}{% endif %}
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
-  {# Pages with charts add vendor/chartjs/chart.umd.min.js, then js/charts.js, then their own script. #}
+  {# Every page's script is loaded once, here (D-179); each starts its page through TS.onPage(...): first load and every swap. #}
+  {% if me %}
+  <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+  <script src="{% static 'js/charts.js' %}"></script>
+  <script src="{% static 'js/keyboard.js' %}"></script>
+  <script src="{% static 'timesheets/countdown.js' %}"></script>
+  <script src="{% static 'projects/project_search.js' %}"></script>
+  <script src="{% static 'timesheets/grid.js' %}"></script>
+  <script src="{% static 'timesheets/approvals.js' %}"></script>
+  <script src="{% static 'analytics/dashboard.js' %}"></script>
+  <script src="{% static 'analytics/team.js' %}"></script>
+  <script src="{% static 'reports/report.js' %}"></script>
+  <script src="{% static 'reports/budget.js' %}"></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
