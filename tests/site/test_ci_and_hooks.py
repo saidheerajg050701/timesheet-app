@@ -201,3 +201,25 @@ def test_missing_test_browser_is_one_clear_line(capsys):
     makefile = (ROOT / "Makefile").read_text()
     e2e = makefile[makefile.index("\ne2e:") :]
     assert e2e.index("scripts/check_browser.py") < e2e.index("uv run pytest -m e2e")
+
+
+def test_browser_tests_wait_for_the_message_of_their_own_action():
+    """T-342: in the browser tests, every wait for a message (toast) after a click first takes
+    the messages already on the page away (helpers.forget_toasts), so an earlier "Draft
+    saved.", which stays for 6 seconds, can never confirm a later save while that save is
+    still running — the cause of "database table is locked" in T-243."""
+    wait = re.compile(r'^\s+expect\((\w+)\.get_by_role\("alert"\)\)\.to_(have|contain)_text\(')
+    checked = 0
+    for file in sorted((ROOT / "tests" / "e2e").glob("test_*.py")):
+        lines = file.read_text().splitlines()
+        for number, line in enumerate(lines):
+            found = wait.match(line)
+            if not found or found.group(1) == "panel":  # a dialog's own inline message
+                continue
+            where = f"{file.name}:{number + 1}"
+            assert ".click()" in lines[number - 1], where
+            assert lines[number - 2].strip() == f"forget_toasts({found.group(1)})", where
+            checked += 1
+    assert checked >= 23
+    helpers = (ROOT / "tests" / "e2e" / "helpers.py").read_text()
+    assert "def forget_toasts(page):" in helpers

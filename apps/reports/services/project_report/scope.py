@@ -49,4 +49,4 @@ def manager_choices(viewer, managers, everyone):
     leads = {m for m in managers.values() if m is not None}
     visible = set(managers) if everyone else reporting_tree_ids(viewer, managers)
     ids = leads & (visible | {viewer.pk})
-    return list(Employee.objects.filter(pk__in=ids).order_by("last_name", "first_name"))
+    return list(Employee.objects.filter(pk__in=ids).order_by("last_name", "first_name", "pk"))

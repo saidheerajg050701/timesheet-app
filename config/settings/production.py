@@ -1,19 +1,19 @@
-"""A skeleton for a future server (D-173). NOT used yet: nothing points at it, and it needs
-`uv add "psycopg[binary]"` before PostgreSQL works. To use it later set
-DJANGO_SETTINGS_MODULE=config.settings.production plus, in the environment:
+"""A skeleton for a future server (D-173). NOT used yet: nothing points at it. To use it later
+set DJANGO_SETTINGS_MODULE=config.settings.production plus, in the environment:
 DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, DATABASE_URL and PAYROLL_DATABASE_URL
-(e.g. postgres://user:password@host:5432/timesheets)."""
+(e.g. postgres://user:password@host:5432/timesheet). The two PostgreSQL databases themselves
+come from base.py, which reads those two addresses (D-188); here they are required."""
+
+from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
-from .base import env
 
 DEBUG = False
 
-# Two PostgreSQL databases, as the two SQLite files today (payroll/routers.py, B.6).
-DATABASES = {
-    "default": env.db("DATABASE_URL"),
-    "payroll": env.db("PAYROLL_DATABASE_URL"),
-}
+# Two PostgreSQL databases (base.py builds them from the two addresses): never the SQLite
+# files on a server.
+if "sqlite" in DATABASES["default"]["ENGINE"]:  # noqa: F405
+    raise ImproperlyConfigured("Set DATABASE_URL and PAYROLL_DATABASE_URL for production.")
 
 # HTTPS only (manage.py check --deploy, D-96)
 SECURE_SSL_REDIRECT = True

@@ -42,7 +42,7 @@ def project_report(viewer, params, now, *, everyone=None):
             "timesheet__employee__last_name",
             "timesheet__employee__first_name",
             "timesheet__employee__employee_code",
-            "start_time",
+            TimeEntry.BY_START_TIME,
             "pk",
         )
         .values_list(

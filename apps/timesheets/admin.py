@@ -17,7 +17,7 @@ class TimeEntryInline(ViewOnlyInline):
         "minutes",
         "reason",
     )
-    ordering = ("work_date", "start_time")
+    ordering = ("work_date", TimeEntry.BY_START_TIME, "pk")
 
 
 @admin.register(Timesheet)

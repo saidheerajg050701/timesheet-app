@@ -136,6 +136,7 @@ def unlock_request(request, handler, note="", *, now):
     """The week is REOPENED for the employee until the D-21 window ends (D-50)."""
     _ensure_can_handle(request, handler)
     with transaction.atomic():
+        approvals.lock_person(request.timesheet.employee)
         approvals.unlock_week(request.timesheet, actor=handler, change_request=request, at=now)
         _resolve(request, handler, ChangeRequest.Status.UNLOCKED, note, now)
     return request
@@ -154,6 +155,7 @@ def edit_directly(request, handler, entries, note="", *, now):
     if errors:
         raise ValidationError(errors)
     with transaction.atomic():
+        approvals.lock_person(employee)
         sheet = Timesheet.objects.select_for_update().get(pk=sheet.pk)
         before = {
             "status": sheet.status,
@@ -213,6 +215,7 @@ def edit_for_approval(viewer, employee, week_start, entries, *, now):
     if errors:
         raise ValidationError(errors)
     with transaction.atomic():
+        approvals.lock_person(employee)
         sheet = (
             Timesheet.objects.select_for_update()
             .filter(employee=employee, week_start=week_start)
@@ -248,6 +251,7 @@ def unlock_from_approvals(manager, employee, week_start, *, now):
     if week_state(employee, week_start, sheet, now).status != Timesheet.Status.LOCKED:
         raise ValidationError("Only a locked week can be unlocked here.")
     with transaction.atomic():
+        approvals.lock_person(employee)
         if sheet is None:  # a missed week with no timesheet at all
             sheet = Timesheet.objects.create(
                 employee=employee, week_start=week_start, status=Timesheet.Status.LOCKED

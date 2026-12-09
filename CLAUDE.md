@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-177, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-188, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -11,7 +11,8 @@
 
 ## Stack (do not substitute without asking)
 Python 3.13 via uv; Django 5.2 LTS; two SQLite databases (default = db.sqlite3, payroll = payroll.sqlite3)
-with a database router for the payroll app; django-environ; argon2-cffi (Argon2 password hashing);
+with a database router for the payroll app — or two PostgreSQL databases (psycopg 3) when DATABASE_URL and
+PAYROLL_DATABASE_URL are both set (D-188); django-environ; argon2-cffi (Argon2 password hashing);
 django-axes; Faker; Django templates + Bootstrap 5 + HTMX + Chart.js, the Inter font and Lucide
 icons (all vendored in static/vendor with their licences; no JS build step, no CDN); pytest, pytest-django, factory_boy, time-machine,
 pytest-cov, Playwright for Python; Ruff. Email uses Django's own mail framework (no extra
@@ -147,9 +148,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-342 and get a row in the
+  tests in the same change. New catalogued tests continue at T-352 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-188 …) as a new file
+- Decisions: a new decision takes the next number (D-189 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -167,6 +168,17 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   version only alone and only without a migration or behaviour difference; an update that
   brings a migration stops until the owner decides; vendored front-end files only for a
   security or relevant bug fix (T-340 keeps static/vendor/README.md true).
+- Both databases (D-188): everything must behave the same on SQLite and PostgreSQL, and every
+  test must pass on both (`bash scripts/test_all.sh` with and without DATABASE_URL +
+  PAYROLL_DATABASE_URL; config/settings/databases.py chooses). No raw SQL and no
+  database-specific function — the one exception is apps/payroll/services/locks.py
+  (`one_writer()`, first in every `transaction.atomic(using="payroll")`). Everything that changes
+  one person's weeks or period approval calls `approvals.lock_person(employee)` first inside
+  its transaction. Order by start time with `TimeEntry.BY_START_TIME` (empty first), and end a
+  name ordering with a unique key ("pk"). PostgreSQL databases are created in "C" sort order
+  (check directory.W002). A value must fit its column (PostgreSQL refuses, SQLite doesn't):
+  check lengths before saving. backup_db is SQLite only. A browser test that reads the
+  database after a click calls helpers.forget_toasts(page) before the click (T-342).
 - Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).

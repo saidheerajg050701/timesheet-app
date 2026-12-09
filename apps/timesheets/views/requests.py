@@ -41,9 +41,9 @@ def request_inbox(request):
         "timesheets/request_inbox.html",
         {
             "open_requests": mine.filter(status=ChangeRequest.Status.OPEN).order_by("created_at"),
-            "recent": mine.exclude(status=ChangeRequest.Status.OPEN).order_by("-resolved_at")[
-                :RECENT
-            ],
+            "recent": mine.exclude(status=ChangeRequest.Status.OPEN).order_by(
+                "-resolved_at", "-pk"
+            )[:RECENT],
         },
     )
 

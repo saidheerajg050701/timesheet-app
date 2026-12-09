@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.core.management import call_command
-from django.db import transaction
+from django.db import connection, transaction
 
 from apps.audit.models import AuditLog
 from apps.payroll.models import AppendOnlyError, PayrollWeek
@@ -343,6 +343,9 @@ def test_mark_paid_moves_only_exported_records(org, make_week, approve):
     assert (pay.actor, pay.entity_id, pay.after) == (org.payroll, batch, {"records": 2})
 
 
+@pytest.mark.skipif(
+    connection.vendor != "sqlite", reason="backup_db copies SQLite files only (D-188, T-351)"
+)
 @pytest.mark.django_db(databases=["default", "payroll"], transaction=True)
 def test_backup_db_copies_both_databases(tmp_path, org):
     """T-113: backup_db writes timestamped copies of both databases that open with their tables."""

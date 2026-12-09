@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 
 from apps.notifications.models import EmailLog
 from tests.e2e.conftest import E2E, THIS_WEEK
-from tests.e2e.helpers import status_of, week_url
+from tests.e2e.helpers import forget_toasts, status_of, week_url
 
 pytestmark = E2E
 LAST_WEEK = THIS_WEEK - timedelta(weeks=1)  # Oct 11: with Oct 18, the current pay period
@@ -27,6 +27,7 @@ def test_submit_then_approve_sends_three_emails(e2e_org, make_week, open_as, set
 
     manager = open_as(e2e_org.manager)
     manager.goto(reverse("approval_detail", args=[LAST_WEEK, "DEV1"]))
+    forget_toasts(manager)
     manager.get_by_role("button", name="Approve both weeks").click()
     expect(manager.get_by_role("alert")).to_have_text("Approved John's period.")
 

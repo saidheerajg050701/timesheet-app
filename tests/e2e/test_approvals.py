@@ -15,6 +15,7 @@ from tests.e2e.helpers import (
     WEEK2,
     add_row,
     cell,
+    forget_toasts,
     open_cell,
     status_of,
     week_url,
@@ -43,6 +44,7 @@ def test_change_request_then_manager_edits_directly(e2e_org, make_week, open_as)
     panel.get_by_role("button", name="Done").click()
     expect(cell(manager, PORTAL, week + timedelta(days=1))).to_have_text("9.00")
     manager.get_by_label("Note to the employee (optional)").fill("Fixed Monday")
+    forget_toasts(manager)
     manager.get_by_role("button", name="Save and submit for the employee").click()
     expect(manager.get_by_role("alert")).to_have_text(
         "Week edited and submitted on the employee's behalf."
@@ -65,6 +67,7 @@ def test_reject_with_comment_then_resubmit(e2e_org, make_week, open_as):
     detail = reverse("approval_detail", args=[PERIOD, "DEV1"])
     manager.goto(detail)
     manager.get_by_label("Comment for the employee (required to reject)").fill("Add Friday's demo")
+    forget_toasts(manager)
     manager.get_by_role("button", name="Reject").click()
     expect(manager.get_by_role("alert")).to_have_text("Rejected — John can fix and resubmit.")
 
@@ -108,6 +111,7 @@ def test_manager_edits_and_approves_a_locked_employee(e2e_org, open_as):
     panel.get_by_label("Start").fill("09:00")
     panel.get_by_label("End").fill("17:00")
     panel.get_by_role("button", name="Done").click()
+    forget_toasts(manager)
     manager.get_by_role("button", name="Save the week").click()
     expect(manager.get_by_role("alert")).to_contain_text("Week of Sep 27 saved for Sara.")
 
@@ -117,6 +121,7 @@ def test_manager_edits_and_approves_a_locked_employee(e2e_org, open_as):
         "Week 1 was not submitted by Sara Ng; it will be approved with 8.00 hours."
     )
     expect(dialog).to_contain_text("Week 2 has 0.00 hours.")
+    forget_toasts(manager)
     dialog.get_by_role("button", name="Approve both weeks").click()
     expect(manager.get_by_role("alert")).to_have_text("Approved Sara's period.")
     sheet = Timesheet.objects.get(employee=e2e_org.dev2, week_start=PERIOD)
@@ -125,6 +130,7 @@ def test_manager_edits_and_approves_a_locked_employee(e2e_org, open_as):
     payroll.reload()
     expect(payroll.locator("#register-status")).to_have_text("Ready")
     payroll.get_by_role("button", name="Finalize & export").click()
+    forget_toasts(payroll)
     payroll.locator("#finalize-dialog").get_by_role("button", name="Finalize & export").click()
     expect(payroll.get_by_role("alert")).to_contain_text("exported as batch EXP-0001")
     sara = payroll.locator('#register tr[data-employee="DEV2"]')

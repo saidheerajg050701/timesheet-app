@@ -15,6 +15,7 @@ from tests.e2e.helpers import (
     PORTAL,
     add_row,
     cell,
+    forget_toasts,
     menu_item,
     open_cell,
     pick_project,
@@ -63,6 +64,7 @@ def test_save_draft_then_submit_before_the_deadline(e2e_org, open_as):
     panel.get_by_role("button", name="Done").click()
     expect(cell(page, PORTAL, MONDAY)).to_have_text("8.00 · 2 slots")
     expect(page.locator("#entries [data-role=week-total]")).to_have_text("8.00")  # Break not in it
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
@@ -150,6 +152,7 @@ def test_weekly_grid_in_the_browser(e2e_org, make_week, open_as):
     expect(status_of(page)).to_have_text("Draft")
     expect(cell(page, PORTAL, tuesday)).to_contain_text("8.50")
 
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()  # the button is still there
     expect(page.get_by_role("alert")).to_contain_text("Draft saved.")
     assert TimeEntry.objects.count() == 3
@@ -211,6 +214,7 @@ def test_time_without_a_reason(e2e_org, open_as):
     panel.get_by_label("End").fill("17:00")
     panel.get_by_role("button", name="Done").click()
     expect(cell(page, PORTAL, MONDAY)).to_have_text("8.00")
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
@@ -274,6 +278,7 @@ def test_change_and_delete_rows(e2e_org, open_as):
     expect(total).to_have_text("3.00")
     expect(page.locator("#day-summary")).to_contain_text("3:00")  # the server's summary too
 
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
@@ -394,6 +399,7 @@ def test_tasks_and_charge_codes_in_a_real_browser(e2e_org, open_as):
     tst = "I-002 Mobile App · TST Testing & QA"
     expect(cell(page, tst, MONDAY)).to_have_text("3.00")
     expect(page.locator("#entries").get_by_title("Charge code")).to_have_text(["I-002-TST"])
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
@@ -446,6 +452,7 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     panel.get_by_label("Start").fill("09:00")
     panel.get_by_label("End").fill("12:00")
     panel.get_by_role("button", name="Done").click()
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")
@@ -473,6 +480,7 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     panel.get_by_role("button", name="Change row").click()
     mobile = "I-002 Mobile App · DEV Development"
     expect(cell(page, mobile, MONDAY)).to_have_text("3.00")
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_contain_text("Draft saved.")  # saved: D-181 note below
     expect(status_of(page)).to_have_text("Draft")

@@ -45,6 +45,9 @@ class TimeEntry(models.Model):
 
     WORK = frozenset({Category.PROJECT, Category.MEETING, Category.TRAINING, Category.OTHER})
     TIMED = WORK | {Category.BREAK}  # start and end time required (D-37)
+    # Ordering by start time: rows without one (leave) come first, on every database —
+    # SQLite's own order; PostgreSQL would put them last unless told (D-188).
+    BY_START_TIME = models.F("start_time").asc(nulls_first=True)
     LEAVE = frozenset({Category.PTO, Category.SICK, Category.HOLIDAY})  # hours only (D-40)
 
     timesheet = models.ForeignKey(Timesheet, on_delete=models.CASCADE, related_name="entries")

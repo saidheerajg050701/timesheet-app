@@ -81,7 +81,7 @@ def candidates(now, audience=None):
     people = (
         Employee.objects.filter(status=Employee.Status.ACTIVE)
         .annotate(has_account=Exists(User.objects.filter(employee=OuterRef("pk"))))
-        .order_by("last_name", "first_name")
+        .order_by("last_name", "first_name", "pk")
     )
     sheets = {
         s.employee_id: s

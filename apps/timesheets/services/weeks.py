@@ -62,6 +62,7 @@ def save_week(employee, week_start, entries, *, now, submit=False, autosave=Fals
         raise ValidationError(errors)
 
     with transaction.atomic():
+        approvals.lock_person(employee)
         sheet, _ = Timesheet.objects.select_for_update().get_or_create(
             employee=employee, week_start=week_start
         )
@@ -236,7 +237,7 @@ def entry_rows(timesheet):
     if timesheet is None:
         return []
     entries = timesheet.entries.select_related("project", "task").order_by(
-        "work_date", "start_time", "pk"
+        "work_date", TimeEntry.BY_START_TIME, "pk"
     )
     return [
         EntryRow(

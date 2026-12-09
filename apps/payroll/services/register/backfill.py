@@ -10,6 +10,7 @@ from apps.payroll.models import (
     PayrollRegister,
     PayrollWeek,
 )
+from apps.payroll.services.locks import one_writer
 from apps.payroll.services.register.actions import _save_lines
 from apps.payroll.services.register.constants import BACKFILL_ACTOR
 from apps.payroll.services.register.state import (
@@ -52,6 +53,7 @@ def build_registers(*, system_actor=BACKFILL_ACTOR, at):
         exported = weeks + adjustments
         people = must_be_approved(Employee.objects.select_related("team"), period_start)
         with transaction.atomic(using="payroll"):
+            one_writer()
             if PayrollRegister.objects.filter(period_start=period_start).exists():
                 continue
             register = PayrollRegister.objects.create(

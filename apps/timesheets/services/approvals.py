@@ -51,12 +51,22 @@ def notifications():
     return events
 
 
+def lock_person(employee):
+    """Taken first by everything that changes one person's weeks or period approval (save,
+    submit, edits, unlock, approve, reject): two such actions for the same person run one
+    after the other, and always lock in the same order, so they can't deadlock. A row lock on
+    PostgreSQL (one that doesn't hold up rows merely pointing at the person); SQLite lets only
+    one writer in at a time anyway, and the lock does nothing there (D-188)."""
+    Employee.objects.select_for_update(no_key=True).filter(pk=employee.pk).first()
+
+
 def reset_approval(employee, period_start, *, actor, change_request=None, at):
     """An approved period goes back to PENDING; its approved weeks back to SUBMITTED.
 
     Returns the weeks that left APPROVED. Safe to call when nothing is approved.
     """
     with transaction.atomic():
+        lock_person(employee)
         approval = (
             PeriodApproval.objects.select_for_update()
             .filter(employee=employee, period_start=period_start)
@@ -98,6 +108,7 @@ def reset_approval(employee, period_start, *, actor, change_request=None, at):
 def unlock_week(timesheet, *, actor, change_request=None, at):
     """REOPENED until the later of +48 h and the week's Saturday 12:00 (D-21, D-50)."""
     with transaction.atomic():
+        lock_person(timesheet.employee)
         before = {"status": timesheet.status, "reopen_until": timesheet.reopen_until}
         if timesheet.status == Timesheet.Status.APPROVED:
             period_start = pay_period_for(timesheet.week_start, settings.PAY_PERIOD_ANCHOR)[0]
@@ -268,7 +279,11 @@ def approvable_employees(viewer):
     people = Employee.objects.filter(manager=viewer)
     if viewer.is_admin:
         people = people | Employee.objects.filter(manager__isnull=True)
-    return people.exclude(pk=viewer.pk).select_related("team").order_by("last_name", "first_name")
+    return (
+        people.exclude(pk=viewer.pk)
+        .select_related("team")
+        .order_by("last_name", "first_name", "pk")
+    )
 
 
 def must_be_approved(employees, period_start):
@@ -298,7 +313,7 @@ def company_period_rows(period_start, now):
     """Everyone in the company who must be approved for the period: together, every approver's
     list (direct manager, or an admin for no-manager staff, D-11). For the pay register (D-134)."""
     people = Employee.objects.select_related("team", "manager__team").order_by(
-        "last_name", "first_name"
+        "last_name", "first_name", "pk"
     )
     return _build_rows(must_be_approved(people, period_start), period_start, now)
 
@@ -452,6 +467,7 @@ def approve_period(viewer, employee, period_start, *, now, confirm_unsubmitted=F
     "not submitted by employee" and still counts as missed (D-75).
     """
     with transaction.atomic():
+        lock_person(employee)
         row = period_row(viewer, employee, period_start, now)
         if row.blockers:
             raise ValidationError(row.blockers)
@@ -500,6 +516,7 @@ def reject_period(viewer, employee, period_start, comment, *, now):
     """REJECTED with a required comment; required weeks REOPENED per D-21 (D-07, D-57)."""
     comment = (comment or "").strip()
     with transaction.atomic():
+        lock_person(employee)
         row = period_row(viewer, employee, period_start, now)
         problems = list(row.blockers)
         if not comment:

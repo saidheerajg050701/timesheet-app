@@ -4,6 +4,10 @@ The app keeps its data in two files in the project folder: `db.sqlite3` (everyth
 `payroll.sqlite3` (approved hours for payroll). They belong together: **always back up and
 restore both, from the same moment**. Neither file is ever committed to Git.
 
+> This page is for the two SQLite files. When the app runs on PostgreSQL
+> ([D-188](../decisions/D-188-refactor-r4b-postgresql-support.md)) `backup_db` stops with a message:
+> back up both PostgreSQL databases with PostgreSQL's own tools (`pg_dump`), taken together.
+
 ## Back up
 
 ```bash

@@ -9,7 +9,7 @@ from playwright.sync_api import expect
 from apps.directory.models import Employee
 from apps.timesheets.services.approvals import approve_period
 from tests.e2e.conftest import E2E, PERIOD, TZ
-from tests.e2e.helpers import WEEK2
+from tests.e2e.helpers import WEEK2, forget_toasts
 
 pytestmark = E2E
 
@@ -28,6 +28,7 @@ def test_approve_then_payroll_sees_the_records(e2e_org, make_week, open_as):
 
     manager = open_as(e2e_org.manager)
     manager.goto(reverse("approval_detail", args=[PERIOD, "DEV1"]))
+    forget_toasts(manager)
     manager.get_by_role("button", name="Approve both weeks").click()
     expect(manager.get_by_role("alert")).to_have_text("Approved John's period.")
 
@@ -52,6 +53,7 @@ def test_payroll_export_and_mark_paid(e2e_org, make_week, open_as, clock):
     page.goto(reverse("payroll_period", args=[PERIOD]))
     expect(page.locator("#register-status")).to_have_text("Ready")
     page.get_by_role("button", name="Finalize & export").click()
+    forget_toasts(page)
     page.locator("#finalize-dialog").get_by_role("button", name="Finalize & export").click()
     expect(page.get_by_role("alert")).to_contain_text("exported as batch EXP-0001")
     with page.expect_download() as download:
@@ -90,6 +92,7 @@ def test_register_from_last_approval_to_paid(e2e_org, make_week, open_as, clock)
 
     manager = open_as(e2e_org.manager)
     manager.goto(reverse("approval_detail", args=[PERIOD, "DEV2"]))
+    forget_toasts(manager)
     manager.get_by_role("button", name="Approve both weeks").click()
     expect(manager.get_by_role("alert")).to_have_text("Approved Sara's period.")
 
@@ -97,6 +100,7 @@ def test_register_from_last_approval_to_paid(e2e_org, make_week, open_as, clock)
     expect(payroll.locator("#register-status")).to_have_text("Ready")
     expect(payroll.locator("#ready-reason")).to_contain_text("Everyone who must be approved")
     payroll.get_by_role("button", name="Finalize & export").click()
+    forget_toasts(payroll)
     payroll.locator("#finalize-dialog").get_by_role("button", name="Finalize & export").click()
     expect(payroll.get_by_role("alert")).to_contain_text("exported as batch EXP-0001")
     expect(payroll.locator("#register-status")).to_have_text("Finalized & exported")

@@ -19,6 +19,7 @@ from apps.audit.services.log import build, bulk_record
 from apps.payroll.models import PayrollWeek
 from apps.payroll.services.adjustments import settle
 from apps.payroll.services.hours import split_hours
+from apps.payroll.services.locks import one_writer
 from apps.timesheets.models import PeriodApproval, Timesheet
 from apps.timesheets.services.calendar import expected_minutes_for, pay_period_for
 
@@ -96,6 +97,7 @@ def publish_period(approval, *, actor=None, system_actor="", at):
     )
     code = approval.employee.employee_code
     with transaction.atomic(using="payroll"):
+        one_writer()
         for sheet in sheets:
             live = live_records(code, sheet.week_start).first()
             if live and live.approved_at == approval.decided_at:
@@ -116,6 +118,7 @@ def supersede_week(employee_code, week_start, *, actor=None, system_actor="", at
     """The week left APPROVED (edit or unlock): its live record becomes SUPERSEDED (D-15)."""
     result = PublishResult()
     with transaction.atomic(using="payroll"):
+        one_writer()
         for record in live_records(employee_code, week_start):
             result.superseded.append(_supersede(record, at))
     audit_result(result, actor=actor, system_actor=system_actor, at=at)

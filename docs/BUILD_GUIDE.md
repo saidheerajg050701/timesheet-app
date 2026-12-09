@@ -11,12 +11,13 @@
 
 - **Audience:** You (the project owner), building the app with Claude Code inside the Google Antigravity IDE
 - **Target:** A web application that runs entirely on your Mac (localhost), with local databases
-- **Version:** 4.7 — December 8, 2026 (Refactor R4a: package updates, pre-commit checks, GitHub Actions CI; version 1 of the app was complete at 2.3, Phases 0–12)
+- **Version:** 4.8 — December 9, 2026 (Refactor R4b Part A: PostgreSQL support; version 1 of the app was complete at 2.3, Phases 0–12)
 
 ### What changed
 
 | Version | Change | Details |
 |---|---|---|
+| 4.8 | **Refactor R4b – PostgreSQL support, Part A (no change in behaviour)** | The app runs on two PostgreSQL databases when `DATABASE_URL` and `PAYROLL_DATABASE_URL` are both set, and on the two SQLite files otherwise (same router, same rules, same tests on both). Found and fixed: a too-narrow audit column (one migration, `audit/0004`), import length checks, stated ordering of empty start times and unique last keys, one lock order per person and one payroll writer at a time, NUL characters refused, "C" sort order with a warning, `backup_db` SQLite-only. A flaky browser test fixed at its cause (old "Draft saved." message; shared in-memory test database). D-188, T-342 … T-351. See [CHANGELOG](../CHANGELOG.md). |
 | 4.7 | **Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI (no change in behaviour)** | Python packages updated in `uv.lock` (Django 5.2.18 → 5.2.20, django-axes 8.3.1 → 9.1.0 with no migration, and the test and lint tools), still Django 5.2 LTS and Python 3.13; no known vulnerabilities before or after (`make audit`); vendored front-end files unchanged (no security or relevant bug fix released). A pre-commit guard (`make hooks`) that refuses `.env`, databases, backups and secret-looking values, with Ruff lint and format. A GitHub workflow on every push and pull request: the same checks and the whole test script with browser tests, needing no secrets and uploading nothing. D-187, T-338 – T-340. |
 | 4.6 | **Change 15 (UI-2) – Smooth interactions, Part B (no rule changed)** | "Copy last week's rows" on an empty week (rows only, never hours); "Copy to other weekdays" in a day's box (Mon–Fri, skipping days that would clash, decided by the saving rule); the command palette (⌘K / Ctrl+K: pages, own weeks, projects, people — only what the person may already open); the phone's one-day view of the weekly grid with the week total always in view. Part A's safety nets apply to all four. D-183 – D-186, T-328 – T-337. No new library, no migration. |
 | 4.5 | **Change 15 (UI-2) – Smooth interactions, Part A (no rule changed)** | Pages change without a full reload (HTMX boost: only the main content is swapped; Back / Forward, deep links and reload keep working; downloads, Log out and the Admin load normally); motion tokens and gentle transitions, off with reduced motion; the employee's own open week saves itself as a draft with Save draft's checks (never a submit, never a manager's edit, no email; audit: none for a draft, one marked row per changed save of a reopened week); arrow keys in the grid and a "Keyboard shortcuts" dialog on `?`. D-179 – D-182, T-312 – T-327. No new library, no migration. |
@@ -92,6 +93,7 @@
 | Change 15 (UI-2), Part A | Smooth interactions: pages without a full reload, transitions, autosave on the weekly grid, keyboard in the grid and the shortcuts dialog; safety nets for unsaved changes and an expired login — no rule changed (post-release) | `5435b29` | Done |
 | Change 15 (UI-2), Part B | Copy last week's rows, fill across, command palette (⌘K), phone day view — no rule changed (post-release) | `2f94439` | Done |
 | Refactor R4a | Package updates, pre-commit checks (private files and secrets guard, Ruff), GitHub Actions CI with no secrets — no change in behaviour (post-release) | `68d2cef` | Done |
+| Refactor R4b, Part A | PostgreSQL support alongside SQLite; a flaky browser test fixed — no change in behaviour (post-release) | (commit pending) | Done |
 
 ---
 

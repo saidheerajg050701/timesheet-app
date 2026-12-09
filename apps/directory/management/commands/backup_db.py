@@ -1,6 +1,7 @@
 """backup_db: timestamped copies of BOTH databases (D-72, D.3).
 
-Uses SQLite's online backup API, so it is safe while the app is running.
+Uses SQLite's online backup API, so it is safe while the app is running. SQLite only: on
+PostgreSQL it stops with a message (backups there are the team's decision, D-188).
 """
 
 import sqlite3
@@ -21,6 +22,12 @@ class Command(BaseCommand):
         parser.add_argument("--dir", type=Path, help="Folder for the copies (default: backups/).")
 
     def handle(self, *args, **options):
+        if any(connections[alias].vendor != "sqlite" for alias, _ in DATABASES):
+            raise CommandError(
+                "backup_db copies the two SQLite database files only. This app is running on "
+                "PostgreSQL: back it up with PostgreSQL's own tools (pg_dump of both "
+                "databases, taken together). See docs/handover.md."
+            )
         folder = options["dir"] or settings.BASE_DIR / "backups"
         folder.mkdir(parents=True, exist_ok=True)
         stamp = timezone.localtime().strftime("%Y%m%d-%H%M%S")

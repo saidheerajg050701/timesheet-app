@@ -9,7 +9,16 @@ from playwright.sync_api import expect
 
 from apps.timesheets.models import TimeEntry
 from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK
-from tests.e2e.helpers import MONDAY, PORTAL, add_row, cell, open_cell, status_of, week_url
+from tests.e2e.helpers import (
+    MONDAY,
+    PORTAL,
+    add_row,
+    cell,
+    forget_toasts,
+    open_cell,
+    status_of,
+    week_url,
+)
 from tests.e2e.test_safety_nets import (
     EXPIRED,
     LEAVE,
@@ -135,6 +144,7 @@ def test_fill_across_in_the_browser(e2e_org, open_as):
     expect(manager.locator("#entries [data-role=week-total]")).to_have_text("40.00")
     manager.wait_for_timeout(2500)  # a manager's edit never saves itself
     assert TimeEntry.objects.filter(timesheet__employee=e2e_org.dev2).count() == 0
+    forget_toasts(manager)
     manager.get_by_role("button", name="Save the week").click()
     expect(manager.get_by_role("alert")).to_contain_text("saved for Sara.")
     assert TimeEntry.objects.filter(timesheet__employee=e2e_org.dev2).count() == 5
@@ -172,6 +182,9 @@ def test_command_palette_in_the_browser(e2e_org, make_week, open_as, browser, li
 
     page.get_by_role("button", name="Search").click()  # the button in the top bar
     box.fill("i-001")
+    # The reopened palette still shows the last search's result (John Kim) for an instant, until
+    # the new answer is in: wait for this search's own result before clicking.
+    expect(options.first).to_have_text(re.compile("I-001"))
     expect(options).to_have_count(1)
     options.first.click()
     expect(page).to_have_url(re.compile(r"/reports/project-hours/\?project=I-001$"))
@@ -213,7 +226,9 @@ def test_command_palette_in_the_browser(e2e_org, make_week, open_as, browser, li
     fill(editor, PORTAL, monday, "09:00", "17:00")
     editor.keyboard.press("Control+k")
     editor.locator("#palette-input").fill("dashboard")
-    expect(editor.locator("#palette").get_by_role("option")).to_have_count(1)
+    found = editor.locator("#palette").get_by_role("option")
+    expect(found.first).to_have_text(re.compile("Dashboard"))
+    expect(found).to_have_count(1)
     editor.keyboard.press("Enter")
     wait_for_question(editor, asked, 1)  # "Leave without saving?" — no
     assert asked == [LEAVE]

@@ -1,11 +1,13 @@
-"""System check: the secret key must not be the example from .env.example (D-145).
+"""System checks: the secret key must not be the example from .env.example (D-145); a
+PostgreSQL database must sort text the way SQLite does (D-188).
 
 runserver, migrate, seed_demo and every other management command run the checks first, so a
 copied-but-unchanged .env is caught before anything starts. The key itself is never printed.
 """
 
 from django.conf import settings
-from django.core.checks import Error, Warning, register
+from django.core.checks import Error, Tags, Warning, register
+from django.db import connections
 
 EXAMPLE_SECRET_KEY = "change-me-to-a-long-random-string"  # the value in .env.example
 MIN_SECRET_KEY_LENGTH = 50  # as Django's own deploy check (security.W009)
@@ -37,3 +39,31 @@ def secret_key_is_not_the_example(app_configs, **kwargs):
     if settings.DEBUG:
         return [Warning(problem, hint=HINT, id="directory.W001")]
     return [Error(problem, hint=HINT, id="directory.E001")]
+
+
+def sorts_like_sqlite(connection):
+    """True when the database orders text by its characters' codes ("C" order), as SQLite and
+    Python's sorted() do: capitals before small letters. Always true on SQLite."""
+    if connection.vendor != "postgresql":
+        return True
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 'B' < 'a' AND 'Z' < 'a' AND 'De' < 'de'")
+        return bool(cursor.fetchone()[0])
+
+
+@register(Tags.database)
+def text_sorts_as_on_sqlite(app_configs, databases=None, **kwargs):
+    """A warning (migrate and `check --database` run it) when a PostgreSQL database is not in
+    "C" order: lists sorted by name — the pay register, reports, people — would then come out
+    in another order than on SQLite, and a register could change order when it is finalized."""
+    return [
+        Warning(
+            f'The "{alias}" PostgreSQL database does not sort text in "C" order, so names '
+            "sort differently from SQLite.",
+            hint="Create both databases with LC_COLLATE 'C' (for example: CREATE DATABASE … "
+            "TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C'). See docs/architecture.md.",
+            id="directory.W002",
+        )
+        for alias in databases or []
+        if not sorts_like_sqlite(connections[alias])
+    ]

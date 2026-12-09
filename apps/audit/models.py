@@ -21,7 +21,9 @@ class AuditLog(models.Model):
     actor = models.ForeignKey("directory.Employee", null=True, blank=True, on_delete=models.PROTECT)
     system_actor = models.CharField(max_length=40, blank=True)  # e.g. "seed_demo" (D-14)
     entity_type = models.CharField(max_length=40)
-    entity_id = models.CharField(max_length=40)
+    # A primary key, an ISO date, an email (≤ 254) or a team name (≤ 100): wide enough for all of
+    # them, because PostgreSQL refuses a longer value where SQLite kept it (D-188).
+    entity_id = models.CharField(max_length=254)
     action = models.CharField(max_length=20, choices=Action.choices)
     before = models.JSONField(null=True, blank=True)
     after = models.JSONField(null=True, blank=True)

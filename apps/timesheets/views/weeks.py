@@ -340,6 +340,6 @@ def request_list(request):
     requests = (
         ChangeRequest.objects.filter(timesheet__employee=request.user.employee)
         .select_related("timesheet", "reviewer")
-        .order_by("-created_at")
+        .order_by("-created_at", "-pk")
     )
     return render(request, "timesheets/my_requests.html", {"requests": requests})

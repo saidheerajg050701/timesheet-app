@@ -120,7 +120,9 @@ def rows_from_week(employee, week_start):
     if sheet is None:
         return [], []
     found = []
-    for entry in sheet.entries.select_related("task").order_by("work_date", "start_time", "pk"):
+    for entry in sheet.entries.select_related("task").order_by(
+        "work_date", TimeEntry.BY_START_TIME, "pk"
+    ):
         task = entry.task.code if entry.task else ""
         key = normalized(entry.category, str(entry.project_id or ""), task)
         if key not in found:

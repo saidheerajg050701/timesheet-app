@@ -322,6 +322,20 @@ def _parse(raw, line, errors):
         is_payroll=flag("is_payroll"),
         status=status,
     )
+    # A value longer than its column is a line error here, on every database: PostgreSQL
+    # refuses it when saving, where SQLite kept it (D-188).
+    for column, value, limit in (
+        ("employee_code", row.code, _limit(Employee, "employee_code")),
+        ("email", row.email, _limit(Employee, "email")),
+        ("first_name", row.first_name, _limit(Employee, "first_name")),
+        ("last_name", row.last_name, _limit(Employee, "last_name")),
+        ("job_title", row.job_title, _limit(Employee, "job_title")),
+        ("location", row.location, _limit(Employee, "location")),
+        ("team", row.team, _limit(Team, "name")),
+        ("department", row.department, _limit(Team, "department")),
+    ):
+        if len(value) > limit:
+            errors.append(f"Line {line}: {column} is longer than {limit} characters.")
     if row.hire_date and row.end_date and row.end_date < row.hire_date:
         errors.append(f"Line {line}: end_date is before hire_date.")
     if row.manager_code and row.manager_code == row.code:
@@ -364,3 +378,7 @@ def _cross_check(parsed):
             if row.manager_code not in known:
                 errors.append(f"Line {row.line}: manager_code {row.manager_code} does not exist.")
     return errors
+
+
+def _limit(model, field):
+    return model._meta.get_field(field).max_length

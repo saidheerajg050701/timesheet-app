@@ -1,12 +1,19 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-341)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-351)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
-**Latest full run** (`bash scripts/test_all.sh`, December 8, 2026, after Refactor R4a):
-**424 tests, all passing** — 381 unit + integration, 43 browser (e2e); parametrised cases
-counted separately. Coverage of unit + integration tests: **98.43 %** (the script fails below
-80 %). The 336 catalogued tests are the ones with an ID; the rest are small helper checks
+**Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b Part A),
+on both databases ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)):
+
+| Database | Unit + integration | Browser (e2e) | Coverage |
+|---|---|---|---|
+| SQLite (the default) | 389 passed, 1 skipped | 44 passed | **98.49 %** |
+| PostgreSQL 18 | 389 passed, 1 skipped | 44 passed | **98.47 %** |
+
+434 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
+run shows 1 skipped. Parametrised cases are counted separately. The script fails below 80 %
+coverage. The 346 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -37,6 +44,36 @@ and stops at the first failure:
 5. `uv run pytest -m e2e` — browser tests, mandatory (D-95): "no tests collected" fails too
 
 Run it before every commit (see [CONTRIBUTING](../CONTRIBUTING.md)).
+
+**On PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)): the same script
+and the same tests run on PostgreSQL when the two database addresses are in the environment;
+without them, on SQLite. Every test must pass on both. With a PostgreSQL server at hand whose
+databases are in "C" sort order:
+```bash
+DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/timesheet \
+PAYROLL_DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/timesheet_payroll \
+bash scripts/test_all.sh
+```
+pytest creates and removes its own `test_timesheet` and `test_timesheet_payroll` databases there;
+the two named databases are not touched. Two things `tests/conftest.py` does for you:
+- **PostgreSQL:** the test databases' tables are left alone by PostgreSQL's background
+  housekeeping (autovacuum). Tests write rows and read them back inside one unfinished
+  transaction; if the housekeeping passes at that moment it records "empty table", and a
+  report over a seeded company is then planned so badly that it takes minutes. Real databases
+  keep the housekeeping.
+- **SQLite, browser tests:** the test databases are throwaway files in pytest's temporary
+  folder, not Django's in-memory databases, so the test and the test server each have their
+  own connection and wait for each other (T-343).
+
+**Browser tests that read the database** wait for the action's *own* message first: call
+`forget_toasts(page)` (`tests/e2e/helpers.py`) before the click, then
+`expect(page.get_by_role("alert"))…`. A "Draft saved." stays on the page for 6 seconds, so
+without it a second save is "confirmed" by the first one's message and the test reads the
+database while the save is still running (this made T-243 fail once in a while). T-342 checks
+every such wait. The same idea everywhere: **wait for something only this action can produce** —
+its own message, its own text — never for something that may already be on the page. The
+command palette is the other example: reopened, it shows the last search's results for an
+instant, so T-336 waits for the new search's own result (its text), not just "one result".
 
 **On GitHub** ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)): every push and pull request runs
 `.github/workflows/ci.yml` on a fresh Linux machine — the pre-commit checks on every file, a
@@ -153,12 +190,14 @@ tests/
     test_ui_theme.py      # theme stylesheet, one status badge component, WCAG AA contrast (T-157–T-159)
     test_email_setup.py   # the launchd schedule, .env.example email settings, Makefile (T-294)
     test_design_system.py # Change 14: sidebar per role, style guide, tokens and dark contrast, vendored font and icons, toasts, one page width, filter bar, Admin / 500 / emails (T-296–T-300, T-308–T-310)
-    test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions, the missing-test-browser check (T-338–T-341)
+    test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions, the missing-test-browser check, browser tests wait for their own message (T-338–T-342)
+    test_databases.py     # Refactor R4b: which databases the settings choose, and where PostgreSQL is stricter or freer than SQLite (T-344–T-351)
     test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
-    helpers.py             # shared helpers: addresses, grid cells and dialogs, project search, row menus, downloads
+    helpers.py             # shared helpers: addresses, grid cells and dialogs, project search, row menus, downloads, forget_toasts
     test_auth.py           # sign-up, pages people may not open (T-146, T-155)
+    test_setup.py          # Refactor R4b: browser tests never share a database connection with the test server (T-343)
     test_admin.py          # HR: deactivate, password reset (T-153, T-154)
     test_timesheets.py     # the weekly grid, rows, row menus, tasks, project search, deadlines
     test_approvals.py      # change requests, Edit directly, approvals, manager decisions
@@ -195,8 +234,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-342**, …): its docstring starts with the ID, e.g.
-  `"""T-342: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-352**, …): its docstring starts with the ID, e.g.
+  `"""T-352: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -320,7 +359,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-110"></a>T-110 | Payroll | CSV cells starting with `=`, `+`, `-`, `@` (or tab/CR) | Escaped with a leading `'`; other cells unchanged; batch numbers sequential (D-68) *Since Change 8:* through Finalize & export and the detailed CSV. *Since Change 9:* everyone else in the period is approved first (shared test helper `approve_everyone`), since a register is ready only then. | [`payroll/integration/test_payroll_pages.py`](../tests/payroll/integration/test_payroll_pages.py) `test_csv_cells_are_spreadsheet_safe` | ✅ Pass |
 | <a id="t-111"></a>T-111 | Payroll | Who can open payroll pages | Payroll users and admins: 200; employee, manager, director: 403 on every payroll URL; a payroll user still gets 403 on others' timesheet details (D-12) *Since Change 8:* also the period page, register, detailed and all-periods CSVs, Finalize & export and Mark as paid; reasons never on the list or period page. *Since Change 9:* everyone else in the period is approved first (shared test helper `approve_everyone`), since a register is ready only then. | [`payroll/integration/test_payroll_pages.py`](../tests/payroll/integration/test_payroll_pages.py) `test_who_can_open_payroll_pages` | ✅ Pass |
 | <a id="t-112"></a>T-112 | Payroll | Mark as paid | EXPORTED → PAID for that batch only; CURRENT and later records untouched; PAY audit; repeating does nothing (D-69) | [`payroll/integration/test_payroll_publish.py`](../tests/payroll/integration/test_payroll_publish.py) `test_mark_paid_moves_only_exported_records` | ✅ Pass |
-| <a id="t-113"></a>T-113 | Payroll | `backup_db` | Timestamped copies of both databases (same timestamp) that open with their tables (D-72) | [`payroll/integration/test_payroll_publish.py`](../tests/payroll/integration/test_payroll_publish.py) `test_backup_db_copies_both_databases` | ✅ Pass |
+| <a id="t-113"></a>T-113 | Payroll | `backup_db` | Timestamped copies of both databases (same timestamp) that open with their tables (D-72). *Since R4b:* runs on SQLite only; T-351 checks the copy on either database | [`payroll/integration/test_payroll_publish.py`](../tests/payroll/integration/test_payroll_publish.py) `test_backup_db_copies_both_databases` | ✅ Pass |
 | <a id="t-114"></a>T-114 | Seed | Payroll part of `seed_demo` | Every approved week has a live record; older periods EXPORTED/PAID with batches EXP-0001…; exactly one SUPERSEDED correction with its v2; EXPORT/PAY by payroll@ (D-73) *Since Change 8:* the older periods' registers are PAID and the next FINALIZED (EXP-0001…0004, finalized by payroll@ after the deadline), one line per person who had to be approved (0.00 for those not approved); the newest approved period is READY and its preview carries the +1.00 h adjustment (D-137). *Since Change 9:* every older period is fully approved before its register is finalized, so registers are ALL_APPROVED with one APPROVED line per person and no 0.00 "not submitted" lines (D-142, D-144). *Since Change 4:* that correction's v2 is SETTLED (not re-exported) with one +1.00 h adjustment carried to the first unexported period (D-126). | [`directory/integration/test_seed_demo.py`](../tests/directory/integration/test_seed_demo.py) `test_seed_fills_the_payroll_database` | ✅ Pass |
 | <a id="t-115"></a>T-115 | Analytics | Range filter 4 / 12 / 26 weeks and an invalid value | Weeks end with the current week; counts change with the range; invalid → 12 (D-74) | [`analytics/integration/test_analytics.py`](../tests/analytics/integration/test_analytics.py) `test_range_filter` | ✅ Pass |
 | <a id="t-116"></a>T-116 | Analytics | On-time / late / missed edge cases: draft past deadline, no timesheet, late, reopened-and-resubmitted on-time week, missed week reopened and resubmitted, re-locked submitted week, missed week reopened but not resubmitted, current week | Classified per D-75 (first submission decides; never submitted = missed); current week not counted; the `/timesheets/` Missed badge agrees | [`analytics/integration/test_analytics.py`](../tests/analytics/integration/test_analytics.py) `test_on_time_late_missed_edge_cases` | ✅ Pass |
@@ -549,6 +588,16 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-339"></a>T-339 | Tooling | CI needs no secrets and leaks nothing | The GitHub workflow runs on every push and pull request with read-only permission; it reads no stored secret, makes a random Django secret key for the run and masks it, never prints the environment, writes no `.env`, seeds no demo data and uploads no artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of the history and `scripts/test_all.sh`, and a separate vulnerability check that also runs weekly; every action is pinned to an exact commit (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_ci_needs_no_secrets_and_leaks_nothing` | ✅ Pass |
 | <a id="t-340"></a>T-340 | Tooling | Recorded versions match what is shipped | The project stays on Django 5.2 LTS and Python 3.13 with every Python package locked in `uv.lock`; `static/vendor/README.md` names the version each vendored front-end file really is (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_recorded_versions_match_what_is_shipped` | ✅ Pass |
 | <a id="t-341"></a>T-341 | Tooling | A missing test browser is one clear line | `scripts/test_all.sh` and `make e2e` check for the browser tests' browser before anything else (`scripts/check_browser.py` starts and closes the browser the tests would use); when it is missing — never downloaded, or Playwright was updated — the check fails with one line naming `uv run playwright install chromium`; a missing `--browser-channel` browser gets its own line; a browser that starts passes | `tests/site/test_ci_and_hooks.py` | ✅ Pass |
+| <a id="t-342"></a>T-342 | Tooling | Browser tests wait for the message of their own action | In `tests/e2e/`, every wait for a message (toast) after a click first takes the messages already on the page away (`helpers.forget_toasts`), so an earlier "Draft saved.", which stays for 6 seconds, can never confirm a later save while it is still running — the cause of "database table is locked" in T-243 | `tests/site/test_ci_and_hooks.py` | ✅ Pass |
+| <a id="t-343"></a>T-343 | E2E | Browser tests do not share a database connection | The test and the test server each have their own database connection: on SQLite the test databases are throwaway files in pytest's temporary folder (not in memory, where a read that meets a write fails with "database table is locked" instead of waiting), outside the project and never `db.sqlite3` / `payroll.sqlite3`; on PostgreSQL the separate `test_` databases | `tests/e2e/test_setup.py` | ✅ Pass |
+| <a id="t-344"></a>T-344 | Settings | Settings choose the two databases | Neither `DATABASE_URL` nor `PAYROLL_DATABASE_URL`: the two SQLite files, as always; both: the two PostgreSQL databases they name; only one, or the same database twice: refused at start-up; both databases are always the same kind; the router is unchanged; `.env.example` offers the two lines commented out (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-345"></a>T-345 | Audit | Audit rows hold long emails and team names | The audit log's entity id is 254 wide: an email of 254 characters and a team name of 100 are stored (PostgreSQL refused them at 40); the CSV import reports a value longer than its column as a line error ("Line 3: first_name is longer than 60 characters.") and imports nothing, on every database (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-346"></a>T-346 | Data | Lists come out in the same order on every database | A day's rows without a start time (leave) come before the timed ones, stated outright (`TimeEntry.BY_START_TIME`); people with equal names keep one order (a unique last key); both databases sort text in "C" order — `Dean`, `O'Neil`, `Oak`, `PRJ-1`, `de Souza`, `prj-003` — as Python's `sorted()` (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-347"></a>T-347 | Settings | A database in another sort order gets a warning | `migrate` and `check --database` warn (`directory.W002`) when a PostgreSQL database does not sort text in "C" order, naming the database and how to create it (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-348"></a>T-348 | Security | NUL characters are refused | A request with a NUL character in its address or form is refused with 400 on every database (PostgreSQL can't store it) and saves nothing; ordinary requests are untouched (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-349"></a>T-349 | Data | One person and one payroll writer at a time | Saving, submitting, approving and rejecting first lock the person they are about (`approvals.lock_person`), before the first change; every payroll transaction first takes the payroll lock (`locks.one_writer`): real locks on PostgreSQL (`FOR NO KEY UPDATE`, an advisory lock), nothing on SQLite (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-350"></a>T-350 | Data | A second payroll writer waits for the first (PostgreSQL only) | On PostgreSQL a second payroll transaction waits at `one_writer()` until the first has finished, as it always did on SQLite; skipped on SQLite (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-351"></a>T-351 | Payroll | `backup_db` is for SQLite only | `backup_db` copies SQLite database files — checked with two SQLite files of its own, whatever database the tests run on; on PostgreSQL it stops with one message naming `pg_dump` and writes nothing (D-188) | `tests/site/test_databases.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

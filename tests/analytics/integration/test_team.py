@@ -12,7 +12,13 @@ from django.urls import reverse
 
 from apps.directory.models import Employee, Team
 from apps.timesheets.models import PeriodApproval, TimeEntry, Timesheet
-from tests.factories import EmployeeFactory, TeamFactory, TimeEntryFactory, UserFactory
+from tests.factories import (
+    EmployeeFactory,
+    TeamFactory,
+    TimeEntryFactory,
+    UserFactory,
+    refresh_statistics,
+)
 
 TZ = ZoneInfo("America/Chicago")
 NOW = datetime(2026, 10, 21, 10, 0, tzinfo=TZ)  # fixed_now
@@ -207,6 +213,22 @@ def test_this_weeks_compliance(org, make_week, login_as, fixed_now):
         items = {i.employee.employee_code: i.label for i in board_of(client).compliance}
     assert items == {"DEV2": "Missed"}
 
+    # A submitted week that was reopened is listed as Reopened after the deadline, and as
+    # Locked once its window has ended without a new submission: never as Missed (D-75).
+    sheet = Timesheet.objects.get(employee=org.dev1, week_start=THIS_WEEK)
+    sheet.status = "REOPENED"
+    sheet.reopen_until = datetime(2026, 10, 24, 14, 0, tzinfo=TZ)
+    sheet.save()
+    labels = []
+    for hour in (12, 15):
+        with time_machine.travel(datetime(2026, 10, 24, hour, 0, tzinfo=TZ), tick=False):
+            items = {i.employee.employee_code: i.label for i in board_of(client).compliance}
+        labels.append(items)
+    assert labels == [
+        {"DEV1": "Reopened", "DEV2": "Missed"},
+        {"DEV1": "Locked", "DEV2": "Missed"},
+    ]
+
 
 def test_inactive_employees_only_with_timesheets(org, make_week, login_as, fixed_now):
     """T-129: inactive employees appear only with a timesheet in the range (D-81)."""
@@ -316,6 +338,7 @@ def build_large_company(project, staff_per_manager=24):
         ),
         batch_size=2000,
     )
+    refresh_statistics()
     return ceo, directors[0], managers[0], len(everyone) + 1
 
 

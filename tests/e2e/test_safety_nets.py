@@ -12,7 +12,7 @@ from playwright.sync_api import expect
 
 from apps.timesheets.models import TimeEntry
 from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in
-from tests.e2e.helpers import MONDAY, PORTAL, add_row, cell, open_cell, week_url
+from tests.e2e.helpers import MONDAY, PORTAL, add_row, cell, forget_toasts, open_cell, week_url
 from tests.factories import TEST_PASSWORD
 
 pytestmark = E2E
@@ -208,6 +208,7 @@ def test_not_found_and_server_errors_without_a_reload(e2e_org, open_as):
             route.continue_()
 
     page.route(f"**{week_url(THIS_WEEK)}", fail_saving)  # the server fails on Save draft
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_have_text(
         "Something went wrong on the server. Reload the page to see what was saved."

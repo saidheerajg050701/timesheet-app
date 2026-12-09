@@ -12,6 +12,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.payroll.models import PayrollAdjustment, PayrollRegister, PayrollWeek
 from apps.payroll.services.adjustments import closed_periods, next_open_period
+from apps.payroll.services.locks import one_writer
 
 BATCH_PREFIX = "EXP-"
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
@@ -106,6 +107,7 @@ def export_period(period_start, *, actor=None, system_actor="", at):
     Returns the batch number, or None if there was nothing to export.
     """
     with transaction.atomic(using="payroll"):
+        one_writer()
         records, adjustments = exportable(period_start)
         if not records and not adjustments:
             return None
@@ -168,6 +170,7 @@ def mark_paid(batch, *, actor=None, system_actor="", at):
 def mark_paid_counts(batch, *, actor=None, system_actor="", at):
     """(week records, adjustments) of the batch that became PAID now."""
     with transaction.atomic(using="payroll"):
+        one_writer()
         records = list(
             PayrollWeek.objects.filter(export_batch=batch, status=PayrollWeek.Status.EXPORTED)
         )

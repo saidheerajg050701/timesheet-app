@@ -107,7 +107,7 @@ def _detail_tables(request, period):
             employee_name__icontains=filters["employee"]
         )
         records, adjustments = records.filter(who), adjustments.filter(who)
-    records = list(records.order_by("employee_name", "week_start", "version"))
+    records = list(records.order_by("employee_name", "week_start", "version", "pk"))
     _mark_settled_in(records)
     in_period = PayrollWeek.objects.filter(period_start=period)
     return {
@@ -116,7 +116,9 @@ def _detail_tables(request, period):
         "departments": sorted(set(in_period.values_list("department", flat=True))),
         "teams": sorted(set(in_period.values_list("team", flat=True)) - {""}),
         "records": records,
-        "adjustments": list(adjustments.order_by("employee_name", "week_start", "new_version")),
+        "adjustments": list(
+            adjustments.order_by("employee_name", "week_start", "new_version", "pk")
+        ),
     }
 
 

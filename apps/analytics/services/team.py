@@ -215,7 +215,7 @@ def team_dashboard(
     candidates = list(
         Employee.objects.filter(pk__in=team_scope(viewer, scope))
         .select_related("team")
-        .order_by("last_name", "first_name")
+        .order_by("last_name", "first_name", "pk")
     )
     sheets, approvals = metrics.load_many(candidates, starts)
     in_range = people_in_range(candidates, sheets, starts)

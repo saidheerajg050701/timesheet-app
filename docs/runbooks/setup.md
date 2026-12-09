@@ -99,6 +99,9 @@ explain every page.
 
 ## Updating an existing copy
 
+> An update can bring a database change (a *migration*), as Refactor R4b did (the audit log's
+> entity id became wider). Back up first (`make backup`), then run `make migrate`.
+
 ```bash
 cd ~/Documents/timesheet-app
 uv run python manage.py backup_db                    # a backup of both databases first

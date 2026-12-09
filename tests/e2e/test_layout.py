@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 
 from apps.timesheets.models import PeriodApproval
 from tests.e2e.conftest import E2E, PERIOD
-from tests.e2e.helpers import WEEK2
+from tests.e2e.helpers import WEEK2, forget_toasts
 
 pytestmark = E2E
 THEME = "document.documentElement.getAttribute('data-bs-theme')"
@@ -104,6 +104,7 @@ def test_approval_filter_tabs_only_filter_the_screen(e2e_org, make_week, open_as
     expect(sara).to_be_visible()
     expect(tabs.get_by_role("button", name="Locked")).to_have_attribute("aria-pressed", "true")
     assert page.url.endswith(f"?period={PERIOD.isoformat()}")  # nothing was reloaded
+    forget_toasts(page)
     page.get_by_role("button", name="Bulk approve selected").click()
     expect(page.get_by_role("alert")).to_have_text("Nothing was selected.")
     assert not PeriodApproval.objects.filter(status="APPROVED").exists()
@@ -115,6 +116,7 @@ def test_approval_filter_tabs_only_filter_the_screen(e2e_org, make_week, open_as
     expect(page.locator('tr[data-employee="DEV1"]')).to_be_visible()
     expect(page.locator('tr[data-employee="DEV2"]')).to_be_hidden()
     page.locator('tr[data-employee="DEV1"]').get_by_role("checkbox").check()
+    forget_toasts(page)
     page.get_by_role("button", name="Bulk approve selected").click()
     expect(page.get_by_role("alert")).to_have_text("Approved 1: John Kim.")
     approved = PeriodApproval.objects.get(status="APPROVED")

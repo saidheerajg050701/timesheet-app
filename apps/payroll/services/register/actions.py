@@ -12,6 +12,7 @@ from apps.payroll.models import (
     PayrollWeek,
 )
 from apps.payroll.services.export import next_batch
+from apps.payroll.services.locks import one_writer
 from apps.payroll.services.register.constants import READY
 from apps.payroll.services.register.state import (
     build_lines,
@@ -40,6 +41,7 @@ def finalize(period_start, *, actor=None, system_actor="", now):
         raise ValidationError(state.waiting_for)
     code, name = _actor_fields(actor, system_actor)
     with transaction.atomic(using="payroll"):
+        one_writer()
         if PayrollRegister.objects.filter(period_start=period_start).exists():
             raise ValidationError("This pay period's register is already finalized.")
         items = period_items(period_start)
@@ -94,6 +96,7 @@ def mark_paid(period_start, *, actor=None, system_actor="", at):
     """Mark as paid (D-135): the register and the records of its batch become PAID, once.
     Returns (week records, adjustments) paid now, or None if it was already paid."""
     with transaction.atomic(using="payroll"):
+        one_writer()
         register = PayrollRegister.objects.get(period_start=period_start)
         if register.status == PayrollRegister.Status.PAID:
             return None

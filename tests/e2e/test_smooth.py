@@ -9,7 +9,16 @@ from playwright.sync_api import expect
 
 from apps.timesheets.models import TimeEntry, Timesheet
 from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in
-from tests.e2e.helpers import MONDAY, PORTAL, add_row, cell, open_cell, status_of, week_url
+from tests.e2e.helpers import (
+    MONDAY,
+    PORTAL,
+    add_row,
+    cell,
+    forget_toasts,
+    open_cell,
+    status_of,
+    week_url,
+)
 from tests.factories import TEST_PASSWORD
 
 pytestmark = E2E
@@ -119,6 +128,7 @@ def test_forms_messages_downloads_and_the_phone_menu_without_a_reload(e2e_org, m
     panel.get_by_label("Start").fill("09:00")
     panel.get_by_label("End").fill("12:00")
     panel.get_by_role("button", name="Done").click()
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()
     expect(page.get_by_role("alert")).to_have_text("Draft saved.")
     expect(status_of(page)).to_have_text("Draft")
@@ -218,6 +228,7 @@ def test_the_week_saves_itself(e2e_org, open_as):
     expect(note).to_contain_text("Could not save — no answer from the server")
     assert TimeEntry.objects.count() == 2
     page.unroute("**/autosave/")
+    forget_toasts(page)
     page.get_by_role("button", name="Save draft").click()  # the button always works
     expect(page.get_by_role("alert")).to_have_text("Draft saved.")
     assert TimeEntry.objects.count() == 3 and Timesheet.objects.get().status == "DRAFT"

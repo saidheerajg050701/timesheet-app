@@ -125,3 +125,17 @@ class TimeEntryFactory(DjangoModelFactory):
     end_time = time(17, 0)
     minutes = 480
     reason = "Feature development"
+
+
+def refresh_statistics():
+    """After writing a lot of rows inside a test: tell PostgreSQL how big the tables now are.
+
+    PostgreSQL plans each query from table statistics, which it refreshes by itself about once
+    a minute in the background. A test writes its rows and reads them back at once, inside one
+    transaction, so the statistics may still say "empty table" and one report query can then
+    take minutes instead of milliseconds. Nothing to do on SQLite."""
+    from django.db import connection
+
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("ANALYZE")

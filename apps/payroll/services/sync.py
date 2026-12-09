@@ -8,6 +8,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services.log import bulk_record, record
 from apps.payroll.models import PayrollWeek
 from apps.payroll.services.adjustments import repair
+from apps.payroll.services.locks import one_writer
 from apps.payroll.services.publish import adjustment_audit, publish_period, supersede_week
 from apps.payroll.services.register import build_registers
 from apps.timesheets.models import PeriodApproval, Timesheet
@@ -64,6 +65,7 @@ def sync_payroll_report(*, at):
         superseded += len(supersede_week(code, week, system_actor=SYSTEM_ACTOR, at=at).superseded)
     adjustments = sum(len(r.adjustments) for r in results)
     with transaction.atomic(using="payroll"):
+        one_writer()
         repaired = repair(at=at)
     bulk_record([adjustment_audit(a, system_actor=SYSTEM_ACTOR, at=at) for a in repaired])
     adjustments += len(repaired)

@@ -9,6 +9,7 @@ dependencies = [
     "django-environ>=0.14.0",
     "faker>=40.43.0",
     "openpyxl>=3.1.5",
+    "psycopg[binary]>=3.3.10",
 ]
 
 [dependency-groups]

@@ -104,7 +104,7 @@ def people(viewer, words, now):
         )
     register = _latest_register(now) if payroll else ""
     found = []
-    for person in query.exclude(pk=viewer.pk).order_by("first_name", "last_name")[:LIMIT]:
+    for person in query.exclude(pk=viewer.pk).order_by("first_name", "last_name", "pk")[:LIMIT]:
         name = f"{person.first_name} {person.last_name}"
         if person.pk in team:
             url = reverse("team_member", args=[person.employee_code])

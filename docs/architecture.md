@@ -117,6 +117,25 @@ flowchart LR
   Django cannot link across databases.
 - Migrate both: `make migrate` (= `migrate` + `migrate --database=payroll`).
 
+**SQLite or PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)). The two
+databases are the two SQLite files by default. When `DATABASE_URL` and `PAYROLL_DATABASE_URL`
+are both in the environment they are two PostgreSQL databases instead — same router, same
+rules, same tests (`config/settings/databases.py`; only one of the two is refused). What keeps
+the two kinds behaving the same:
+- **Sort order:** PostgreSQL databases are created in "C" order, as SQLite sorts:
+  `CREATE DATABASE timesheet TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C';` (and the same for
+  `timesheet_payroll`). `migrate` warns (`directory.W002`) when a database sorts differently.
+- **One writer at a time for payroll:** `apps/payroll/services/locks.py` → `one_writer()` is the
+  first line of every payroll transaction (SQLite does this by itself).
+- **One change at a time per person:** `approvals.lock_person(employee)` is taken first by
+  save, submit, edits, unlock, approve and reject, so they can't deadlock.
+- **Stated order:** rows without a start time first (`TimeEntry.BY_START_TIME`); name orderings
+  end with a unique key.
+- **Stricter input:** a NUL character in a request is refused (400); the CSV import checks
+  lengths; the audit log's entity id is 254 wide.
+- **Not on PostgreSQL:** `backup_db` (SQLite files only — use `pg_dump` for both databases,
+  taken together). Moving existing SQLite data to PostgreSQL is not provided.
+
 ## How a request is handled
 
 ```mermaid
@@ -398,6 +417,7 @@ Settings are a package ([D-173](decisions/D-173-refactor-r1-the-code-layout.md))
 | `DJANGO_SECRET_KEY` | long random secret; the example value is refused ([D-145](decisions/D-145-the-secret-key-can-t-stay-the.md)) | — (required) |
 | `DJANGO_DEBUG` | `True` only while developing ([D-96](decisions/D-096-debug-off-for-daily-use.md)) | `False` |
 | `DJANGO_ALLOWED_HOSTS` | host names the app answers to | `127.0.0.1,localhost` |
+| `DATABASE_URL`, `PAYROLL_DATABASE_URL` | two PostgreSQL databases instead of the two SQLite files; both or neither ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)) | not set (SQLite) |
 | `COMPANY_EMAIL_DOMAIN` | sign-up accepts only this domain | `@yourcompany.com` |
 | `COMPANY_TZ` | deadlines are computed in this time zone | `America/Chicago` |
 | `PAY_PERIOD_ANCHOR` | the Sunday that starts pay period 1; a non-Sunday stops the app ([D-113](decisions/D-113-pay-periods.md)) | `2026-01-04` |
@@ -507,7 +527,8 @@ with literal colours, kept equal to the tokens by a test.
 
 ## Tech stack
 
-Python 3.13 (managed by uv), Django 5.2 LTS, two SQLite databases, django-environ, Argon2
+Python 3.13 (managed by uv), Django 5.2 LTS, two SQLite databases (or two PostgreSQL databases,
+with psycopg 3), django-environ, Argon2
 (`argon2-cffi`) password hashing, django-axes (login lockout), Faker (demo data), openpyxl (Excel
 downloads); Django templates + Bootstrap 5 + HTMX + Chart.js + the Inter font and Lucide icons
 (all saved locally with their licences, no build step, no CDN);

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import environ
 
+from .databases import two_databases
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # the project folder
 
 env = environ.Env(
@@ -78,6 +80,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "apps.directory.middleware.NoNulCharactersMiddleware",  # PostgreSQL can't store NUL (D-188)
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # Login required everywhere except views marked @login_not_required (login, sign-up).
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
@@ -107,18 +110,11 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Two SQLite databases (B.6). payroll/routers.py keeps the payroll app in "payroll"
-# and every other app in "default".
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    },
-    "payroll": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "payroll.sqlite3",
-    },
-}
+# Two databases (B.6): payroll/routers.py keeps the payroll app in "payroll" and every other
+# app in "default". On your Mac they are the two SQLite files; when DATABASE_URL and
+# PAYROLL_DATABASE_URL are both set (Docker, GitHub, a server) they are two PostgreSQL
+# databases, with the same router and the same rules (Refactor R4b, D-188).
+DATABASES = two_databases(env, BASE_DIR)
 DATABASE_ROUTERS = ["apps.payroll.routers.PayrollRouter"]
 
 AUTH_USER_MODEL = "directory.User"

@@ -7,6 +7,7 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
+| 4.8 | [Refactor R4b – PostgreSQL support (Part A)](#48--refactor-r4b--postgresql-support-part-a) | not committed yet | 2026-12-09 |
 | 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | `68d2cef` | 2026-12-08 |
 | 4.6 | [Change 15 (UI-2) – Smooth interactions, Part B](#46--change-15-ui-2--smooth-interactions-part-b) | `2f94439` | 2026-12-08 |
 | 4.5 | [Change 15 (UI-2) – Smooth interactions, Part A](#45--change-15-ui-2--smooth-interactions-part-a) | `5435b29` | 2026-12-08 |
@@ -32,6 +33,40 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.8 – Refactor R4b – PostgreSQL support (Part A)
+
+The app runs on PostgreSQL as well as SQLite, with no change in how it looks or behaves
+([D-188](docs/decisions/D-188-refactor-r4b-postgresql-support.md), T-342 … T-351). Part B (Docker,
+any OS, GitHub on PostgreSQL, handover docs) follows.
+- **One migration:** `audit/0004_widen_entity_id` (the audit log's entity id: 40 → 254
+  characters; nothing stored changes). After updating: back up, then `make migrate`.
+- **Which database:** the two SQLite files unless `DATABASE_URL` and `PAYROLL_DATABASE_URL` are
+  both set (`config/settings/databases.py`); only one, or the same database twice, is refused.
+  New package: `psycopg[binary]` 3.3.10 (the PostgreSQL driver; unused on SQLite).
+- **What differed on PostgreSQL, fixed for both databases:** the audit column that was too
+  narrow for emails and team names; the CSV import now reports over-long values as line errors;
+  rows without a start time are ordered first on purpose (`TimeEntry.BY_START_TIME`); name
+  orderings end with a unique key; one lock order for save / submit / edit / approve / reject
+  (`approvals.lock_person`); one payroll writer at a time (`payroll/services/locks.py`); a NUL
+  character in a request is refused with 400; PostgreSQL databases are created in "C" sort
+  order (warning `directory.W002` otherwise); `backup_db` says it is SQLite-only on PostgreSQL.
+- **A flaky browser test fixed at the root** (T-243, "database table is locked"): the test
+  waited for "Draft saved." after a second save, and the first save's message was still on the
+  page, so it read the database while the save was running. Every browser test now takes old
+  messages away before the click whose message it waits for (`helpers.forget_toasts`, T-342),
+  and browser tests on SQLite use throwaway database files instead of Django's shared
+  in-memory databases (T-343). The palette test (T-336) had the same kind of slip — it could
+  click the previous search's result, still shown for an instant after reopening — and now
+  waits for its own result. Proof: that test 50 times and the whole browser suite 10 times on
+  SQLite, and the suite 6 times on PostgreSQL, without a failure.
+- **Tests on PostgreSQL:** `tests/conftest.py` keeps PostgreSQL's background housekeeping off
+  the *test* databases' tables (it could record "empty table" in the middle of a test and make
+  one query take minutes); the Team page's "Reopened" / "Locked" labels got a test of their own.
+- **Tests:** 434 (389 + 44 browser on each database, 1 skipped on each); coverage 98.49 % on
+  SQLite and 98.47 % on PostgreSQL (was 98.43 %).
+- No page, number, permission, URL, download or email changed; SQLite and `make run` work as
+  before.
 
 ## 4.7 – Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI
 

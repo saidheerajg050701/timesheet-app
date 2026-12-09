@@ -19,6 +19,15 @@ def week_url(week):
     return reverse("timesheet_week", args=[week])
 
 
+def forget_toasts(page):
+    """Take the messages already on the page away, just before an action whose own message the
+    test waits for. A "Draft saved." stays for 6 seconds: without this, a second Save draft is
+    "confirmed" at once by the first one's message, and the test reads the database while the
+    save is still running (T-342). The next `expect(page.get_by_role("alert"))` can then only
+    be answered by the action's own message, which arrives with the page that follows it."""
+    page.evaluate("document.querySelectorAll('#toasts .app-toast').forEach(t => t.remove())")
+
+
 def status_of(page):
     return page.locator("#week-status")
 
