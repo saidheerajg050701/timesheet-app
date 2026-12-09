@@ -10,13 +10,13 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 1. **One change at a time.** Describe the change; it gets a name (Change 15, Refactor R4, …).
 2. **Plan first.** Before any code: explain how the app works today in that area, ask the open
    questions, and agree the plan. Rules that are unclear are asked about, never guessed.
-3. **Record the decisions.** Every new rule is a decision with the next number (**D-187**, …):
+3. **Record the decisions.** Every new rule is a decision with the next number (**D-188**, …):
    a new file in [docs/decisions/](docs/decisions/README.md) (copy the shape of the latest one;
-   file name padded, e.g. `D-187-short-title.md`) and a row in the index. A decision that changes
+   file name padded, e.g. `D-188-short-title.md`) and a row in the index. A decision that changes
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
-   (**T-312**, …): the test's docstring starts with its ID, and it gets a row in the table in
+   (**T-341**, …): the test's docstring starts with its ID, and it gets a row in the table in
    [docs/testing.md](docs/testing.md).
 6. **Update the docs**: the user guides and runbooks it affects, the
    [requirements](docs/requirements.md), [architecture](docs/architecture.md) if the structure
@@ -28,7 +28,38 @@ How changes are made to the Employee Timesheet App. This is a private project (s
    This runs ruff, the forgotten-migrations check, Django's check, the unit and integration
    tests with coverage (at least 80 %) and the browser tests. Also start the app
    (`make run`) and click through what changed.
-8. **Review and commit.** The project owner reviews the change and commits it.
+8. **Review and commit.** The project owner reviews the change and commits it. With the
+   pre-commit checks turned on (below) the commit is checked first; after the push, GitHub runs
+   everything again and shows a green tick or a red cross next to the commit.
+
+## Pre-commit checks and GitHub ([D-187](docs/decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md))
+
+**Turn the checks on once** in your copy of the repository:
+```bash
+make hooks          # = uv run pre-commit install
+```
+From then on `git commit` first runs the checks of `.pre-commit-config.yaml` on the files in
+the commit (the first time it downloads its tools, which takes a minute or two):
+
+| Check | If it fails |
+|---|---|
+| **No private files** — `.env`, `*.sqlite3`, `backups/` | The commit is refused. Take the file out: `git restore --staged <file>`. These never belong in Git. |
+| **Nothing that looks like a secret** (`scripts/hooks/no_secrets.py`, gitleaks, private keys) | The commit is refused and the file and line are named (never the value). A real key or password belongs in `.env`. A fake value for a test goes in `tests/`, or in `ALLOWED_VALUES` in the script. |
+| **Ruff lint** | Fix what it reports (`make lint` shows the same). |
+| **Ruff format**, trailing whitespace, final newline | The check fixes the file itself and stops the commit once: look at the change, `git add` the file again and commit again. Templates and vendored files are never touched. |
+| Merge-conflict markers, files over 500 KB, broken YAML / TOML, mistakes in the workflow file | Fix the file. |
+
+`make hooks-run` runs every check on every file and scans the whole history for secrets.
+In an emergency `git commit --no-verify` skips the checks on your Mac — GitHub still runs them.
+
+**GitHub** (`.github/workflows/ci.yml`) runs on every push and pull request: the same
+pre-commit checks, then `bash scripts/test_all.sh` (with Chromium for the browser tests), and
+separately `make audit`. It needs no secrets: there is no `.env` there, tests use the test
+settings and made-up passwords, and the secret key is random for each run. It uploads nothing.
+Never add a step that prints the environment, uploads a file or reads `secrets.*`; T-339
+checks that.
+
+**Updating packages:** [docs/runbooks/updating-packages.md](docs/runbooks/updating-packages.md).
 
 ## Conventions
 
@@ -80,7 +111,8 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 
 ## Never
 
-- Never commit `.env`, `db.sqlite3`, `payroll.sqlite3` or `backups/`.
+- Never commit `.env`, `db.sqlite3`, `payroll.sqlite3` or `backups/` (the pre-commit guard
+  refuses them once `make hooks` has been run, and GitHub checks every push).
 - Never delete, flush or reset the databases. To start over, move them aside
   ([demo data](docs/runbooks/demo-data.md#start-over-with-fresh-demo-data)).
 - Never log, print or store a plain password.

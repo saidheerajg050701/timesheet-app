@@ -190,7 +190,6 @@ def approve_everyone(django_capture_on_commit_callbacks):
     return _approve
 
 
-
 @pytest.fixture
 def mail_on(settings, mailoutbox):
     """Email notifications on for this test (Change 13, D-175); off everywhere else

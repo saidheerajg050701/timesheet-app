@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Timesheets
-- **From:** Change 15 (UI-2) – Smooth interactions, Part B (not committed yet)
+- **From:** Change 15 (UI-2) – Smooth interactions, Part B (`2f94439`)
 - **Recorded:** 2026-12-08
 
 ## Context

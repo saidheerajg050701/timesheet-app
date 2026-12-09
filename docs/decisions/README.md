@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-187, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-188, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-186).
+and the guide write it (D-01 … D-187).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -197,3 +197,4 @@ and the guide write it (D-01 … D-186).
 | [D-184](D-184-change-15-fill-across-the-weekdays.md) | Change 15 – fill across: one day's time to the other weekdays | Timesheets | Change 15 – Smooth interactions | Accepted |
 | [D-185](D-185-change-15-command-palette.md) | Change 15 – command palette (⌘K / Ctrl+K) | UI | Change 15 – Smooth interactions | Accepted |
 | [D-186](D-186-change-15-phone-day-view.md) | Change 15 – phone day view of the weekly grid | UI | Change 15 – Smooth interactions | Accepted |
+| [D-187](D-187-refactor-r4a-package-updates-pre-commit-and-ci.md) | Refactor R4a – package updates, pre-commit guard and GitHub Actions CI | Tooling | Refactor R4a – Package updates, pre-commit, CI | Accepted |

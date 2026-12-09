@@ -11,12 +11,13 @@
 
 - **Audience:** You (the project owner), building the app with Claude Code inside the Google Antigravity IDE
 - **Target:** A web application that runs entirely on your Mac (localhost), with local databases
-- **Version:** 4.6 — December 8, 2026 (Change 15 Part B: copy last week's rows, fill across, command palette, phone day view; version 1 of the app was complete at 2.3, Phases 0–12)
+- **Version:** 4.7 — December 8, 2026 (Refactor R4a: package updates, pre-commit checks, GitHub Actions CI; version 1 of the app was complete at 2.3, Phases 0–12)
 
 ### What changed
 
 | Version | Change | Details |
 |---|---|---|
+| 4.7 | **Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI (no change in behaviour)** | Python packages updated in `uv.lock` (Django 5.2.18 → 5.2.20, django-axes 8.3.1 → 9.1.0 with no migration, and the test and lint tools), still Django 5.2 LTS and Python 3.13; no known vulnerabilities before or after (`make audit`); vendored front-end files unchanged (no security or relevant bug fix released). A pre-commit guard (`make hooks`) that refuses `.env`, databases, backups and secret-looking values, with Ruff lint and format. A GitHub workflow on every push and pull request: the same checks and the whole test script with browser tests, needing no secrets and uploading nothing. D-187, T-338 – T-340. |
 | 4.6 | **Change 15 (UI-2) – Smooth interactions, Part B (no rule changed)** | "Copy last week's rows" on an empty week (rows only, never hours); "Copy to other weekdays" in a day's box (Mon–Fri, skipping days that would clash, decided by the saving rule); the command palette (⌘K / Ctrl+K: pages, own weeks, projects, people — only what the person may already open); the phone's one-day view of the weekly grid with the week total always in view. Part A's safety nets apply to all four. D-183 – D-186, T-328 – T-337. No new library, no migration. |
 | 4.5 | **Change 15 (UI-2) – Smooth interactions, Part A (no rule changed)** | Pages change without a full reload (HTMX boost: only the main content is swapped; Back / Forward, deep links and reload keep working; downloads, Log out and the Admin load normally); motion tokens and gentle transitions, off with reduced motion; the employee's own open week saves itself as a draft with Save draft's checks (never a submit, never a manager's edit, no email; audit: none for a draft, one marked row per changed save of a reopened week); arrow keys in the grid and a "Keyboard shortcuts" dialog on `?`. D-179 – D-182, T-312 – T-327. No new library, no migration. |
 | 4.4 | **Change 14 (UI-1) – New visual design, Part B (no change in behaviour)** | The same look on every remaining page (timesheet list, requests, Team, both reports, Payroll, Profile, 403 / 404), one page width with one left edge, the filter bar (one row, Apply next to it) and "Reports › Project hours" in the top bar; the Django Admin on the tokens (indigo, Inter, light / dark), the 500 page and the emails in the brand colour and font. 394 tests, coverage 98.38 % (D-178, T-308–T-311) |
@@ -89,7 +90,8 @@
 | Change 14 (UI-1), Part A | New visual design: design tokens, indigo, Inter and Lucide (vendored), sidebar layout, dark mode, components, style guide; weekly grid, Approvals and Dashboard reworked; three small additions — no behaviour change (post-release) | `4bb6c6f` | Done |
 | Change 14 (UI-1), Part B | The new look on every other page; one page width; filter bar; Django Admin, 500 page and emails in the brand colour and font — no behaviour change (post-release) | `0b311e9` | Done |
 | Change 15 (UI-2), Part A | Smooth interactions: pages without a full reload, transitions, autosave on the weekly grid, keyboard in the grid and the shortcuts dialog; safety nets for unsaved changes and an expired login — no rule changed (post-release) | `5435b29` | Done |
-| Change 15 (UI-2), Part B | Copy last week's rows, fill across, command palette (⌘K), phone day view — no rule changed (post-release) | (commit pending) | Done |
+| Change 15 (UI-2), Part B | Copy last week's rows, fill across, command palette (⌘K), phone day view — no rule changed (post-release) | `2f94439` | Done |
+| Refactor R4a | Package updates, pre-commit checks (private files and secrets guard, Ruff), GitHub Actions CI with no secrets — no change in behaviour (post-release) | (commit pending) | Done |
 
 ---
 

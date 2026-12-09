@@ -1,5 +1,7 @@
 # Employee Timesheet App
 
+[![CI](https://github.com/saidheerajg050701/timesheet-app/actions/workflows/ci.yml/badge.svg)](https://github.com/saidheerajg050701/timesheet-app/actions/workflows/ci.yml)
+
 A web app that runs on your own computer for weekly timesheets, two-week approvals and a separate
 payroll database. Employees enter their hours in a weekly grid (Sunday to Saturday, due Saturday
 12:00), managers approve every two weeks, payroll finalizes one register per pay period, and HR
@@ -45,8 +47,8 @@ see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + 
 | For | Read |
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
-| **Running it** | [Setup and updating](docs/runbooks/setup.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-186)](docs/decisions/README.md) · [Testing (T-01 … T-311)](docs/testing.md) |
+| **Running it** | [Setup and updating](docs/runbooks/setup.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-187)](docs/decisions/README.md) · [Testing (T-01 … T-340)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data):
@@ -57,7 +59,14 @@ make test-fast    # unit + integration tests
 make backup       # back up both databases
 make migrate      # migrate both databases
 make reminders-dry-run   # who would get this week's timesheet reminder (sends nothing)
+make hooks        # once: turn on the checks that run before every commit
+make audit        # check the package versions for known vulnerabilities
 ```
+
+**Safety rails** ([D-187](docs/decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)): after `make hooks`, every commit is checked first —
+a commit that contains `.env`, a database, a backup or something that looks like a password
+or key is refused. On GitHub the same checks and the whole test suite run on every push; the
+badge at the top of this page is green when the latest run passed.
 
 ## Email notifications
 

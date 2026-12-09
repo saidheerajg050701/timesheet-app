@@ -147,14 +147,26 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-338 and get a row in the
+  tests in the same change. New catalogued tests continue at T-341 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-187 …) as a new file
+- Decisions: a new decision takes the next number (D-188 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
 - Docs: each change updates the user guides, runbooks, requirements and architecture it affects,
   and adds a CHANGELOG.md entry (and a row in the BUILD_GUIDE Build progress table).
+- Safety rails (D-187): `.pre-commit-config.yaml` (owner turns it on with `make hooks`; never
+  run `pre-commit install` yourself) refuses .env* (except .env.example), *.sqlite3, backups/
+  and secret-looking values (scripts/hooks/no_secrets.py — a new fake value for docs or tools
+  goes in its ALLOWED_VALUES; tests/ is not scanned), runs Ruff lint + format (the locked
+  Ruff) and whitespace fixes that never touch templates or static/vendor. `.github/workflows/ci.yml`
+  runs the same checks, a history secrets scan, scripts/test_all.sh and scripts/audit.sh with
+  NO secrets: never add `${{ secrets.* }}`, an artifact upload, an environment dump, a .env,
+  seed_demo or migrate there, and keep every action pinned to a commit (T-339). Package updates
+  follow docs/runbooks/updating-packages.md: stay on Django 5.2 LTS / Python 3.13; a major
+  version only alone and only without a migration or behaviour difference; an update that
+  brings a migration stops until the owner decides; vendored front-end files only for a
+  security or relevant bug fix (T-340 keeps static/vendor/README.md true).
 - Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).
@@ -170,6 +182,8 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
 - uv run python manage.py backup_db
 - uv run python manage.py build_registers                 # registers for periods exported before Change 8
 - uv run python manage.py sync_payroll                    # repair payroll (records, adjustments, registers)
+- make hooks-run                                           # the pre-commit checks on every file + history secrets scan
+- make audit                                               # known vulnerabilities in the locked packages (pip-audit)
 - uv run python manage.py send_timesheet_reminders --dry-run   # who gets this week's reminder (make reminders-dry-run)
 
 ## Definition of done for each change

@@ -1,0 +1,94 @@
+# What GitHub runs on every push and pull request (Refactor R4a, D-187): the same checks as
+# `make hooks-run` and `bash scripts/test_all.sh` on your Mac, plus a known-vulnerability check
+# of the Python packages (also every Monday).
+#
+# It needs NO secrets: there is no .env here. Tests use config/settings/test.py, in-memory test
+# databases and made-up passwords; the Django secret key is random and lives for one run.
+# Nothing is uploaded (no artifacts) and the environment is never printed.
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC: only the vulnerability check runs then
+
+# Read the code, nothing else: this workflow can't change the repository or publish anything.
+permissions:
+  contents: read
+
+# A newer push to the same branch stops the older run.
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Lint, checks, tests, browser tests
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history: the secrets scan reads every commit
+          persist-credentials: false
+
+      - name: Install uv (packages are cached between runs)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.4"
+          enable-cache: true
+
+      - name: Install Python 3.13 and the packages exactly as locked
+        run: uv sync --locked
+
+      - name: A throwaway secret key for this run only
+        run: |
+          key="$(uv run python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+          echo "::add-mask::$key"
+          echo "DJANGO_SECRET_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Remember the pre-commit tools between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Pre-commit checks on every file (private files, secrets, Ruff, whitespace)
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+
+      - name: No secret anywhere in the history
+        run: uv run pre-commit run gitleaks-history --hook-stage manual --all-files
+
+      - name: Remember the test browser between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+
+      - name: Install the test browser (Chromium)
+        run: uv run playwright install --with-deps chromium
+
+      - name: Lint, Django checks, tests with coverage, browser tests
+        run: bash scripts/test_all.sh
+
+  audit:
+    name: Known vulnerabilities in the packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.4"
+          enable-cache: true
+
+      - name: Check the locked versions against the vulnerability database
+        run: bash scripts/audit.sh

@@ -1,0 +1,11 @@
+# gitleaks (pre-commit and CI, Refactor R4a, D-187): its standard rules for the keys and tokens
+# of well-known services. The project's own guard for DJANGO_SECRET_KEY / passwords is
+# scripts/hooks/no_secrets.py.
+title = "Timesheet app"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vendored, minified third-party files and the lock file: no secrets of ours"
+paths = ['''^static/vendor/''', '''^uv\.lock$''']

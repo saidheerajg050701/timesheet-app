@@ -13,9 +13,7 @@ pytestmark = E2E
 LAST_WEEK = THIS_WEEK - timedelta(weeks=1)  # Oct 11: with Oct 18, the current pay period
 
 
-def test_submit_then_approve_sends_three_emails(
-    e2e_org, make_week, open_as, settings, mailoutbox
-):
+def test_submit_then_approve_sends_three_emails(e2e_org, make_week, open_as, settings, mailoutbox):
     """T-295: E2E John submits his week in the browser and Priya approves the pay period:
     Django's test mailbox has John's "Submitted", Priya's "John Kim submitted" and John's
     "Approved" — each logged as sent, nothing really sent (D-175)."""

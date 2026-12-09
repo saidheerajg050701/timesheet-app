@@ -175,7 +175,7 @@ def test_rejection_and_resubmission(
         "Changes needed: your pay period Sun Sep 27 – Sat Oct 10, 2026 was rejected"
     )
     assert "Priya Shah rejected your pay period" in rejected.body
-    assert "\"Add Friday's demo\"" in rejected.body and "Add Friday&#x27;s demo" in html(rejected)
+    assert '"Add Friday\'s demo"' in rejected.body and "Add Friday&#x27;s demo" in html(rejected)
     for week in ("Sun Sep 27 – Sat Oct 3, 2026", "Sun Oct 4 – Sat Oct 10, 2026"):
         assert f"{week}: open until Fri Oct 23, 2026, 10:00 AM CDT" in rejected.body
     assert f"{SITE}/timesheets/2026-09-27/" in rejected.body
@@ -195,7 +195,7 @@ def test_rejection_and_resubmission(
     ] * 2
     first, second = records
     assert "It answers the rejection by Priya Shah:" in first.body
-    assert "\"Add Friday's demo\"" in first.body and "No hours changed." in first.body
+    assert '"Add Friday\'s demo"' in first.body and "No hours changed." in first.body
     assert "It answers the rejection by Priya Shah:" in second.body  # period pending again
     assert "Mon Oct 5: 8.00 h → 9.00 h" in second.body
 

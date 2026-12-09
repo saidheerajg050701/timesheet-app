@@ -1,0 +1,72 @@
+# Checks that run before every commit, once they are turned on with `make hooks`
+# (Refactor R4a, D-187). GitHub runs the same checks on every push (.github/workflows/ci.yml).
+# Run them on every file now: `make hooks-run`. Docs: CONTRIBUTING.md → "Pre-commit checks".
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
+
+repos:
+  # --- Private files and secrets: these BLOCK the commit ------------------------------------
+  - repo: local
+    hooks:
+      - id: private-files
+        name: No private files (.env, databases, backups)
+        language: fail
+        entry: >-
+          This file must never be committed: .env files, *.sqlite3 databases and backups/ hold
+          private data. Take it out of the commit with: git restore --staged <file>
+        # .env, .env.local, prod.env … but not .env.example; any SQLite database; backups/
+        files: '(^|/)\.env(\.(?!example$)[^/]*)?$|(^|/)[^/]+\.env$|\.sqlite3(-journal|-wal|-shm)?$|(^|/)backups/'
+      - id: no-secrets
+        name: Nothing that looks like a secret key or password
+        language: system
+        entry: uv run python scripts/hooks/no_secrets.py
+        types: [text]
+      # Ruff from the project's own lock file, so the hook and `make lint` never disagree.
+      - id: ruff-check
+        name: Ruff lint
+        language: system
+        entry: uv run ruff check --force-exclude
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: Ruff format
+        language: system
+        entry: uv run ruff format --force-exclude
+        types_or: [python, pyi]
+        require_serial: true
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-yaml
+      - id: check-toml
+      # Whitespace fixes never touch templates: there a space or a final newline is part of
+      # the page or the email that is sent. Vendored files stay exactly as published.
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: (^|/)templates/|^static/vendor/|\.svg$
+      - id: end-of-file-fixer
+        exclude: (^|/)templates/|^static/vendor/|\.svg$
+
+  # Mistakes in the GitHub workflow file itself.
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+
+  # Keys and tokens of well-known services (GitHub, AWS, Slack, private keys …).
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1
+    hooks:
+      - id: gitleaks  # what is being committed
+      - id: gitleaks  # the whole history; GitHub runs this one: `make hooks-run` does too
+        alias: gitleaks-history
+        name: Detect hardcoded secrets (whole history)
+        entry: gitleaks git --redact --verbose
+        stages: [manual]

@@ -1,0 +1,160 @@
+"""The safety rails around the code (Refactor R4a, D-187): the pre-commit guard against
+private files and secrets, the GitHub workflow that needs no secrets and leaks nothing, and the
+record of which third-party versions the project ships."""
+
+import importlib.util
+import re
+import tomllib
+from pathlib import Path
+
+import yaml
+from django.conf import settings
+
+ROOT = Path(settings.BASE_DIR)
+HOOKS = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
+WORKFLOW_TEXT = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+WORKFLOW = yaml.safe_load(WORKFLOW_TEXT)
+
+
+def hook(hook_id):
+    return next(h for repo in HOOKS["repos"] for h in repo["hooks"] if h["id"] == hook_id)
+
+
+def no_secrets():
+    spec = importlib.util.spec_from_file_location(
+        "no_secrets", ROOT / "scripts/hooks/no_secrets.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_pre_commit_blocks_private_files_and_secrets(tmp_path):
+    """T-338: the pre-commit guard refuses .env files (not .env.example), SQLite databases and
+    anything under backups/, wherever they are; the secrets check flags a secret-sounding name
+    given a real-looking value — in .env form or in code — never prints the value, and leaves
+    placeholders, template tags, code and the project's known fake values alone; the whole
+    repository passes it; Ruff lint and format, merge-conflict, large-file and whitespace
+    checks and gitleaks are configured, each third-party hook pinned to an exact commit
+    (D-187)."""
+    private = hook("private-files")
+    assert private["language"] == "fail"  # it can only refuse
+    blocked = re.compile(private["files"])
+    for path in (".env", ".env.local", "config/.env", "prod.env", "db.sqlite3", "payroll.sqlite3",
+                 "db.sqlite3-journal", "old/db-old.sqlite3", "backups/2026-12-08/db.sqlite3",
+                 "backups/notes.txt"):  # fmt: skip
+        assert blocked.search(path), path
+    for path in (".env.example", "docs/runbooks/backup-restore.md", "apps/environment.py",
+                 "tests/site/test_env.py", "static/css/theme.css"):  # fmt: skip
+        assert not blocked.search(path), path
+
+    guard = no_secrets()
+    made_up = "k3Jx9QmVt7pLz2RwYb8NcHs4Ue6TgAf1"  # no-secrets: allow (this test's own example)
+    leak = tmp_path / "settings_local.py"
+    leak.write_text(
+        f"DJANGO_SECRET_KEY={made_up}\n"  # as in .env
+        f'API_TOKEN = "{made_up}"\n'  # as in code
+        f'config = {{"db_password": "{made_up}"}}\n'
+        'SECRET_KEY = env("DJANGO_SECRET_KEY")\n'  # reads it from the environment: fine
+        'password = request.POST.get("password")\n'
+        'headers = {"X-CSRFToken": "{{ csrf_token }}"}\n'
+        "DJANGO_SECRET_KEY=change-me-to-a-long-random-string\n"  # .env.example's placeholder
+        "DEMO_PASSWORD=xxxxxxxxxxxxxxxx\n"
+        "PASSWORD_HASHERS = ['django.contrib.auth.hashers.Argon2PasswordHasher']\n"
+    )
+    assert guard.problems(leak) == [(1, "DJANGO_SECRET_KEY"), (2, "API_TOKEN"), (3, "db_password")]
+    assert guard.main([str(leak)]) == 1
+    tracked = [p for p in ROOT.rglob("*") if p.is_file() and ".venv" not in p.parts]
+    ours = [p.relative_to(ROOT) for p in tracked if p.suffix in {".py", ".md", ".html", ".toml"}]
+    ours += [Path(".env.example"), Path("Makefile")]
+    assert [(str(p), guard.problems(p)) for p in ours if guard.problems(p)] == []
+
+    ids = [h.get("alias", h["id"]) for repo in HOOKS["repos"] for h in repo["hooks"]]
+    for wanted in ("private-files", "no-secrets", "ruff-check", "ruff-format", "detect-private-key",
+                   "check-merge-conflict", "check-added-large-files", "trailing-whitespace",
+                   "gitleaks", "gitleaks-history"):  # fmt: skip
+        assert wanted in ids, wanted
+    for repo in HOOKS["repos"]:
+        if repo["repo"] != "local":
+            assert re.fullmatch(r"[0-9a-f]{40}", repo["rev"]), repo["repo"]
+    makefile = (ROOT / "Makefile").read_text()
+    assert "hooks:" in makefile and "uv run pre-commit install" in makefile
+    ignored = (ROOT / ".gitignore").read_text()
+    assert all(line in ignored for line in (".env\n", "*.sqlite3\n", "backups/\n"))
+
+
+def test_ci_needs_no_secrets_and_leaks_nothing():
+    """T-339: the GitHub workflow runs on every push and pull request with read-only
+    permission; it uses no stored secret, makes a random Django secret key for the run and
+    masks it, never prints the environment, writes no .env, seeds no demo data and uploads no
+    artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of
+    the history and scripts/test_all.sh (lint, checks, tests with coverage, browser tests),
+    and a separate vulnerability check that also runs weekly; every action is pinned to an
+    exact commit (D-187)."""
+    triggers = WORKFLOW[True]  # YAML reads the key "on" as true
+    assert {"push", "pull_request", "schedule"} <= set(triggers)
+    assert "pull_request_target" not in WORKFLOW_TEXT  # never runs a stranger's code with access
+    assert WORKFLOW["permissions"] == {"contents": "read"}
+    for job in WORKFLOW["jobs"].values():
+        assert "permissions" not in job  # no job widens it
+
+    assert not re.search(r"\$\{\{\s*(secrets|env)\b", WORKFLOW_TEXT)  # no stored secret is read
+    for forbidden in ("upload-artifact", "printenv", "set -x", "seed_demo", "DEMO_PASSWORD",
+                      "cat .env", "> .env", "migrate"):  # fmt: skip
+        assert forbidden not in WORKFLOW_TEXT, forbidden
+    steps = [step for job in WORKFLOW["jobs"].values() for step in job["steps"]]
+    runs = "\n".join(step.get("run", "") for step in steps)
+    assert "secrets.token_urlsafe(64)" in runs and "::add-mask::$key" in runs
+    assert runs.index("::add-mask::") < runs.index("DJANGO_SECRET_KEY=$key")
+    for command in ("uv sync --locked", "uv run pre-commit run --all-files",
+                    "pre-commit run gitleaks-history", "playwright install --with-deps chromium",
+                    "bash scripts/test_all.sh", "bash scripts/audit.sh"):  # fmt: skip
+        assert command in runs, command
+    used = [step["uses"] for step in steps if "uses" in step]
+    assert used and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", use) for use in used), used
+    assert all(s.get("with", {}).get("persist-credentials") is False for s in steps
+               if s.get("uses", "").startswith("actions/checkout"))  # fmt: skip
+    assert WORKFLOW["jobs"]["tests"]["if"] == "github.event_name != 'schedule'"
+
+    audit = (ROOT / "scripts" / "audit.sh").read_text()
+    assert "uv export --locked" in audit and "pip-audit" in audit and "--require-hashes" in audit
+    test_all = (ROOT / "scripts" / "test_all.sh").read_text()
+    assert "--cov" in test_all and "pytest -m e2e" in test_all  # CI runs the very same script
+    readme = (ROOT / "README.md").read_text()
+    assert "actions/workflows/ci.yml/badge.svg" in readme
+
+
+def test_recorded_versions_match_what_is_shipped():
+    """T-340: the project stays on Django 5.2 LTS and Python 3.13, with every Python package
+    locked in uv.lock; static/vendor/README.md names the version that each vendored
+    front-end file really is (D-187)."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert "django>=5.2,<5.3" in project["project"]["dependencies"]
+    assert project["project"]["requires-python"] == ">=3.13"
+    assert (ROOT / ".python-version").read_text().strip() == "3.13"
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    locked = {package["name"]: package["version"] for package in lock["package"]}
+    assert locked["django"].startswith("5.2.")
+    for name in ("django-axes", "argon2-cffi", "django-environ", "openpyxl", "pytest", "ruff",
+                 "playwright", "pre-commit"):  # fmt: skip
+        assert name in locked, name
+
+    vendor = ROOT / "static" / "vendor"
+    table = (vendor / "README.md").read_text()
+    recorded = dict(re.findall(r"^\| ([A-Za-z.]+)[^|]*\| ([\d.]+) \|", table, re.M))
+    shipped = {
+        "Bootstrap": re.search(
+            r"Bootstrap\s+v([\d.]+)", (vendor / "bootstrap/bootstrap.min.css").read_text()[:300]
+        ),
+        "HTMX": re.search(r'version:"([\d.]+)"', (vendor / "htmx/htmx.min.js").read_text()),
+        "Chart.js": re.search(
+            r"Chart\.js v([\d.]+)", (vendor / "chartjs/chart.umd.min.js").read_text()[:200]
+        ),
+        "Lucide": re.search(
+            r"Lucide icons v([\d.]+)", (vendor / "lucide/sprite.svg").read_text()[:200]
+        ),
+    }
+    for library, found in shipped.items():
+        assert found and recorded[library] == found.group(1), library
+    script = (vendor / "bootstrap/bootstrap.bundle.min.js").read_text()[:300]
+    assert f"Bootstrap v{recorded['Bootstrap']}" in script

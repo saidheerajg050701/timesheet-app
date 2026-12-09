@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.6 | [Change 15 (UI-2) – Smooth interactions, Part B](#46--change-15-ui-2--smooth-interactions-part-b) | not committed yet | 2026-12-08 |
+| 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | not committed yet | 2026-12-08 |
+| 4.6 | [Change 15 (UI-2) – Smooth interactions, Part B](#46--change-15-ui-2--smooth-interactions-part-b) | `2f94439` | 2026-12-08 |
 | 4.5 | [Change 15 (UI-2) – Smooth interactions, Part A](#45--change-15-ui-2--smooth-interactions-part-a) | `5435b29` | 2026-12-08 |
 | 4.4 | [Change 14 (UI-1) – New visual design, Part B](#44--change-14-ui-1--new-visual-design-part-b) | `0b311e9` | 2026-12-07 |
 | 4.3 | [Change 14 (UI-1) – New visual design, Part A](#43--change-14-ui-1--new-visual-design-part-a) | `4bb6c6f` | 2026-12-07 |
@@ -31,6 +32,48 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.7 – Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI
+
+Safety rails around the code, with no change in how the app looks or behaves
+([D-187](docs/decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md), T-338 … T-340). No migration.
+- **Python packages updated** in `uv.lock`, still Django 5.2 LTS and Python 3.13:
+
+  | Package | Before | After |
+  |---|---|---|
+  | argon2-cffi-bindings | 26.1.0 | 26.2.0 |
+  | asgiref | 3.12.1 | 3.13.0 |
+  | coverage | 7.16.2 | 7.18.0 |
+  | django | 5.2.18 | 5.2.20 |
+  | django-axes | 8.3.1 | 9.1.0 |
+  | faker | 40.43.0 | 40.69.0 |
+  | packaging | 26.3 | 26.4 |
+  | playwright | 1.64.0 | 1.65.3 |
+  | pytest | 9.1.1 | 9.2.0 |
+  | python-slugify | 9.1.3 | 9.2.1 |
+  | ruff | 0.17.1 | 0.17.6 |
+  | sqlparse | 0.6.0 | 0.6.1 |
+  | time-machine | 3.5.1 | 3.6.0 |
+  | tzdata | 2026.5 | 2026.6 |
+
+  django-axes 9 is a major version: it brings no migration and no change to a setting or
+  default the app uses, and the lockout tests pass unchanged. `pyee` and `typing-extensions`
+  are no longer needed by the other packages. New, for development only: `pre-commit` 4.7.0
+  (with the packages it needs).
+- **Known vulnerabilities:** none found before the update, none after (`pip-audit`); new
+  `make audit`.
+- **Vendored front-end files: unchanged.** HTMX 2.0.11 and Inter 4.1 are the latest. Bootstrap
+  5.3.9 and Chart.js 4.6.x contain no security fix and no fix for a part the app uses, and
+  Bootstrap 5.3.9 changes the styling of time fields, so 5.3.8 and 4.5.1 stay; Lucide stays at
+  0.460.0 (icons only). No security advisory applies to the vendored versions.
+- **Pre-commit checks** (`make hooks` turns them on): refuses `.env`, `*.sqlite3`, `backups/`
+  and anything that looks like a secret key or password; Ruff lint and format; merge-conflict,
+  large-file and whitespace checks (never in templates or vendored files).
+- **GitHub Actions** (`.github/workflows/ci.yml`): on every push and pull request, the same
+  checks, a secrets scan of the history, and the whole `scripts/test_all.sh` including the
+  browser tests; a separate vulnerability check, also weekly. No secrets needed, nothing
+  uploaded, read-only permission, every action pinned. A status badge is in the README.
+- Three test files were put into Ruff's format (line breaks only).
 
 ## 4.6 – Change 15 (UI-2) – Smooth interactions, Part B
 

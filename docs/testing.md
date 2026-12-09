@@ -1,12 +1,12 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-337)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-340)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
-**Latest full run** (`bash scripts/test_all.sh`, December 8, 2026, after Change 15 Part B):
-**420 tests, all passing** — 377 unit + integration, 43 browser (e2e); parametrised cases
+**Latest full run** (`bash scripts/test_all.sh`, December 8, 2026, after Refactor R4a):
+**423 tests, all passing** — 380 unit + integration, 43 browser (e2e); parametrised cases
 counted separately. Coverage of unit + integration tests: **98.43 %** (the script fails below
-80 %). The 333 catalogued tests are the ones with an ID; the rest are small helper checks
+80 %). The 336 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -33,6 +33,21 @@ The browser tests need Chromium once: `uv run playwright install chromium`.
 5. `uv run pytest -m e2e` — browser tests, mandatory (D-95): "no tests collected" fails too
 
 Run it before every commit (see [CONTRIBUTING](../CONTRIBUTING.md)).
+
+**On GitHub** ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)): every push and pull request runs
+`.github/workflows/ci.yml` on a fresh Linux machine — the pre-commit checks on every file, a
+secrets scan of the whole history, then this same `scripts/test_all.sh` with Playwright's own
+Chromium — and, as a second check, `make audit` (known vulnerabilities in the packages; also
+every Monday). It uses no `.env` and no stored secret: the test settings, in-memory test
+databases, made-up passwords and a random secret key per run. Nothing is uploaded. A green
+tick next to a commit on GitHub means all of it passed; a red cross opens the log of the step
+that failed.
+
+```bash
+make hooks        # once: run the pre-commit checks before every commit
+make hooks-run    # run them on every file now, and scan the history for secrets
+make audit        # known vulnerabilities in the locked package versions (pip-audit)
+```
 
 ## Layers
 
@@ -134,6 +149,7 @@ tests/
     test_ui_theme.py      # theme stylesheet, one status badge component, WCAG AA contrast (T-157–T-159)
     test_email_setup.py   # the launchd schedule, .env.example email settings, Makefile (T-294)
     test_design_system.py # Change 14: sidebar per role, style guide, tokens and dark contrast, vendored font and icons, toasts, one page width, filter bar, Admin / 500 / emails (T-296–T-300, T-308–T-310)
+    test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions (T-338–T-340)
     test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
@@ -175,8 +191,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-338**, …): its docstring starts with the ID, e.g.
-  `"""T-338: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-341**, …): its docstring starts with the ID, e.g.
+  `"""T-341: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -525,10 +541,15 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-335"></a>T-335 | E2E | Fill across in the browser | "Copy to other weekdays" in a day's box copies its time to Monday–Friday, skips the day where it would overlap and says which; the week then saves itself (as a draft); an empty day says to enter time first. In a manager's edit the same button works and nothing is saved until the manager saves (D-184). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_fill_across_in_the_browser` | ✅ Pass |
 | <a id="t-336"></a>T-336 | E2E | Command palette in the browser | Ctrl/⌘+K or the Search button opens the palette; typing finds pages, weeks, projects and — for a manager — their people; Up / Down and Enter open a result without a reload; Esc closes it; it doesn't open over another dialog; an employee finds no people. Opening a result from a manager's edit with unsaved changes asks first, and with the login expired the palette leads to the login page (D-185). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_command_palette_in_the_browser` | ✅ Pass |
 | <a id="t-337"></a>T-337 | E2E | Phone day view | At phone width the grid shows one day at a time — today in the current week — with previous / next day and the week total always in view; neither the page nor the grid scrolls sideways; a day filled in there saves like any other (the hidden days untouched) and the total follows; Left / Right change the day; a read-only week starts on Monday; on a wide screen every day shows again (D-186). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_phone_day_view` | ✅ Pass |
+| <a id="t-338"></a>T-338 | Tooling | Pre-commit blocks private files and secrets | The guard refuses `.env` files (not `.env.example`), SQLite databases and anything under `backups/`; the secrets check flags a secret-sounding name given a real-looking value — in `.env` form or in code — never prints the value, and leaves placeholders, template tags, code and the project's known fake values alone; the whole repository passes it; Ruff lint and format, merge-conflict, large-file and whitespace checks and gitleaks are configured, each third-party hook pinned to an exact commit (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_pre_commit_blocks_private_files_and_secrets` | ✅ Pass |
+| <a id="t-339"></a>T-339 | Tooling | CI needs no secrets and leaks nothing | The GitHub workflow runs on every push and pull request with read-only permission; it reads no stored secret, makes a random Django secret key for the run and masks it, never prints the environment, writes no `.env`, seeds no demo data and uploads no artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of the history and `scripts/test_all.sh`, and a separate vulnerability check that also runs weekly; every action is pinned to an exact commit (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_ci_needs_no_secrets_and_leaks_nothing` | ✅ Pass |
+| <a id="t-340"></a>T-340 | Tooling | Recorded versions match what is shipped | The project stays on Django 5.2 LTS and Python 3.13 with every Python package locked in `uv.lock`; `static/vendor/README.md` names the version each vendored front-end file really is (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_recorded_versions_match_what_is_shipped` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 
 Some changes updated existing tests without changing a rule; these notes say what changed.
+
+*Refactor R4a, existing tests reformatted (nothing changed):* `tests/conftest.py`, `tests/e2e/test_notifications.py` and `tests/notifications/integration/test_triggers.py` were put into Ruff's format (line breaks only) so that the new format check starts clean.
 
 *Change 15 Part B, existing tests updated:* T-167's phone part used to check that the grid scrolls sideways at 390 px; a phone now shows one day at a time (D-186, T-337), so it checks the day bar and that the page doesn't scroll sideways, and keeps the old check for the table without the script's day view. The browser helper `open_cell` steps to the wanted day with the day bar when the screen is a phone (T-202 and T-244's phone runs use it).
 
