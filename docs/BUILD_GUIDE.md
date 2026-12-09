@@ -95,7 +95,7 @@
 | Change 15 (UI-2), Part B | Copy last week's rows, fill across, command palette (⌘K), phone day view — no rule changed (post-release) | `2f94439` | Done |
 | Refactor R4a | Package updates, pre-commit checks (private files and secrets guard, Ruff), GitHub Actions CI with no secrets — no change in behaviour (post-release) | `68d2cef` | Done |
 | Refactor R4b, Part A | PostgreSQL support alongside SQLite; a flaky browser test fixed — no change in behaviour (post-release) | `e3d3884` | Done |
-| Refactor R4b, Part B | Docker (app, PostgreSQL, Mailpit), runs on any OS (tasks.py, line endings), GitHub on both databases, handover docs — no change in behaviour (post-release) | (commit pending) | Done |
+| Refactor R4b, Part B | Docker (app, PostgreSQL, Mailpit), runs on any OS (tasks.py, line endings), GitHub on both databases, handover docs — no change in behaviour (post-release) | `58557d8` | Done |
 
 ---
 

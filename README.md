@@ -38,7 +38,8 @@ own, 12+ characters. Then:
 docker compose up -d --build                    # ✅ three containers: web, db, mailpit
 docker compose exec web python tasks.py demo    # ✅ "Demo company created:" (once)
 ```
-- The app: **http://127.0.0.1:8000** — log in as `dev2@yourcompany.com` with your `DEMO_PASSWORD`.
+- The app: **http://127.0.0.1:8000** — log in as `dev2@yourcompany.com` with your `DEMO_PASSWORD`
+  (what you see then, and the other demo logins: [After you log in](#after-you-log-in)).
 - Every email the app sends: **http://127.0.0.1:8025** (Mailpit, a test inbox; nothing leaves
   your computer).
 
@@ -78,12 +79,8 @@ uv run python manage.py migrate --database=payroll    # ✅ db.sqlite3 and payro
 uv run python manage.py seed_demo                     # ✅ "Demo company created:"
 uv run python manage.py runserver                     # ✅ open http://127.0.0.1:8000
 ```
-Log in as **`dev2@yourcompany.com`** with your `DEMO_PASSWORD`. The menu is the sidebar on the
-left (the ☰ button on a phone); your name at the top right opens Profile, the light/dark theme,
-the keyboard shortcuts (or press **?**) and Log out; **⌘K** / **Ctrl+K** searches pages, your weeks, projects and (for managers, HR and payroll) people. Pages change without reloading, and your
-own week saves itself as a draft while you work. Other demo logins:
-`eng.manager@` (manager), `payroll@` (payroll), `hr@` (HR admin), all `@yourcompany.com` —
-see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + C.
+Log in as **`dev2@yourcompany.com`** with your `DEMO_PASSWORD` — what you see then, and the other
+demo logins: [After you log in](#after-you-log-in). Stop the app with Control + C.
 
 > Keep the folder out of iCloud *Desktop & Documents* syncing: it can damage the databases.
 > `.env`, `db.sqlite3` and `payroll.sqlite3` are private and never committed.
@@ -101,6 +98,27 @@ see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + 
   file are conveniences for macOS and Linux only.
 - **Running it without Docker on Windows** (uv and Python directly) is not tested; the team can
   decide whether to support it. `uv run python tasks.py <task>` is the entry point if you try.
+
+## After you log in
+
+The menu is the sidebar on the left (the ☰ button on a phone). Your name at the top right opens
+Profile, the light/dark theme, the keyboard shortcuts (or press **?**) and Log out.
+**⌘K** / **Ctrl+K** searches pages, your weeks, projects and (for managers, HR and payroll)
+people. Pages change without reloading, and your own week saves itself as a draft while you
+work.
+
+The demo company has a login for every role. All use the `DEMO_PASSWORD` you chose yourself in
+`.env` or `docker.env`:
+
+| Log in as | Role | What they see |
+|---|---|---|
+| `dev2@yourcompany.com` | Employee | their own timesheets, dashboard and hours report |
+| `eng.manager@yourcompany.com` | Manager | plus Approvals, Change requests and their team |
+| `eng.director@yourcompany.com` | Director (a manager of managers) | the same for everyone below them |
+| `hr@yourcompany.com` | HR admin | everyone, and the Admin: people, projects, pay, budgets |
+| `payroll@yourcompany.com` | Payroll | the pay period registers and Project budget |
+
+Every demo login, and addresses for trying sign-up: [demo data](docs/runbooks/demo-data.md#logins).
 
 ## Documentation
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Tooling
-- **From:** Refactor R4b – PostgreSQL, Docker and "runs on any OS", Part B (not committed yet)
+- **From:** Refactor R4b – PostgreSQL, Docker and "runs on any OS", Part B (`58557d8`)
 - **Recorded:** 2026-12-09
 
 ## Context

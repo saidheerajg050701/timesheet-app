@@ -7,7 +7,7 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.9 | [Refactor R4b – Docker, any OS, handover (Part B)](#49--refactor-r4b--docker-any-os-handover-part-b) | not committed yet | 2026-12-09 |
+| 4.9 | [Refactor R4b – Docker, any OS, handover (Part B)](#49--refactor-r4b--docker-any-os-handover-part-b) | `58557d8` | 2026-12-09 |
 | 4.8 | [Refactor R4b – PostgreSQL support (Part A)](#48--refactor-r4b--postgresql-support-part-a) | `e3d3884` | 2026-12-09 |
 | 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | `68d2cef` | 2026-12-08 |
 | 4.6 | [Change 15 (UI-2) – Smooth interactions, Part B](#46--change-15-ui-2--smooth-interactions-part-b) | `2f94439` | 2026-12-08 |
