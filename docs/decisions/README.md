@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-189, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-191, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-188).
+and the guide write it (D-01 … D-190).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -199,3 +199,5 @@ and the guide write it (D-01 … D-188).
 | [D-186](D-186-change-15-phone-day-view.md) | Change 15 – phone day view of the weekly grid | UI | Change 15 – Smooth interactions | Accepted |
 | [D-187](D-187-refactor-r4a-package-updates-pre-commit-and-ci.md) | Refactor R4a – package updates, pre-commit guard and GitHub Actions CI | Tooling | Refactor R4a – Package updates, pre-commit, CI | Accepted |
 | [D-188](D-188-refactor-r4b-postgresql-support.md) | Refactor R4b – the app runs on PostgreSQL as well as SQLite | Architecture | Refactor R4b – PostgreSQL, Docker, any OS | Accepted |
+| [D-189](D-189-refactor-r4b-docker-for-local-development.md) | Refactor R4b – Docker for local development: the app, PostgreSQL and Mailpit | Tooling | Refactor R4b – PostgreSQL, Docker, any OS | Accepted |
+| [D-190](D-190-refactor-r4b-any-os-task-runner.md) | Refactor R4b – runs on any operating system: tasks.py, line endings, one reminder command | Tooling | Refactor R4b – PostgreSQL, Docker, any OS | Accepted |

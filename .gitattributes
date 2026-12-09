@@ -1,0 +1,12 @@
+# Line endings (Refactor R4b, D-190): every text file is checked out with Unix line endings
+# (LF) on every system. Windows' own endings (CRLF) break shell scripts and container files,
+# and change the spaces in page and email templates.
+* text=auto eol=lf
+
+# Never touched: files that are not text
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.sqlite3 binary
+*.xlsx binary

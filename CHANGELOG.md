@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.8 | [Refactor R4b – PostgreSQL support (Part A)](#48--refactor-r4b--postgresql-support-part-a) | not committed yet | 2026-12-09 |
+| 4.9 | [Refactor R4b – Docker, any OS, handover (Part B)](#49--refactor-r4b--docker-any-os-handover-part-b) | not committed yet | 2026-12-09 |
+| 4.8 | [Refactor R4b – PostgreSQL support (Part A)](#48--refactor-r4b--postgresql-support-part-a) | `e3d3884` | 2026-12-09 |
 | 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | `68d2cef` | 2026-12-08 |
 | 4.6 | [Change 15 (UI-2) – Smooth interactions, Part B](#46--change-15-ui-2--smooth-interactions-part-b) | `2f94439` | 2026-12-08 |
 | 4.5 | [Change 15 (UI-2) – Smooth interactions, Part A](#45--change-15-ui-2--smooth-interactions-part-a) | `5435b29` | 2026-12-08 |
@@ -33,6 +34,37 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.9 – Refactor R4b – Docker, any OS, handover (Part B)
+
+The project can be started, seeded and tested with only Git and Docker on Windows, macOS or
+Linux, and is documented for a team taking it over
+([D-189](docs/decisions/D-189-refactor-r4b-docker-for-local-development.md),
+[D-190](docs/decisions/D-190-refactor-r4b-any-os-task-runner.md), T-352 … T-356). No migration.
+- **Docker** (local development only): `Dockerfile` (python:3.13-slim, locked packages with
+  uv, ordinary user, pinned base images; targets `app` and `test`), `compose.yaml` (web, db =
+  PostgreSQL 18 in "C" order with a health check and the volume `timesheet_pgdata`, mailpit,
+  and `tests` on request), `docker.env.example` (copied to the private `docker.env`),
+  `.dockerignore`, `scripts/check_image.py`. Start `docker compose up -d --build`; demo
+  `docker compose exec web python tasks.py demo`; tests `docker compose run --rm tests`; stop
+  `docker compose down`; reset `docker compose down --volumes`.
+- **Email in Docker goes only to Mailpit**, which shares the app container's network: the app
+  sends to `localhost`, so the mail rule of D-175 is unchanged.
+- **Any operating system:** `tasks.py` gives every `make` task a twin that needs no make and
+  no shell; `.gitattributes` fixes line endings; the Friday reminder is documented as one
+  command for cron, Windows Task Scheduler or a cloud scheduler (launchd stays as an optional
+  Mac example; no scheduler is added).
+- **GitHub Actions:** the tests run on SQLite and on PostgreSQL side by side, and a new job
+  builds the Docker images; still no secrets, nothing uploaded or pushed.
+- **Docs:** README with three quick starts; new `docs/handover.md` (what the app does, start,
+  test, where the rules live, what the tests cover, and "NOT DONE — your decision") and
+  `docs/runbooks/docker.md`.
+- **One small fix in the app** (asked for with this change): the command palette, opened again,
+  no longer shows the previous search's results for an instant (T-352).
+- **Tests:** 439 (393 + 45 browser on each database, 1 skipped on each); coverage 98.49 % on
+  SQLite and 98.47 % on PostgreSQL, unchanged. The PostgreSQL run was made inside Docker.
+- Nothing else about pages, numbers, permissions, URLs, downloads or emails changed; SQLite
+  and `make run` work as before.
 
 ## 4.8 – Refactor R4b – PostgreSQL support (Part A)
 

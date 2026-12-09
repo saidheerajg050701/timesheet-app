@@ -60,6 +60,7 @@
     if (!panel || document.querySelector("dialog[open]")) return false; // not over another dialog
     var input = panel.querySelector("#palette-input");
     input.value = "";
+    show(panel, ""); // never the last search's results while the new answer is on its way
     panel.showModal();
     input.focus();
     search(panel, "");

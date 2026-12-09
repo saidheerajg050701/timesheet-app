@@ -2,16 +2,62 @@
 
 [![CI](https://github.com/saidheerajg050701/timesheet-app/actions/workflows/ci.yml/badge.svg)](https://github.com/saidheerajg050701/timesheet-app/actions/workflows/ci.yml)
 
-A web app that runs on your own computer for weekly timesheets, two-week approvals and a separate
-payroll database. Employees enter their hours in a weekly grid (Sunday to Saturday, due Saturday
-12:00), managers approve every two weeks, payroll finalizes one register per pay period, and HR
-manages people, projects, pay and budgets. Built with Python 3.13, Django 5.2 and SQLite; no
-cloud services.
+A web app for weekly timesheets, two-week approvals and a separate payroll database. Employees
+enter their hours in a weekly grid (Sunday to Saturday, due Saturday 12:00), managers approve
+every two weeks, payroll finalizes one register per pay period, and HR manages people,
+projects, pay and budgets. Built with Python 3.13 and Django 5.2; it runs on SQLite (two files,
+nothing to install) or PostgreSQL, on Windows, macOS and Linux, with or without Docker. No
+cloud services. **New to the project? Start with the [handover](docs/handover.md).**
 
-## Quick start (about 10 minutes)
+## Quick start
 
-You need a Mac with macOS 13 or newer (Linux works too), **Git** (`git --version`; on a Mac
-`xcode-select --install` if missing) and **uv** (`brew install uv`). Type each command in
+Three ways in. All three end at the same app and the same demo logins.
+
+| | You need | Database | Best for |
+|---|---|---|---|
+| [A. Docker](#a-docker-on-any-system-about-10-minutes) | Git and Docker | PostgreSQL | a team; Windows, macOS, Linux |
+| [B. Without Docker](#b-macos-or-linux-without-docker-about-10-minutes) | Git and uv | SQLite (two files) | one person on a Mac or Linux |
+| [C. Windows notes](#c-windows-notes) | Git and Docker Desktop | PostgreSQL | Windows |
+
+### A. Docker, on any system (about 10 minutes)
+
+You need **Git** and **Docker** (Docker Desktop on Windows and macOS; Docker Engine with the
+Compose plugin on Linux). Nothing else: Python, PostgreSQL and the test browser are inside the
+containers. More detail and troubleshooting: [Docker](docs/runbooks/docker.md).
+
+```bash
+git clone https://github.com/saidheerajg050701/timesheet-app.git
+cd timesheet-app
+cp docker.env.example docker.env      # Windows (Command Prompt): copy docker.env.example docker.env
+docker run --rm python:3.13-slim python -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+Open `docker.env` in any text editor and **change two lines** (the example values are refused):
+`DJANGO_SECRET_KEY=` → the long random text just printed; `DEMO_PASSWORD=` → a password of your
+own, 12+ characters. Then:
+```bash
+docker compose up -d --build                    # ✅ three containers: web, db, mailpit
+docker compose exec web python tasks.py demo    # ✅ "Demo company created:" (once)
+```
+- The app: **http://127.0.0.1:8000** — log in as `dev2@yourcompany.com` with your `DEMO_PASSWORD`.
+- Every email the app sends: **http://127.0.0.1:8025** (Mailpit, a test inbox; nothing leaves
+  your computer).
+
+| To | Run |
+|---|---|
+| run the full test suite (browser tests included) | `docker compose run --rm tests` |
+| see what the app is doing | `docker compose logs -f web` |
+| stop (the data stays) | `docker compose down` |
+| start again | `docker compose up -d` |
+| start over with empty databases | `docker compose down --volumes`, then the two commands above |
+| any everyday task | `docker compose exec web python tasks.py` lists them |
+
+`docker.env` is private and never committed. Its database password is a public example for the
+PostgreSQL container on your own computer only — **never use this setup on a server**.
+
+### B. macOS or Linux, without Docker (about 10 minutes)
+
+You need macOS 13 or newer or Linux, **Git** (`git --version`; on a Mac
+`xcode-select --install` if missing) and **uv** (macOS: `brew install uv`; Linux: see [uv's install page](https://docs.astral.sh/uv/getting-started/installation/)). Type each command in
 Terminal and check the ✅ result. More detail: [setup](docs/runbooks/setup.md).
 
 ```bash
@@ -42,16 +88,32 @@ see [demo data](docs/runbooks/demo-data.md#logins). Stop the app with Control + 
 > Keep the folder out of iCloud *Desktop & Documents* syncing: it can damage the databases.
 > `.env`, `db.sqlite3` and `payroll.sqlite3` are private and never committed.
 
+### C. Windows notes
+
+- **Use quick start A.** With Docker Desktop (WSL 2 backend, the default) everything runs in
+  Linux containers; Git and Docker are all you install. The commands in A work in PowerShell,
+  Command Prompt and Git Bash (only `cp` differs: `copy` in Command Prompt).
+- **Line endings:** the repository's `.gitattributes` makes Git check every text file out with
+  Unix line endings, so scripts work inside the containers whatever your Git settings are.
+- **No `make`, no bash needed.** Every `make` task has a twin in [`tasks.py`](tasks.py):
+  `docker compose exec web python tasks.py` lists them (`test`, `test-fast`, `lint`, `check`,
+  `migrate`, `demo`, `reminders-dry-run` …). `scripts/doctor.sh`, the `Makefile` and the launchd
+  file are conveniences for macOS and Linux only.
+- **Running it without Docker on Windows** (uv and Python directly) is not tested; the team can
+  decide whether to support it. `uv run python tasks.py <task>` is the entry point if you try.
+
 ## Documentation
 
 | For | Read |
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
-| **Running it** | [Setup and updating](docs/runbooks/setup.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-188)](docs/decisions/README.md) · [Testing (T-01 … T-351)](docs/testing.md) |
+| **Running it** | [Handover](docs/handover.md) · [Setup and updating](docs/runbooks/setup.md) · [Docker](docs/runbooks/docker.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-190)](docs/decisions/README.md) · [Testing (T-01 … T-356)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
-Everyday commands (`make help` lists them; none deletes or reseeds data):
+Everyday commands (`make help` lists them; none deletes or reseeds data). Each has a twin that
+needs no `make` and no Unix shell — `uv run python tasks.py <task>`, or in Docker
+`docker compose exec web python tasks.py <task>` ([D-190](docs/decisions/D-190-refactor-r4b-any-os-task-runner.md)):
 ```bash
 make run          # start the app (http://127.0.0.1:8000)
 make test         # everything: lint, checks, tests with coverage, browser tests
@@ -78,7 +140,8 @@ request / edited by your manager** emails. Each is sent once, only after the act
 a mail problem never stops the action. Pay and costs never appear in an email. Full list and
 a step-by-step test: [Email testing](docs/runbooks/email-testing.md).
 
-**It is off until you turn it on, and it never leaves this Mac.** The demo addresses are fake,
+**It is off until you turn it on, and it never leaves this computer.** (In Docker it is on, and
+every email goes to the Mailpit container: http://127.0.0.1:8025.) The demo addresses are fake,
 but `@yourcompany.com` may be a real domain on the internet, so:
 - only addresses ending in `COMPANY_EMAIL_DOMAIN`, of active employees, are emailed;
 - by default an email is only **printed in the Terminal** where the app runs;
@@ -87,7 +150,8 @@ but `@yourcompany.com` may be a real domain on the internet, so:
   checked again — unless `EMAIL_ALLOW_EXTERNAL=True`, which you should never set here;
 - `seed_demo`, `import_employees`, `sync_payroll` and `build_registers` never send email.
 
-**Test it with Mailpit** (a pretend mail server with an inbox at http://localhost:8025):
+**Test it with Mailpit without Docker** (a pretend mail server with an inbox at
+http://localhost:8025; macOS shown, other systems: [mailpit.axllent.org](https://mailpit.axllent.org/docs/install/)):
 ```bash
 brew install mailpit
 mailpit                                   # keep this window open
@@ -104,7 +168,27 @@ HR sees every email in **Admin → Email logs** (read-only), with **Send reminde
 
 ### The Friday schedule
 
-`scripts/launchd/com.timesheet.reminders.plist` runs the reminder every Friday at 09:00
+The app has no scheduler of its own. The reminder is **one command that any scheduler can
+call**, every Friday at `REMINDER_TIME` (09:00 company time) or a little later:
+
+```bash
+uv run python manage.py send_timesheet_reminders --scheduled
+```
+- With `--scheduled` it only sends between Friday `REMINDER_TIME` and the Saturday 12:00 PM
+  deadline; called at any other time it sends nothing and says "Not sent". Each person gets it
+  at most once per week, however often it is called. It exits with 0 when nothing went wrong.
+- In Docker: `docker compose exec -T web python manage.py send_timesheet_reminders --scheduled`.
+- **cron** (Linux, macOS): `0 9 * * 5 cd /path/to/timesheet-app && uv run python manage.py send_timesheet_reminders --scheduled`
+  (cron uses the computer's time zone; set it to the company's, or call the command hourly on
+  Fridays — the command itself decides whether it is time).
+- **Windows Task Scheduler:** a weekly task, Fridays 09:00, action `docker` with the arguments
+  `compose exec -T web python manage.py send_timesheet_reminders --scheduled`, "Start in" the
+  project folder.
+- **A cloud scheduler or a job queue** calls the same command in the app's environment. Which
+  scheduler the team uses is its decision ([handover](docs/handover.md#not-done--your-decision)).
+- By hand: `make reminders-dry-run` lists who would get it, `make reminders` sends it now.
+
+**Optional example for one Mac (launchd).** `scripts/launchd/com.timesheet.reminders.plist` runs the reminder every Friday at 09:00
 (`REMINDER_TIME`) while you are logged in on this Mac; if the Mac was asleep, it runs on
 waking, but only until the Saturday 12:00 PM deadline. Nothing is installed until you run:
 ```bash
@@ -121,14 +205,14 @@ tail ~/Library/Logs/timesheet-reminders.log
 launchctl bootout gui/$(id -u)/com.timesheet.reminders
 rm ~/Library/LaunchAgents/com.timesheet.reminders.plist
 ```
-Without the schedule: `make reminders-dry-run` lists who would get it, `make reminders` sends it.
 
 ## Known limitations (version 1)
 
 Runs on one computer over plain HTTP — fine for one person or a trusted office network, not the
-internet. Email only on this Mac (the Terminal or Mailpit) — no real mail delivery and no
+internet. Email only on this computer (the Terminal or Mailpit) — no real mail delivery and no
 password-reset email (HR resets passwords); no holiday calendar, no delegated approvals, one
-company time zone. More in [requirements](docs/requirements.md#out-of-scope-for-version-1).
+company time zone. More in [requirements](docs/requirements.md#out-of-scope-for-version-1), and what a
+team still has to decide before production in the [handover](docs/handover.md#not-done--your-decision).
 
 ## License
 

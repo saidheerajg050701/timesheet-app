@@ -4,6 +4,10 @@ From nothing to the app running in your browser (about 10 minutes), how to updat
 copy, and what you additionally need to change the app. Problems:
 [troubleshooting](troubleshooting.md).
 
+> **On Windows, or with a team?** Use Docker instead: [README, quick start A](../../README.md#a-docker-on-any-system-about-10-minutes)
+> and the [Docker runbook](docker.md) — Git and Docker are all you need, and the app runs on
+> PostgreSQL. This page is the way without Docker, on macOS or Linux, with the two SQLite files.
+
 ## What you need
 
 | Item | Minimum | Notes |

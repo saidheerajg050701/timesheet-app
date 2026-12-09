@@ -17,6 +17,10 @@ Mailpit never passes mail on, so nothing reaches the fake demo addresses.
 | Change request raised | an employee asks for a change | the manager |
 | Edited by the manager | the manager uses Edit directly, or edits a week in Approvals | the employee |
 
+> **In Docker** there is nothing to install or set: notifications are on, and every email is
+> in the Mailpit container's inbox at http://127.0.0.1:8025 ([Docker runbook](docker.md)).
+> Steps 1 and 2 below are for the way without Docker.
+
 ## Safety, in one paragraph
 
 Only addresses ending in `COMPANY_EMAIL_DOMAIN` (`@yourcompany.com`) are emailed, and only to

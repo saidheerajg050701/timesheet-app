@@ -33,6 +33,7 @@ ALLOWED_VALUES = {
     "Visual-Review-Pass-2026",  # scripts/visual_review: the screenshot tool's test accounts
     "Correct-Horse-42!",  # docs/testing.md: the example tests
     "Same-Password-123",
+    "local-development-only",  # docker.env.example: the local PostgreSQL container (D-189)
 }
 # The tests log in with made-up passwords on throwaway test databases: not scanned.
 SKIPPED_FOLDERS = ("tests/",)

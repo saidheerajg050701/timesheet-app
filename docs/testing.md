@@ -1,19 +1,19 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-351)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-356)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
-**Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b Part A),
+**Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b),
 on both databases ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)):
 
 | Database | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| SQLite (the default) | 389 passed, 1 skipped | 44 passed | **98.49 %** |
-| PostgreSQL 18 | 389 passed, 1 skipped | 44 passed | **98.47 %** |
+| SQLite (the default) | 393 passed, 1 skipped | 45 passed | **98.49 %** |
+| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 393 passed, 1 skipped | 45 passed | **98.47 %** |
 
-434 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
+439 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
 run shows 1 skipped. Parametrised cases are counted separately. The script fails below 80 %
-coverage. The 346 catalogued tests are the ones with an ID; the rest are small helper checks
+coverage. The 351 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -76,13 +76,24 @@ command palette is the other example: reopened, it shows the last search's resul
 instant, so T-336 waits for the new search's own result (its text), not just "one result".
 
 **On GitHub** ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)): every push and pull request runs
-`.github/workflows/ci.yml` on a fresh Linux machine — the pre-commit checks on every file, a
+`.github/workflows/ci.yml` on fresh Linux machines — the pre-commit checks on every file, a
 secrets scan of the whole history, then this same `scripts/test_all.sh` with Playwright's own
-Chromium — and, as a second check, `make audit` (known vulnerabilities in the packages; also
-every Monday). It uses no `.env` and no stored secret: the test settings, in-memory test
-databases, made-up passwords and a random secret key per run. Nothing is uploaded. A green
-tick next to a commit on GitHub means all of it passed; a red cross opens the log of the step
-that failed.
+Chromium, **twice, side by side: on SQLite and on a throwaway PostgreSQL** (D-188). A third
+check builds both Docker images, reads `compose.yaml` with the example settings and checks the
+app image for private files and a non-root user (D-189); a fourth is `make audit` (known
+vulnerabilities in the packages; also every Monday). It uses no `.env` and no stored secret:
+the test settings, throwaway test databases, made-up passwords and a random secret key per run
+(the PostgreSQL container's password is written in the workflow and protects nothing). Nothing
+is uploaded or pushed. A green tick next to a commit on GitHub means all of it passed; a red
+cross opens the log of the step that failed.
+
+**In Docker** ([D-189](decisions/D-189-refactor-r4b-docker-for-local-development.md)): `docker compose run --rm tests` runs the same
+steps (`python tasks.py test`) on PostgreSQL in a container that has the test tools and
+Chromium — nothing to install but Docker. `docker compose run --rm tests python tasks.py test-fast`
+runs the fast tests only. See the [Docker runbook](runbooks/docker.md).
+
+**Without make or bash** ([D-190](decisions/D-190-refactor-r4b-any-os-task-runner.md)): `uv run python tasks.py test`
+(`test-fast`, `e2e`, `lint`, `check` …) does what the `make` targets do, on any system.
 
 ```bash
 make hooks        # once: run the pre-commit checks before every commit
@@ -192,6 +203,7 @@ tests/
     test_design_system.py # Change 14: sidebar per role, style guide, tokens and dark contrast, vendored font and icons, toasts, one page width, filter bar, Admin / 500 / emails (T-296–T-300, T-308–T-310)
     test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions, the missing-test-browser check, browser tests wait for their own message (T-338–T-342)
     test_databases.py     # Refactor R4b: which databases the settings choose, and where PostgreSQL is stricter or freer than SQLite (T-344–T-351)
+    test_docker_and_any_os.py # Refactor R4b: Docker files hold nothing private, tasks.py = Makefile = test_all.sh, line endings, the handover's NOT DONE list (T-353–T-356)
     test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
@@ -207,7 +219,7 @@ tests/
     test_layout.py         # theme remembered, sidebar collapse and phone menu, Approvals filter tabs, one page width and the filter bar (T-305–T-307, T-311)
     test_smooth.py         # Change 15: pages without a reload, Back / Forward, forms and downloads, autosave, unsaved changes, keyboard, reduced motion (T-318–T-322)
     test_safety_nets.py    # Change 15: expired login (link, button, Back, autosave, row action, day summary), 404 / 500, "Leave without saving?" after a failed autosave and on Back (T-323–T-327)
-    test_helpers_and_palette.py # Change 15: copy last week's rows, fill across, the command palette, the phone day view (T-334–T-337)
+    test_helpers_and_palette.py # Change 15: copy last week's rows, fill across, the command palette (and reopening it, T-352), the phone day view (T-334–T-337)
 ```
 
 ## Speed and screenshots
@@ -234,8 +246,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-352**, …): its docstring starts with the ID, e.g.
-  `"""T-352: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-357**, …): its docstring starts with the ID, e.g.
+  `"""T-357: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -585,7 +597,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-336"></a>T-336 | E2E | Command palette in the browser | Ctrl/⌘+K or the Search button opens the palette; typing finds pages, weeks, projects and — for a manager — their people; Up / Down and Enter open a result without a reload; Esc closes it; it doesn't open over another dialog; an employee finds no people. Opening a result from a manager's edit with unsaved changes asks first, and with the login expired the palette leads to the login page (D-185). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_command_palette_in_the_browser` | ✅ Pass |
 | <a id="t-337"></a>T-337 | E2E | Phone day view | At phone width the grid shows one day at a time — today in the current week — with previous / next day and the week total always in view; neither the page nor the grid scrolls sideways; a day filled in there saves like any other (the hidden days untouched) and the total follows; Left / Right change the day; a read-only week starts on Monday; on a wide screen every day shows again (D-186). | [`e2e/test_helpers_and_palette.py`](../tests/e2e/test_helpers_and_palette.py) `test_phone_day_view` | ✅ Pass |
 | <a id="t-338"></a>T-338 | Tooling | Pre-commit blocks private files and secrets | The guard refuses `.env` files (not `.env.example`), SQLite databases and anything under `backups/`; the secrets check flags a secret-sounding name given a real-looking value — in `.env` form or in code — never prints the value, and leaves placeholders, template tags, code and the project's known fake values alone; the whole repository passes it; Ruff lint and format, merge-conflict, large-file and whitespace checks and gitleaks are configured, each third-party hook pinned to an exact commit (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_pre_commit_blocks_private_files_and_secrets` | ✅ Pass |
-| <a id="t-339"></a>T-339 | Tooling | CI needs no secrets and leaks nothing | The GitHub workflow runs on every push and pull request with read-only permission; it reads no stored secret, makes a random Django secret key for the run and masks it, never prints the environment, writes no `.env`, seeds no demo data and uploads no artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of the history and `scripts/test_all.sh`, and a separate vulnerability check that also runs weekly; every action is pinned to an exact commit (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_ci_needs_no_secrets_and_leaks_nothing` | ✅ Pass |
+| <a id="t-339"></a>T-339 | Tooling | CI needs no secrets and leaks nothing | The GitHub workflow runs on every push and pull request with read-only permission; it reads no stored secret, makes a random Django secret key for the run and masks it, never prints the environment, writes no `.env`, seeds no demo data and uploads no artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of the history and `scripts/test_all.sh`, and a separate vulnerability check that also runs weekly; every action is pinned to an exact commit (D-187). *Since R4b:* the tests job runs twice (SQLite and a throwaway PostgreSQL in "C" order) and a third job builds both Docker images, reads the compose file with the example settings and checks the app image for private files and a non-root user; nothing is pushed (D-188, D-189) | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_ci_needs_no_secrets_and_leaks_nothing` | ✅ Pass |
 | <a id="t-340"></a>T-340 | Tooling | Recorded versions match what is shipped | The project stays on Django 5.2 LTS and Python 3.13 with every Python package locked in `uv.lock`; `static/vendor/README.md` names the version each vendored front-end file really is (D-187). | [`site/test_ci_and_hooks.py`](../tests/site/test_ci_and_hooks.py) `test_recorded_versions_match_what_is_shipped` | ✅ Pass |
 | <a id="t-341"></a>T-341 | Tooling | A missing test browser is one clear line | `scripts/test_all.sh` and `make e2e` check for the browser tests' browser before anything else (`scripts/check_browser.py` starts and closes the browser the tests would use); when it is missing — never downloaded, or Playwright was updated — the check fails with one line naming `uv run playwright install chromium`; a missing `--browser-channel` browser gets its own line; a browser that starts passes | `tests/site/test_ci_and_hooks.py` | ✅ Pass |
 | <a id="t-342"></a>T-342 | Tooling | Browser tests wait for the message of their own action | In `tests/e2e/`, every wait for a message (toast) after a click first takes the messages already on the page away (`helpers.forget_toasts`), so an earlier "Draft saved.", which stays for 6 seconds, can never confirm a later save while it is still running — the cause of "database table is locked" in T-243 | `tests/site/test_ci_and_hooks.py` | ✅ Pass |
@@ -598,6 +610,11 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-349"></a>T-349 | Data | One person and one payroll writer at a time | Saving, submitting, approving and rejecting first lock the person they are about (`approvals.lock_person`), before the first change; every payroll transaction first takes the payroll lock (`locks.one_writer`): real locks on PostgreSQL (`FOR NO KEY UPDATE`, an advisory lock), nothing on SQLite (D-188) | `tests/site/test_databases.py` | ✅ Pass |
 | <a id="t-350"></a>T-350 | Data | A second payroll writer waits for the first (PostgreSQL only) | On PostgreSQL a second payroll transaction waits at `one_writer()` until the first has finished, as it always did on SQLite; skipped on SQLite (D-188) | `tests/site/test_databases.py` | ✅ Pass |
 | <a id="t-351"></a>T-351 | Payroll | `backup_db` is for SQLite only | `backup_db` copies SQLite database files — checked with two SQLite files of its own, whatever database the tests run on; on PostgreSQL it stops with one message naming `pg_dump` and writes nothing (D-188) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-352"></a>T-352 | E2E | A reopened palette starts empty | A command palette that is opened again never shows the last search's results while the new answer is on its way (the answer is held back in the test): no options, Enter opens nothing; the pages appear as soon as the answer is in (D-185, D-190) | `tests/e2e/test_helpers_and_palette.py` | ✅ Pass |
+| <a id="t-353"></a>T-353 | Tooling | Docker files hold nothing private | The Dockerfile installs the locked packages, runs as an ordinary user and pins its base images; `.dockerignore` keeps `.env` files, databases, backups and Git history out (`scripts/check_image.py` finds them); `compose.yaml` has the app, PostgreSQL (health check, named volume, "C" order, no published port) and Mailpit on the app's own network, publishes ports to 127.0.0.1 only and writes no password; `docker.env.example` is marked local development only, uses the placeholders the app refuses, a database password registered as fake and mail to localhost only (the host name `mailpit` would be refused by the mail rule); `docker.env` can't be committed (D-189) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
+| <a id="t-354"></a>T-354 | Tooling | Every make task works without make or a shell | `tasks.py` offers every Makefile task under the same name (plus `demo`, `secret-key`, `docker-start`), with the standard library only and never through a shell; `test` runs the steps of `scripts/test_all.sh` in the same order, the browser check first; `migrate` does both databases; an unknown task lists the tasks and fails (D-190) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
+| <a id="t-355"></a>T-355 | Tooling | Nothing in the main path needs one operating system | `.gitattributes` checks text out with Unix line endings on every system and no project file has Windows ones; the app, settings, task runner and Docker files name no folder of one person's computer and call no macOS-only tool; the bash scripts declare bash (D-190) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
+| <a id="t-356"></a>T-356 | Docs | The handover says how to start and what is not done | `docs/handover.md`: what the app does, start, test, where the rules live (every file it names exists), and under "NOT DONE — your decision" the eight items (production web server and settings, scheduler, SSO, real email, backups, monitoring, hosting, moving real data); the README has the three quick starts, the one command each for start, demo data, tests, stop and reset, and the reminder command for cron, Task Scheduler and a cloud scheduler, with launchd as an optional Mac example (D-189, D-190) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

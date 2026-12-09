@@ -426,10 +426,35 @@ Settings are a package ([D-173](decisions/D-173-refactor-r1-the-code-layout.md))
 | `DEMO_PASSWORD` | password of every `seed_demo` account; the example value is refused ([D-146](decisions/D-146-seed-demo-refuses-the-example-demo-password.md)) | — |
 | `NOTIFICATIONS_ENABLED` | send the emails at all ([D-175](decisions/D-175-change-13-email-notifications-local-only.md)) | `False` |
 | `EMAIL_BACKEND` | where email goes: the Terminal, or `django.core.mail.backends.smtp.EmailBackend` for Mailpit | `django.core.mail.backends.console.EmailBackend` |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_TIMEOUT` | the mail server (only this Mac) and how long to wait for it | `localhost`, `1025`, `5` |
-| `EMAIL_ALLOW_EXTERNAL` | allow a mail server off this Mac — leave `False` | `False` |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_TIMEOUT` | the mail server (only this computer) and how long to wait for it | `localhost`, `1025`, `5` |
+| `EMAIL_ALLOW_EXTERNAL` | allow a mail server off this computer — leave `False` | `False` |
 | `DEFAULT_FROM_EMAIL`, `SITE_URL` | the sender, and the start of the links in emails | `timesheets@yourcompany.com`, `http://127.0.0.1:8000` |
 | `REMINDER_TIME`, `REMINDER_AUDIENCE` | the Friday reminder's time (company time) and who gets it: `unsubmitted` or `all` | `09:00`, `unsubmitted` |
+
+## Docker (local development)
+
+[D-189](decisions/D-189-refactor-r4b-docker-for-local-development.md) · [runbook](runbooks/docker.md)
+
+```mermaid
+flowchart LR
+    You(["your browser<br/>127.0.0.1 only"])
+    subgraph net["web's network"]
+        Web["web<br/>Django's own server :8000<br/>image: app (user app)"]
+        Mail["mailpit<br/>SMTP localhost:1025<br/>inbox :8025"]
+    end
+    DB[("db · PostgreSQL 18, C order<br/>timesheet + timesheet_payroll<br/>volume timesheet_pgdata")]
+    Tests["tests (only on request)<br/>image: test, python tasks.py test"]
+    You -- ":8000" --> Web
+    You -- ":8025" --> Mail
+    Web -- "mail to localhost" --> Mail
+    Web --> DB
+    Tests --> DB
+```
+Settings reach the containers from `docker.env` (each person's copy of `docker.env.example`);
+nothing private is in an image. Mailpit shares the web container's network, so the mail rule
+"only localhost" holds in Docker unchanged. Django's own server, the public example database
+password and the missing scheduler make this a development setup only
+([handover](handover.md#not-done--your-decision)).
 
 ## Folder layout
 

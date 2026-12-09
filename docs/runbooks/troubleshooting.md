@@ -40,6 +40,7 @@
 
 | Problem | Fix |
 |---|---|
+| Anything about Docker (ports, `docker.env`, the inbox) | [Docker runbook → If something goes wrong](docker.md#if-something-goes-wrong) |
 | `make test` stops with "The test browser is missing" (or browser tests say "Executable doesn't exist") | `uv run playwright install chromium` — once, and again after a Playwright update — or `bash scripts/test_all.sh --browser-channel chrome` |
 | Git shows the wrong author | `git config --show-origin user.name`; also check your home folder isn't a Git repository ([setup](setup.md#to-change-the-app-developers)) |
 | Claude Code uses API billing | Remove `ANTHROPIC_API_KEY` from `~/.zshrc`, open a new Terminal |

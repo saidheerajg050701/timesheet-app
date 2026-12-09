@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Architecture
-- **From:** Refactor R4b – PostgreSQL, Docker and "runs on any OS", Part A (not committed yet)
+- **From:** Refactor R4b – PostgreSQL, Docker and "runs on any OS", Part A (`e3d3884`)
 - **Recorded:** 2026-12-09
 
 ## Context

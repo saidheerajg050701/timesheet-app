@@ -22,3 +22,6 @@ playwright-report/
 
 # macOS
 .DS_Store
+
+# Docker settings (copied from docker.env.example; private)
+docker.env

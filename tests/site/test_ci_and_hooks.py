@@ -92,7 +92,10 @@ def test_ci_needs_no_secrets_and_leaks_nothing():
     artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of
     the history and scripts/test_all.sh (lint, checks, tests with coverage, browser tests),
     and a separate vulnerability check that also runs weekly; every action is pinned to an
-    exact commit (D-187)."""
+    exact commit (D-187). Since Refactor R4b the tests job runs twice — on SQLite and on a
+    throwaway PostgreSQL in "C" order — and a third job builds both Docker images, checks the
+    compose file with the example settings and checks the app image for private files and a
+    non-root user; nothing is pushed (D-188, D-189)."""
     triggers = WORKFLOW[True]  # YAML reads the key "on" as true
     assert {"push", "pull_request", "schedule"} <= set(triggers)
     assert "pull_request_target" not in WORKFLOW_TEXT  # never runs a stranger's code with access
@@ -117,6 +120,37 @@ def test_ci_needs_no_secrets_and_leaks_nothing():
     assert all(s.get("with", {}).get("persist-credentials") is False for s in steps
                if s.get("uses", "").startswith("actions/checkout"))  # fmt: skip
     assert WORKFLOW["jobs"]["tests"]["if"] == "github.event_name != 'schedule'"
+
+    # Since Refactor R4b: the tests run on SQLite and on PostgreSQL, and the Docker images build.
+    tests = WORKFLOW["jobs"]["tests"]
+    assert tests["strategy"]["matrix"] == {"database": ["sqlite", "postgresql"]}
+    assert tests["strategy"]["fail-fast"] is False
+    postgres = tests["services"]["postgres"]
+    assert re.fullmatch(r"postgres:18-alpine@sha256:[0-9a-f]{64}", postgres["image"])
+    assert postgres["env"]["POSTGRES_INITDB_ARGS"] == "--locale=C --encoding=UTF8"  # D-188
+    throwaway = postgres["env"]["POSTGRES_PASSWORD"]  # written in the file: it protects nothing
+    use_postgres = next(
+        s for s in tests["steps"] if s.get("if") == "matrix.database == 'postgresql'"
+    )
+    assert (
+        f'DATABASE_URL=postgres://timesheet:{throwaway}@localhost:5432/timesheet"'
+        in (use_postgres["run"])
+    )
+    assert (
+        f"PAYROLL_DATABASE_URL=postgres://timesheet:{throwaway}@localhost:5432/timesheet_payroll"
+        in (use_postgres["run"])
+    )
+    assert tests["steps"].index(use_postgres) < next(
+        i for i, s in enumerate(tests["steps"]) if s.get("run") == "bash scripts/test_all.sh"
+    )
+    docker = WORKFLOW["jobs"]["docker"]
+    assert docker["if"] == "github.event_name != 'schedule'"
+    built = "\n".join(step.get("run", "") for step in docker["steps"])
+    for command in ("TIMESHEET_ENV_FILE=docker.env.example docker compose config --quiet",
+                    "docker build --target app", "docker build --target test",
+                    "python scripts/check_image.py", 'id -u)" != "0"'):  # fmt: skip
+        assert command in built, command
+    assert "docker push" not in WORKFLOW_TEXT and "docker login" not in WORKFLOW_TEXT
 
     audit = (ROOT / "scripts" / "audit.sh").read_text()
     assert "uv export --locked" in audit and "pip-audit" in audit and "--require-hashes" in audit

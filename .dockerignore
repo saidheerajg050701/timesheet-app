@@ -1,0 +1,29 @@
+# What never goes into a Docker image (Refactor R4b, D-189): private files first.
+
+# Secrets and local settings: settings reach a container as environment variables
+.env
+.env.*
+!.env.example
+*.env
+docker.env
+
+# Databases and backups: the containers use PostgreSQL, never these files
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+backups/
+
+# Git history, tool output and local environments
+.git/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+test-results/
+playwright-report/
+.DS_Store
+.claude/

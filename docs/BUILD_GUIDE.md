@@ -11,12 +11,13 @@
 
 - **Audience:** You (the project owner), building the app with Claude Code inside the Google Antigravity IDE
 - **Target:** A web application that runs entirely on your Mac (localhost), with local databases
-- **Version:** 4.8 — December 9, 2026 (Refactor R4b Part A: PostgreSQL support; version 1 of the app was complete at 2.3, Phases 0–12)
+- **Version:** 4.9 — December 9, 2026 (Refactor R4b Part B: Docker, any OS, handover; version 1 of the app was complete at 2.3, Phases 0–12)
 
 ### What changed
 
 | Version | Change | Details |
 |---|---|---|
+| 4.9 | **Refactor R4b – Docker, any OS, handover, Part B (no change in behaviour)** | Git and Docker are enough on Windows, macOS and Linux: `Dockerfile` + `compose.yaml` (the app, PostgreSQL, Mailpit; tests on request), settings from each person's `docker.env`, nothing private in an image. `tasks.py` twins every `make` task without make or a shell; `.gitattributes` for line endings; the reminder as one command for any scheduler. GitHub runs the tests on SQLite and PostgreSQL and builds the images. New `docs/handover.md` with the "NOT DONE — your decision" list and `docs/runbooks/docker.md`; README with three quick starts. One small fix: a reopened command palette starts empty. D-189, D-190, T-352 … T-356. See [CHANGELOG](../CHANGELOG.md). |
 | 4.8 | **Refactor R4b – PostgreSQL support, Part A (no change in behaviour)** | The app runs on two PostgreSQL databases when `DATABASE_URL` and `PAYROLL_DATABASE_URL` are both set, and on the two SQLite files otherwise (same router, same rules, same tests on both). Found and fixed: a too-narrow audit column (one migration, `audit/0004`), import length checks, stated ordering of empty start times and unique last keys, one lock order per person and one payroll writer at a time, NUL characters refused, "C" sort order with a warning, `backup_db` SQLite-only. A flaky browser test fixed at its cause (old "Draft saved." message; shared in-memory test database). D-188, T-342 … T-351. See [CHANGELOG](../CHANGELOG.md). |
 | 4.7 | **Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI (no change in behaviour)** | Python packages updated in `uv.lock` (Django 5.2.18 → 5.2.20, django-axes 8.3.1 → 9.1.0 with no migration, and the test and lint tools), still Django 5.2 LTS and Python 3.13; no known vulnerabilities before or after (`make audit`); vendored front-end files unchanged (no security or relevant bug fix released). A pre-commit guard (`make hooks`) that refuses `.env`, databases, backups and secret-looking values, with Ruff lint and format. A GitHub workflow on every push and pull request: the same checks and the whole test script with browser tests, needing no secrets and uploading nothing. D-187, T-338 – T-340. |
 | 4.6 | **Change 15 (UI-2) – Smooth interactions, Part B (no rule changed)** | "Copy last week's rows" on an empty week (rows only, never hours); "Copy to other weekdays" in a day's box (Mon–Fri, skipping days that would clash, decided by the saving rule); the command palette (⌘K / Ctrl+K: pages, own weeks, projects, people — only what the person may already open); the phone's one-day view of the weekly grid with the week total always in view. Part A's safety nets apply to all four. D-183 – D-186, T-328 – T-337. No new library, no migration. |
@@ -93,7 +94,8 @@
 | Change 15 (UI-2), Part A | Smooth interactions: pages without a full reload, transitions, autosave on the weekly grid, keyboard in the grid and the shortcuts dialog; safety nets for unsaved changes and an expired login — no rule changed (post-release) | `5435b29` | Done |
 | Change 15 (UI-2), Part B | Copy last week's rows, fill across, command palette (⌘K), phone day view — no rule changed (post-release) | `2f94439` | Done |
 | Refactor R4a | Package updates, pre-commit checks (private files and secrets guard, Ruff), GitHub Actions CI with no secrets — no change in behaviour (post-release) | `68d2cef` | Done |
-| Refactor R4b, Part A | PostgreSQL support alongside SQLite; a flaky browser test fixed — no change in behaviour (post-release) | (commit pending) | Done |
+| Refactor R4b, Part A | PostgreSQL support alongside SQLite; a flaky browser test fixed — no change in behaviour (post-release) | `e3d3884` | Done |
+| Refactor R4b, Part B | Docker (app, PostgreSQL, Mailpit), runs on any OS (tasks.py, line endings), GitHub on both databases, handover docs — no change in behaviour (post-release) | (commit pending) | Done |
 
 ---
 

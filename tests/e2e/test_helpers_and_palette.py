@@ -182,9 +182,7 @@ def test_command_palette_in_the_browser(e2e_org, make_week, open_as, browser, li
 
     page.get_by_role("button", name="Search").click()  # the button in the top bar
     box.fill("i-001")
-    # The reopened palette still shows the last search's result (John Kim) for an instant, until
-    # the new answer is in: wait for this search's own result before clicking.
-    expect(options.first).to_have_text(re.compile("I-001"))
+    expect(options.first).to_have_text(re.compile("I-001"))  # this search's own result
     expect(options).to_have_count(1)
     options.first.click()
     expect(page).to_have_url(re.compile(r"/reports/project-hours/\?project=I-001$"))
@@ -240,6 +238,34 @@ def test_command_palette_in_the_browser(e2e_org, make_week, open_as, browser, li
     page.keyboard.press("Control+k")
     expect(toast(page)).to_have_text(EXPIRED)
     expect(page).to_have_url(login_page_for("/reports/project-hours/?project=I-001"))
+
+
+def test_reopened_palette_starts_empty(e2e_org, open_as):
+    """T-352: E2E a palette that is opened again never shows the last search's results while
+    the new answer is on its way — Enter pressed at once opens nothing — and shows the pages
+    as soon as the answer is in (D-185)."""
+    page = open_as(e2e_org.manager)
+    page.goto(reverse("home"))
+    palette = page.locator("#palette")
+    options = palette.get_by_role("option")
+    page.keyboard.press("Control+k")
+    page.locator("#palette-input").fill("john")
+    expect(options.first).to_have_text(re.compile("John Kim"))
+    page.keyboard.press("Escape")
+    expect(palette).to_be_hidden()
+
+    held = []
+    page.route("**/search/**", lambda route: held.append(route))  # the answer is kept back
+    page.keyboard.press("Control+k")
+    expect(palette).to_be_visible()
+    expect(options).to_have_count(0)  # not John Kim
+    page.keyboard.press("Enter")  # nothing to open
+    expect(palette).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/$"))
+    for route in held:
+        route.continue_()
+    page.unroute("**/search/**")
+    expect(options.first).to_have_text(re.compile("Dashboard"))
 
 
 def test_phone_day_view(e2e_org, make_week, open_as):

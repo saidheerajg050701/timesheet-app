@@ -1,0 +1,245 @@
+"""Docker for local development and "runs on any operating system" (Refactor R4b, D-189,
+D-190): the image and compose files hold nothing private, the example settings are safe, every
+make task has a twin that needs no make or shell, and the handover names what is not done."""
+
+import ast
+import importlib.util
+import re
+import shlex
+import sys
+from pathlib import Path
+
+import yaml
+from django.conf import settings
+
+from apps.directory.checks import EXAMPLE_SECRET_KEY, secret_key_problem
+from apps.directory.management.commands.seed_demo import EXAMPLE_DEMO_PASSWORD
+from apps.notifications.services.safety import transport_problem
+
+ROOT = Path(settings.BASE_DIR)
+COMPOSE_TEXT = (ROOT / "compose.yaml").read_text()
+COMPOSE = yaml.safe_load(COMPOSE_TEXT)
+DOCKERFILE = (ROOT / "Dockerfile").read_text()
+PINNED = re.compile(r"@sha256:[0-9a-f]{64}$")
+
+
+def script(path):
+    spec = importlib.util.spec_from_file_location(Path(path).stem, ROOT / path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def env_file(name):
+    lines = (ROOT / name).read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
+
+
+def test_docker_files_hold_nothing_private(tmp_path, settings):
+    """T-353: the Dockerfile installs the locked packages, runs as an ordinary user and pins its
+    base images; .dockerignore keeps .env files, databases, backups and Git history out of an
+    image (scripts/check_image.py finds them if one gets in); compose.yaml starts the app,
+    PostgreSQL (health check, named volume, "C" order, no published port) and Mailpit on the
+    app's own network, publishes ports to this computer only and holds no password; the
+    example settings are marked local development only, use the placeholders the app refuses,
+    a database password registered as fake, and mail to localhost only; docker.env itself can
+    never be committed (D-189)."""
+    sources = re.findall(r"^(?:FROM|COPY --from=)\s*(\S+)", DOCKERFILE, re.M)
+    images = [source for source in sources if source != "base"]
+    assert len(images) == 2 and all(PINNED.search(image) for image in images), images
+    assert images[0].startswith("python:3.13-slim@")
+    assert DOCKERFILE.count("uv sync --locked") == 2 and "--no-dev" in DOCKERFILE
+    for stage in DOCKERFILE.split("\nFROM base AS ")[1:]:
+        assert stage.rindex("\nUSER app\n") < stage.rindex("\nCMD ")  # not root when it runs
+    assert not re.search(r"(?i)^(ENV|ARG).*(password|secret|token)", DOCKERFILE, re.M)
+    assert "docker.env" not in DOCKERFILE and "COPY .env" not in DOCKERFILE
+
+    ignored = (ROOT / ".dockerignore").read_text().splitlines()
+    for line in (".env", ".env.*", "!.env.example", "docker.env", "*.sqlite3", "backups/", ".git/"):
+        assert line in ignored, line
+    check_image = script("scripts/check_image.py")
+    (tmp_path / ".env.example").write_text("")
+    (tmp_path / "manage.py").write_text("")
+    assert check_image.private_files(tmp_path) == []
+    for name in (".env", "docker.env", "db.sqlite3", "db.sqlite3-journal"):
+        (tmp_path / name).write_text("")
+    (tmp_path / "backups").mkdir()
+    assert check_image.private_files(tmp_path) == [
+        ".env", "backups", "db.sqlite3", "db.sqlite3-journal", "docker.env"
+    ]  # fmt: skip
+
+    services = COMPOSE["services"]
+    assert set(services) == {"web", "db", "mailpit", "tests"} and COMPOSE["name"] == "timesheet"
+    for name in ("web", "db", "tests"):
+        assert services[name]["env_file"] == "${TIMESHEET_ENV_FILE:-docker.env}", name
+    written = [key for service in services.values() for key in service.get("environment", {})]
+    assert written == ["POSTGRES_INITDB_ARGS"]  # every other setting comes from docker.env
+    assert "POSTGRES_PASSWORD" not in COMPOSE_TEXT  # only in docker.env
+    web, db, mailpit = services["web"], services["db"], services["mailpit"]
+    assert web["build"]["target"] == "app" and services["tests"]["build"]["target"] == "test"
+    assert web["depends_on"]["db"]["condition"] == "service_healthy"
+    assert web["ports"] and all(port.startswith("127.0.0.1:") for port in web["ports"])
+    assert PINNED.search(db["image"]) and db["image"].startswith("postgres:18")
+    assert "pg_isready" in " ".join(db["healthcheck"]["test"]) and "ports" not in db
+    assert db["environment"]["POSTGRES_INITDB_ARGS"] == "--locale=C --encoding=UTF8"
+    assert "pgdata:/var/lib/postgresql" in db["volumes"] and "pgdata" in COMPOSE["volumes"]
+    init = (ROOT / "docker/postgres/10-create-payroll-database.sql").read_text()
+    assert "CREATE DATABASE timesheet_payroll;" in init
+    assert PINNED.search(mailpit["image"]) and mailpit["image"].startswith("axllent/mailpit@")
+    assert mailpit["network_mode"] == "service:web" and "ports" not in mailpit  # mail = localhost
+    assert services["tests"]["profiles"] == ["tools"]  # never started by `up`
+
+    text = (ROOT / "docker.env.example").read_text()
+    assert "LOCAL DEVELOPMENT ONLY" in text and "Never use it" in text
+    example = env_file("docker.env.example")
+    guard = script("scripts/hooks/no_secrets.py")
+    assert example["POSTGRES_PASSWORD"] in guard.ALLOWED_VALUES
+    assert guard.problems(ROOT / "docker.env.example") == []
+    assert guard.problems(ROOT / "compose.yaml") == [] and guard.problems(ROOT / "Dockerfile") == []
+    password = example["POSTGRES_PASSWORD"]
+    assert example["DATABASE_URL"] == f"postgres://timesheet:{password}@db:5432/timesheet"
+    assert example["PAYROLL_DATABASE_URL"] == example["DATABASE_URL"] + "_payroll"
+    assert example["DJANGO_SECRET_KEY"] == EXAMPLE_SECRET_KEY  # refused by the app (D-145)
+    assert secret_key_problem(example["DJANGO_SECRET_KEY"])
+    assert example["DEMO_PASSWORD"] == EXAMPLE_DEMO_PASSWORD  # refused by seed_demo (D-146)
+    assert (example["DJANGO_DEBUG"], example["EMAIL_ALLOW_EXTERNAL"]) == ("False", "False")
+    settings.EMAIL_LOCAL_ONLY, settings.EMAIL_ALLOW_EXTERNAL = True, False
+    settings.EMAIL_BACKEND, settings.EMAIL_HOST = example["EMAIL_BACKEND"], example["EMAIL_HOST"]
+    assert example["EMAIL_HOST"] == "localhost" and transport_problem() is None
+    settings.EMAIL_HOST = "mailpit"  # the usual Docker way is refused by the mail rule (D-175)
+    assert transport_problem()
+
+    hooks = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
+    private = next(
+        h for repo in hooks["repos"] for h in repo["hooks"] if h["id"] == "private-files"
+    )
+    blocked = re.compile(private["files"])
+    assert blocked.search("docker.env") and not blocked.search("docker.env.example")
+    assert "docker.env\n" in (ROOT / ".gitignore").read_text()
+
+
+def test_every_make_task_works_without_make_or_a_shell(monkeypatch, capsys):
+    """T-354: tasks.py offers every Makefile task under the same name (plus demo, secret-key and
+    docker-start), with the standard library only and never through a shell; `test` runs the
+    steps of scripts/test_all.sh in the same order; migrate does both databases; an unknown
+    task lists the tasks and fails (D-190)."""
+    tasks = script("tasks.py")
+    makefile = (ROOT / "Makefile").read_text()
+    make_tasks = set(re.findall(r"^([a-z0-9-]+):", makefile, re.M))
+    assert make_tasks and make_tasks <= set(tasks.TASKS), make_tasks - set(tasks.TASKS)
+    assert {"demo", "secret-key", "docker-start", "help"} <= set(tasks.TASKS)
+    assert all(function.__doc__ for function in tasks.TASKS.values())
+
+    source = (ROOT / "tasks.py").read_text()
+    imported = {
+        (node.module if isinstance(node, ast.ImportFrom) else alias.name).split(".")[0]
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        for alias in node.names
+    }
+    assert imported <= sys.stdlib_module_names, imported - sys.stdlib_module_names
+    assert "shell=True" not in source and "os.system" not in source and '"bash"' not in source
+
+    def as_words(step):  # ["-m", "ruff", …] → ruff …; ["manage.py", …] → python manage.py …
+        return step[1:] if step[0] == "-m" else ["python", *step]
+
+    script_steps = [
+        shlex.split(line.removeprefix("uv run ").replace('"$@"', ""))
+        for line in (ROOT / "scripts/test_all.sh").read_text().splitlines()
+        if line.startswith("uv run ")
+    ]
+    assert [as_words(words) for _, words in tasks.TEST_STEPS] == script_steps
+    assert len(script_steps) == 6
+
+    ran = []
+    monkeypatch.setattr(tasks, "run", lambda command, **options: ran.append(command[1:]))
+    assert tasks.main(["migrate"]) == 0
+    assert ran == [["manage.py", "migrate"], ["manage.py", "migrate", "--database=payroll"]]
+    ran.clear()
+    assert tasks.main(["test", "--browser-channel", "chrome"]) == 0
+    assert ran[0] == ["scripts/check_browser.py", "--browser-channel", "chrome"]  # checked first
+    assert ran[1] == ["-m", "ruff", "check", "."] and ran[-1][-2:] == [
+        "--browser-channel",
+        "chrome",
+    ]
+    assert "All checks passed." in capsys.readouterr().out
+    assert tasks.main(["no-such-task"]) == 2 and "There is no task" in capsys.readouterr().out
+    assert tasks.main([]) == 0 and "reminders-dry-run" in capsys.readouterr().out
+    assert tasks.main(["secret-key"]) == 0 and len(capsys.readouterr().out.strip()) >= 50
+
+
+def test_nothing_in_the_main_path_needs_one_operating_system():
+    """T-355: Git checks every text file out with Unix line endings on every system
+    (.gitattributes) and no project file has Windows ones; the app, the settings, the task
+    runner and the Docker files name no folder of one person's computer and call no
+    macOS-only tool; the bash scripts say so in their first line (D-190)."""
+    attributes = (ROOT / ".gitattributes").read_text().splitlines()
+    assert "* text=auto eol=lf" in attributes
+    for kind in ("*.png binary", "*.woff2 binary", "*.sqlite3 binary"):
+        assert kind in attributes, kind
+
+    skipped = {
+        ".venv",
+        ".git",
+        "node_modules",
+        "htmlcov",
+        "backups",
+        ".pytest_cache",
+        ".ruff_cache",
+    }
+    kinds = {".py", ".html", ".txt", ".md", ".sh", ".yaml", ".yml", ".toml", ".css", ".js", ".sql"}
+    names = {"Dockerfile", "Makefile", ".gitattributes", ".dockerignore", "docker.env.example"}
+    checked = 0
+    for path in ROOT.rglob("*"):
+        if skipped & set(path.relative_to(ROOT).parts) or not path.is_file():
+            continue
+        if path.suffix in kinds or path.name in names:
+            assert b"\r\n" not in path.read_bytes(), path
+            checked += 1
+    assert checked > 300
+
+    main_path = [ROOT / "tasks.py", ROOT / "manage.py", ROOT / "compose.yaml", ROOT / "Dockerfile"]
+    main_path += [p for folder in ("apps", "config") for p in (ROOT / folder).rglob("*.py")]
+    main_path += [ROOT / "scripts/check_browser.py", ROOT / "scripts/check_image.py"]
+    mac_only = re.compile(
+        r"/Users/|~/Documents|\$HOME|launchctl|\bbrew |\bopen -[ae]\b|pbcopy|sw_vers"
+    )
+    for path in main_path:
+        assert not mac_only.search(path.read_text()), path
+    for name in ("test_all.sh", "audit.sh", "doctor.sh"):
+        assert (ROOT / "scripts" / name).read_text().startswith("#!/usr/bin/env bash\n"), name
+
+
+def test_handover_says_how_to_start_and_what_is_not_done():
+    """T-356: docs/handover.md says what the app does, how to start and test it, where the rules
+    live, what the tests cover and — under "NOT DONE — your decision" — the eight things left
+    to the team; the README has the three quick starts with the one command each for start,
+    demo data, tests, stop and reset, and the one reminder command any scheduler can call,
+    with launchd as an optional Mac example (D-189, D-190)."""
+    handover = (ROOT / "docs/handover.md").read_text()
+    for heading in ("## What the app does", "## Start it", "## Test it", "## Where the rules live",
+                    "## NOT DONE — your decision"):  # fmt: skip
+        assert f"\n{heading}\n" in handover, heading
+    not_done = handover.split("## NOT DONE — your decision")[1].split("\n## ")[0]
+    for item in ("Production web server and settings", "Scheduler and background work",
+                 "Company login / single sign-on", "Real email", "Backups",
+                 "Monitoring and logs", "Cloud hosting", "Moving real data"):  # fmt: skip
+        assert f"**{item}.**" in not_done, item
+    assert len(re.findall(r"^\d+\. \*\*", not_done, re.M)) == 8
+    for path in re.findall(r"`((?:apps|config|static|templates)/[\w/.]+\.(?:py|css))`", handover):
+        assert (ROOT / path).exists(), path
+
+    readme = (ROOT / "README.md").read_text()
+    for heading in ("### A. Docker, on any system", "### B. macOS or Linux, without Docker",
+                    "### C. Windows notes"):  # fmt: skip
+        assert heading in readme, heading
+    for command in ("docker compose up -d --build", "docker compose exec web python tasks.py demo",
+                    "docker compose run --rm tests", "docker compose down",
+                    "docker compose down --volumes"):  # fmt: skip
+        assert command in readme and command in (ROOT / "docs/runbooks/docker.md").read_text()
+        assert command in COMPOSE_TEXT or command == "docker compose down"
+    assert "python manage.py send_timesheet_reminders --scheduled" in readme
+    for scheduler in ("cron", "Windows Task Scheduler", "cloud scheduler"):
+        assert scheduler in readme, scheduler
+    assert "Optional example for one Mac (launchd)" in readme
+    assert "docs/handover.md" in readme

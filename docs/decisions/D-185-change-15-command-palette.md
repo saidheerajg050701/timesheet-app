@@ -42,5 +42,6 @@ request itself is covered too). The palette does not open on top of another dial
 
 ## Consequences
 
+- **Changed by:** [D-190](D-190-refactor-r4b-any-os-task-runner.md) — a reopened palette starts empty (T-352)
 - **Checked by:** [T-331](../testing.md#t-331), [T-332](../testing.md#t-332), [T-333](../testing.md#t-333), [T-336](../testing.md#t-336)
 - **Cited in code:** [`apps/directory/services/palette.py`](../../apps/directory/services/palette.py), [`apps/directory/views.py`](../../apps/directory/views.py), [`apps/directory/urls.py`](../../apps/directory/urls.py), [`static/js/palette.js`](../../static/js/palette.js), [`templates/includes/palette.html`](../../templates/includes/palette.html), [`templates/includes/palette_results.html`](../../templates/includes/palette_results.html), [`templates/base.html`](../../templates/base.html)

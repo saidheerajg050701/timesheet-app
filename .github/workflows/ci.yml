@@ -1,9 +1,12 @@
 # What GitHub runs on every push and pull request (Refactor R4a, D-187): the same checks as
 # `make hooks-run` and `bash scripts/test_all.sh` on your Mac, plus a known-vulnerability check
-# of the Python packages (also every Monday).
+# of the Python packages (also every Monday). The tests run twice, side by side: on SQLite and on
+# PostgreSQL (Refactor R4b, D-188), and a third job checks that the Docker images build (D-189).
 #
 # It needs NO secrets: there is no .env here. Tests use config/settings/test.py, in-memory test
-# databases and made-up passwords; the Django secret key is random and lives for one run.
+# databases and made-up passwords; the Django secret key is random and lives for one run. The
+# PostgreSQL used here is a throwaway container that exists for one run; its password is written
+# in this file on purpose and protects nothing.
 # Nothing is uploaded (no artifacts) and the environment is never printed.
 name: CI
 
@@ -24,10 +27,31 @@ concurrency:
 
 jobs:
   tests:
-    name: Lint, checks, tests, browser tests
+    name: Lint, checks, tests, browser tests (${{ matrix.database }})
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false # a failure on one database doesn't hide the result on the other
+      matrix:
+        database: [sqlite, postgresql]
+    services:
+      # A throwaway PostgreSQL for this run only, in "C" sort order as the app expects (D-188).
+      # The SQLite run simply doesn't use it.
+      postgres:
+        image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+        env:
+          POSTGRES_USER: timesheet
+          POSTGRES_PASSWORD: ci-throwaway
+          POSTGRES_DB: timesheet
+          POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username timesheet --dbname timesheet"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,8 +95,42 @@ jobs:
       - name: Install the test browser (Chromium)
         run: uv run playwright install --with-deps chromium
 
+      - name: Use the PostgreSQL container for this run (two databases, as the app has)
+        if: matrix.database == 'postgresql'
+        env:
+          PGPASSWORD: ci-throwaway
+        run: |
+          psql --host localhost --username timesheet --dbname timesheet --command "CREATE DATABASE timesheet_payroll"
+          echo "DATABASE_URL=postgres://timesheet:ci-throwaway@localhost:5432/timesheet" >> "$GITHUB_ENV"
+          echo "PAYROLL_DATABASE_URL=postgres://timesheet:ci-throwaway@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
+
       - name: Lint, Django checks, tests with coverage, browser tests
         run: bash scripts/test_all.sh
+
+  docker:
+    name: The Docker images build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The compose file is valid (read with the example settings file)
+        run: TIMESHEET_ENV_FILE=docker.env.example docker compose config --quiet
+
+      - name: Build the app image
+        run: docker build --target app --tag timesheet-app:ci .
+
+      - name: The app image runs as an ordinary user and holds no private file
+        run: |
+          test "$(docker run --rm timesheet-app:ci id -u)" != "0"
+          docker run --rm timesheet-app:ci python scripts/check_image.py
+
+      - name: Build the test image (the app with its test tools and browser)
+        run: docker build --target test --tag timesheet-tests:ci .
 
   audit:
     name: Known vulnerabilities in the packages

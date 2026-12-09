@@ -1,0 +1,94 @@
+# The app, PostgreSQL and a test inbox for email, for local development (Refactor R4b, D-189).
+#
+#   docker compose up -d --build                         start everything → http://127.0.0.1:8000
+#   docker compose exec web python tasks.py demo         build the demo company (once)
+#   docker compose run --rm tests                        the full test suite, browser tests included
+#   docker compose down                                  stop (the data stays)
+#   docker compose down --volumes                        stop and delete the data: a fresh start
+#
+# Settings come from docker.env, which you copy from docker.env.example (never committed).
+# (TIMESHEET_ENV_FILE names another file; GitHub uses it to check this file with the example.)
+# Nothing here is for production: Django's own server, a public example database password,
+# ports that only this computer can reach. See docs/runbooks/docker.md and docs/handover.md.
+name: timesheet
+
+services:
+  web:
+    build:
+      context: .
+      target: app
+    image: timesheet-app:local
+    env_file: ${TIMESHEET_ENV_FILE:-docker.env}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Only this computer can reach them. If a port is taken (your own `make run` on 8000, a
+      # Mailpit of your own on 8025), choose another: TIMESHEET_PORT=8001 docker compose up -d
+      - "127.0.0.1:${TIMESHEET_PORT:-8000}:8000" # the app
+      - "127.0.0.1:${TIMESHEET_MAILPIT_PORT:-8025}:8025" # Mailpit's inbox (it shares this container's network)
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/login/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    develop:
+      # `docker compose up --watch`: a saved file is copied into the running container and the
+      # app reloads; a changed lock file rebuilds the image.
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          ignore:
+            - .git/
+            - .venv/
+            - docker.env
+        - action: rebuild
+          path: uv.lock
+
+  db:
+    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    env_file: ${TIMESHEET_ENV_FILE:-docker.env}
+    environment:
+      # "C" sort order, as SQLite sorts: names and codes come out in the same order (D-188).
+      POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username \"$$POSTGRES_USER\" --dbname \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    # No port is published: only the other containers reach the database.
+
+  mailpit:
+    # Every email the app sends lands here and goes nowhere else. It shares the web container's
+    # network, so the app sends to localhost:1025 and the rule "only a mail server on
+    # localhost" (D-175) holds in Docker too. Messages are kept in memory until it stops.
+    image: axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    network_mode: "service:web"
+    depends_on:
+      - web
+
+  tests:
+    # Not started by `up`: run it with `docker compose run --rm tests`. The same checks as
+    # `make test`, on PostgreSQL. pytest makes and removes its own test_ databases; the app's
+    # data is not touched.
+    profiles: ["tools"]
+    build:
+      context: .
+      target: test
+    image: timesheet-tests:local
+    env_file: ${TIMESHEET_ENV_FILE:-docker.env}
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    ipc: host # Chromium needs more shared memory than a container gets by default
+
+volumes:
+  pgdata:

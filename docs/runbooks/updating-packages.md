@@ -58,6 +58,20 @@ app — a feature release is not a reason, because a new version can change how 
    update the table, run `make test`, and look at the pages in light and dark, on a wide
    screen and a phone (`scripts/visual_review`).
 
+## The Docker images
+
+`Dockerfile`, `compose.yaml` and the PostgreSQL service in `.github/workflows/ci.yml` pin their
+base images to an exact build (`name:tag@sha256:…`). To move one forward, look up the new
+digest and replace it everywhere it appears (the PostgreSQL one is in two files):
+```bash
+docker buildx imagetools inspect python:3.13-slim --format '{{json .Manifest.Digest}}'
+docker buildx imagetools inspect postgres:18-alpine --format '{{json .Manifest.Digest}}'
+```
+Then `docker compose build` and `docker compose run --rm tests`. Stay on Python 3.13; a new
+PostgreSQL major version needs a plan for the existing volume (`pg_upgrade` or dump and
+restore), so move it deliberately. After `uv lock --upgrade`, `docker compose up -d --build`
+rebuilds the images with the new packages.
+
 ## The checks' own tools
 
 `.pre-commit-config.yaml` and `.github/workflows/ci.yml` pin their tools to exact commits.

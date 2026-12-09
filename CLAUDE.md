@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-188, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-190, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -148,9 +148,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-352 and get a row in the
+  tests in the same change. New catalogued tests continue at T-357 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-189 …) as a new file
+- Decisions: a new decision takes the next number (D-191 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -179,6 +179,19 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   (check directory.W002). A value must fit its column (PostgreSQL refuses, SQLite doesn't):
   check lengths before saving. backup_db is SQLite only. A browser test that reads the
   database after a click calls helpers.forget_toasts(page) before the click (T-342).
+- Docker and any OS (D-189, D-190): `compose.yaml` (web = Django's own server, db = PostgreSQL in
+  "C" order with the volume, mailpit on web's network so mail stays on localhost — never add a
+  mail host name to the D-175 rule; tests = profile `tools`) is for local development only;
+  settings come from docker.env (each person's copy of docker.env.example; never create, read
+  or edit docker.env, never write a password or key into compose.yaml or the Dockerfile; a new
+  fake value goes in no_secrets ALLOWED_VALUES). Images: locked packages (`uv sync --locked`),
+  user `app`, base images pinned by digest, nothing private (.dockerignore,
+  scripts/check_image.py). Every everyday command exists in the Makefile AND tasks.py under
+  the same name (standard library, no shell; T-354), and `tasks.py test` = scripts/test_all.sh.
+  No Mac-only tool or path in apps/, config/, tasks.py or the Docker files (T-355). No
+  scheduler, web server, real mail, backup or hosting choice is made here: those are the
+  team's (docs/handover.md, "NOT DONE"). When testing with Docker use a project name of your
+  own (`-p timesheet-<something>`), remove what you started, and say what is left.
 - Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).
@@ -186,6 +199,8 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
 
 ## Commands
 - make help                                                # lists the everyday commands below
+- uv run python tasks.py                                   # the same tasks without make or bash (any OS)
+- docker compose up -d --build / docker compose run --rm tests   # the app / the tests in Docker, on PostgreSQL
 - uv run python manage.py runserver                       # http://127.0.0.1:8000 (make run)
 - uv run python manage.py migrate && uv run python manage.py migrate --database=payroll
 - uv run python manage.py seed_demo
