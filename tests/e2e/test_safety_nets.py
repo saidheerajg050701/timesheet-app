@@ -11,7 +11,7 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from apps.timesheets.models import TimeEntry
-from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in
+from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in, new_context
 from tests.e2e.helpers import MONDAY, PORTAL, add_row, cell, forget_toasts, open_cell, week_url
 from tests.factories import TEST_PASSWORD
 
@@ -55,7 +55,7 @@ def fill(page, row, day, start, end):
 def answering(browser, live_server, employee, *answers):
     """A logged-in page whose "Leave without saving?" questions are answered in turn
     ("dismiss" = stay, "accept" = leave); returns (context, page, the questions asked)."""
-    context = browser.new_context(base_url=live_server.url)
+    context = new_context(browser, live_server)
     page = context.new_page()
     queue, asked = list(answers), []
 
@@ -288,3 +288,22 @@ def test_back_on_a_managers_edit_asks_first(e2e_org, browser, live_server):
     assert asked == [LEAVE, LEAVE] and TimeEntry.objects.count() == 0
     assert page.evaluate(MARKED)
     context.close()
+
+
+def test_back_never_shows_a_saved_copy_after_the_login_ended(e2e_org, open_as):
+    """T-358: E2E a page opened as a whole page (typed address, reload) is not kept by the
+    browser: when the login has ended on the server, Back asks the server and lands on the
+    login page instead of showing the saved copy — Project budget with its rates (D-192)."""
+    page = open_as(e2e_org.manager)
+    page.goto(reverse("project_budget"))
+    expect(page.get_by_role("heading", level=1)).to_have_text("Project budget")
+    page.goto(reverse("timesheets"))
+    expect(page.get_by_role("heading", level=1)).to_have_text("My timesheets")
+
+    expire_login()
+    page.go_back()
+    expect(page).to_have_url(login_page_for(reverse("project_budget")))
+    expect(page.get_by_role("button", name="Log in")).to_be_visible()
+    expect(page.locator("#sidebar")).to_have_count(0)
+    page.go_forward()
+    expect(page).to_have_url(login_page_for(reverse("timesheets")))

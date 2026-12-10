@@ -1,6 +1,6 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-356)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-373)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
 **Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b),
@@ -8,12 +8,12 @@ on both databases ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)):
 
 | Database | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| SQLite (the default) | 393 passed, 1 skipped | 45 passed | **98.49 %** |
-| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 393 passed, 1 skipped | 45 passed | **98.47 %** |
+| SQLite (the default) | 409 passed, 1 skipped | 46 passed | **98.59 %** |
+| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 409 passed, 1 skipped | 46 passed | **98.56 %** |
 
-439 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
+456 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
 run shows 1 skipped. Parametrised cases are counted separately. The script fails below 80 %
-coverage. The 351 catalogued tests are the ones with an ID; the rest are small helper checks
+coverage. The 373 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -204,6 +204,7 @@ tests/
     test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions, the missing-test-browser check, browser tests wait for their own message (T-338–T-342)
     test_databases.py     # Refactor R4b: which databases the settings choose, and where PostgreSQL is stricter or freer than SQLite (T-344–T-351)
     test_docker_and_any_os.py # Refactor R4b: Docker files hold nothing private, tasks.py = Makefile = test_all.sh, line endings, the handover's NOT DONE list (T-353–T-356)
+    test_protections.py   # Refactor R4c: every address needs a login, CSRF, security headers, no-store, the error log, and the rules the review found untested (T-357, T-363–T-373)
     test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
@@ -246,8 +247,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-357**, …): its docstring starts with the ID, e.g.
-  `"""T-357: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-374**, …): its docstring starts with the ID, e.g.
+  `"""T-374: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -615,6 +616,23 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-354"></a>T-354 | Tooling | Every make task works without make or a shell | `tasks.py` offers every Makefile task under the same name (plus `demo`, `secret-key`, `docker-start`), with the standard library only and never through a shell; `test` runs the steps of `scripts/test_all.sh` in the same order, the browser check first; `migrate` does both databases; an unknown task lists the tasks and fails (D-190) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
 | <a id="t-355"></a>T-355 | Tooling | Nothing in the main path needs one operating system | `.gitattributes` checks text out with Unix line endings on every system and no project file has Windows ones; the app, settings, task runner and Docker files name no folder of one person's computer and call no macOS-only tool; the bash scripts declare bash (D-190) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
 | <a id="t-356"></a>T-356 | Docs | The handover says how to start and what is not done | `docs/handover.md`: what the app does, start, test, where the rules live (every file it names exists), and under "NOT DONE — your decision" the eight items (production web server and settings, scheduler, SSO, real email, backups, monitoring, hosting, moving real data); the README has the three quick starts, the one command each for start, demo data, tests, stop and reset, and the reminder command for cron, Task Scheduler and a cloud scheduler, with launchd as an optional Mac example (D-189, D-190) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
+| <a id="t-357"></a>T-357 | Tooling | Browser tests wait until a page is ready | Every browser test gets its pages from `conftest.new_context`: a page cannot be clicked before `js/app.js` has marked it ready (first load, every page change, Back / Forward) or while it is leaving; no browser test opens a context of its own and none sleeps (D-191) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-358"></a>T-358 | E2E | Back never shows a saved copy | A page opened as a whole page is not kept by the browser: after the login has ended on the server, Back and Forward ask the server and land on the login page — tried with Project budget (D-192) | `tests/e2e/test_safety_nets.py` | ✅ Pass |
+| <a id="t-359"></a>T-359 | Payroll | Only a real, ended pay period can be finalized | Finalize & export refuses a date that is not the first day of a pay period, a period that has not ended and one before the first period the app has data for: nothing saved, no batch number used, no audit row; a refused Finalize returns to the Payroll list, such a period has no page (404), and the Payroll list does not grow; the real period still finalizes (D-193) | `tests/payroll/integration/test_payroll_register.py` | ✅ Pass |
+| <a id="t-360"></a>T-360 | Payroll | Mark as paid needs a finalized register | Mark as paid for a date without a register is refused in the service with a message; the page and both register downloads answer 404; no audit row (D-193) | `tests/payroll/integration/test_payroll_register.py` | ✅ Pass |
+| <a id="t-361"></a>T-361 | Approvals | Unlock only for a week of the period | Unlock on Approvals with a week that is not a Sunday, or a Sunday outside the period in the address, is refused with a message: no timesheet, no change request, no audit row, no email (D-194) | `tests/timesheets/integration/test_approvals.py` | ✅ Pass |
+| <a id="t-362"></a>T-362 | Timesheets | Services refuse a week that does not start on Sunday | Unlock, save, autosave and a change request each refuse a week that does not start on a Sunday and write nothing (D-194) | `tests/timesheets/integration/test_approvals.py` | ✅ Pass |
+| <a id="t-363"></a>T-363 | Security | Browsers keep no copy of a logged-in page | Every answer to a logged-in person — pages, "not allowed" pages, downloads, pieces of a page, the Admin — carries `Cache-Control: no-store`, for every role; static files keep `no-cache` and need no login (D-192) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-364"></a>T-364 | Operations | A server error is logged without data | With DEBUG off a server error is written to the console with its traceback and the kind of error; never what was sent (a password, a salary) and never the text of a database error (D-195) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-365"></a>T-365 | Security | Every address needs a login | Not logged in, every address of the app and the Admin (the whole URL list, GET and POST) answers with the way to the login page; only the login page, sign-up and static files are open (D-29) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-366"></a>T-366 | Security | Forms need the CSRF token | A form sent without the page's token is refused (403), logged in or not; with the token it is accepted | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-367"></a>T-367 | Security | Security headers on every answer | Every answer carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and `Cross-Origin-Opener-Policy: same-origin` | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-368"></a>T-368 | Team | An employee cannot open the team week page | The read-only team member week page refuses someone who manages nobody, also for their own week (403); their manager opens it (D-85) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-369"></a>T-369 | Approvals | Nobody is their own approver | Someone without a manager is approved — and their approver emails are received — by the other admins, never by themselves (D-11, D-175) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-370"></a>T-370 | Admin | Time entries in the Admin are read-only | The time entries shown inside a timesheet in the Admin cannot be added, changed or deleted, even by an HR admin (D-87) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-371"></a>T-371 | Reports | Someone who manages nobody is alone in their report | Project hours for someone who manages nobody holds that person only, whatever scope or manager is asked for; a manager asking for another manager's group is refused (D-160) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-372"></a>T-372 | Admin | The employee import refuses a big or unreadable file | The employee CSV import refuses a file over 1 MB and one that is not UTF-8, each with a plain message (D-92) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-373"></a>T-373 | Pay | An expired pay import preview imports nothing | Confirming a Pay import whose preview has expired or was altered imports nothing and asks for the file again (D-166) | `tests/site/test_protections.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

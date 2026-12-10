@@ -28,6 +28,11 @@ from apps.payroll.services.register.constants import (
     READY,
     Line,
 )
+from apps.payroll.services.register.periods import (
+    check_period,
+    first_period,
+    period_problem,
+)
 from apps.payroll.services.register.state import (
     Items,
     PeriodState,
@@ -72,6 +77,9 @@ __all__ = [
     "PERIOD_COLUMNS",
     "finalize",
     "mark_paid",
+    "check_period",
+    "first_period",
+    "period_problem",
     "unregistered_periods",
     "build_registers",
 ]

@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-191, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-196, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-190).
+and the guide write it (D-01 … D-195).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -201,3 +201,8 @@ and the guide write it (D-01 … D-190).
 | [D-188](D-188-refactor-r4b-postgresql-support.md) | Refactor R4b – the app runs on PostgreSQL as well as SQLite | Architecture | Refactor R4b – PostgreSQL, Docker, any OS | Accepted |
 | [D-189](D-189-refactor-r4b-docker-for-local-development.md) | Refactor R4b – Docker for local development: the app, PostgreSQL and Mailpit | Tooling | Refactor R4b – PostgreSQL, Docker, any OS | Accepted |
 | [D-190](D-190-refactor-r4b-any-os-task-runner.md) | Refactor R4b – runs on any operating system: tasks.py, line endings, one reminder command | Tooling | Refactor R4b – PostgreSQL, Docker, any OS | Accepted |
+| [D-191](D-191-refactor-r4c-browser-tests-wait-until-a-page-is-ready.md) | Refactor R4c – browser tests wait until a page is ready | Testing | Refactor R4c – pre-handover fixes | Accepted |
+| [D-192](D-192-refactor-r4c-browsers-keep-no-copy-of-a-logged-in-page.md) | Refactor R4c – browsers keep no copy of a logged-in page | Security | Refactor R4c – pre-handover fixes | Accepted |
+| [D-193](D-193-refactor-r4c-payroll-acts-only-on-a-real-pay-period.md) | Refactor R4c – payroll acts only on a real, ended pay period | Payroll | Refactor R4c – pre-handover fixes | Accepted |
+| [D-194](D-194-refactor-r4c-a-week-always-starts-on-sunday.md) | Refactor R4c – a week handed to a service always starts on Sunday | Timesheets | Refactor R4c – pre-handover fixes | Accepted |
+| [D-195](D-195-refactor-r4c-server-errors-are-logged-without-data.md) | Refactor R4c – a server error is logged to the console, without data | Operations | Refactor R4c – pre-handover fixes | Accepted |

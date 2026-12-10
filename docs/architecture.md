@@ -159,11 +159,14 @@ sequenceDiagram
     V-->>B: HTML page (or an HTMX fragment)
 ```
 
-- **Middleware** (`config/settings/base.py`): security, sessions, CSRF, authentication,
-  `LoginRequiredMiddleware` (every page needs a login except those marked
+- **Middleware** (`config/settings/base.py`): security, sessions, common, CSRF,
+  `NoNulCharactersMiddleware` ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)), authentication, `NoStoreMiddleware` (every answer to a
+  logged-in person says "do not store", [D-192](decisions/D-192-refactor-r4c-browsers-keep-no-copy-of-a-logged-in-page.md)), `LoginRequiredMiddleware` (every page needs a login except those marked
   `@login_not_required`: login and sign-up), messages, `PasswordChangeRequiredMiddleware`
   (after an HR password reset, [D-91](decisions/D-091-password-reset-by-hr.md)), clickjacking, and django-axes last (5 wrong
   passwords lock the account for 15 minutes).
+- **Error log:** a server error is written to the console with its traceback and no data,
+  DEBUG on or off (`apps/directory/logs.py`, [D-195](decisions/D-195-refactor-r4c-server-errors-are-logged-without-data.md)).
 - **HTMX** sends small requests for the grid (an empty row, a row action, the live day summary,
   the project search list); the server returns HTML fragments, never JSON for pages.
 - **Static files** are served by `config/urls.py` also with `DEBUG` off (fine for one machine,

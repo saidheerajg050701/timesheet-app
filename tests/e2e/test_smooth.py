@@ -8,7 +8,7 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from apps.timesheets.models import TimeEntry, Timesheet
-from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in
+from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in, new_context
 from tests.e2e.helpers import (
     MONDAY,
     PORTAL,
@@ -238,7 +238,7 @@ def test_unsaved_changes_on_a_page_that_does_not_save_itself(e2e_org, browser, l
     """T-321: E2E a manager's edit of an employee's week never saves itself; leaving it by a
     link inside the app with changes typed asks first — staying keeps the page and what was
     typed, leaving discards it — and nothing is saved either way (D-179, D-181)."""
-    context = browser.new_context(base_url=live_server.url)
+    context = new_context(browser, live_server)
     page = context.new_page()
     answers = iter(["dismiss", "accept"])
     asked = []

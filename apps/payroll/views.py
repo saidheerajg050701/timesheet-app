@@ -25,6 +25,7 @@ from apps.payroll.services.register import (
     file_stem,
     finalize,
     mark_paid,
+    period_problem,
     period_state,
     preview,
     register_csv,
@@ -34,7 +35,6 @@ from apps.payroll.services.register import (
 from apps.timesheets.services.calendar import (
     current_period,
     period_end_for,
-    period_ended,
     period_start_for,
 )
 from apps.timesheets.services.pending import pending_by_manager
@@ -129,8 +129,9 @@ def payroll_period(request, period):
     if period_start_for(period) != period:
         return redirect("payroll_period", period=period_start_for(period))
     now = timezone.now()
-    if not period_ended(period, now):
-        raise Http404("This pay period hasn't ended yet.")
+    problem = period_problem(period, now)  # not ended, or before the app's first period (D-193)
+    if problem:
+        raise Http404(problem)
     view = preview(period, now)
     rows, totals = table(view.lines)
     # No hours while OPEN (D-142) — except periods exported before registers existed, whose
@@ -154,10 +155,13 @@ def payroll_period(request, period):
 @payroll_required
 def payroll_finalize(request, period):
     """Finalize & export: save the register and export it as one batch (D-135)."""
+    now = timezone.now()
     try:
-        register = finalize(period, actor=request.user.employee, now=timezone.now())
+        register = finalize(period, actor=request.user.employee, now=now)
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
+        if period_problem(period, now):  # not a pay period to act on: no page of its own (D-193)
+            return redirect("payroll")
     else:
         messages.success(
             request, f"Register finalized and exported as batch {register.export_batch}."

@@ -32,7 +32,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-190).
+[decisions](decisions/README.md) (D-01 … D-195).
 
 ## Start it
 
@@ -60,14 +60,14 @@ or, without Docker, `make test` (= `bash scripts/test_all.sh` = `uv run python t
 on SQLite. Either runs, in order: Ruff, "no forgotten migration", Django's system check, the
 unit and integration tests with coverage, and the browser tests (Playwright, Chromium).
 
-- **439 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
+- **456 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
   on **SQLite and PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)).
 - **GitHub Actions** runs the same script on both databases on every push and pull request,
   plus the pre-commit checks, a secrets scan of the history, a vulnerability check of the
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-356).
+  catalogue of every rule's test (T-01 … T-373).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,

@@ -18,6 +18,7 @@ from apps.timesheets.services import approvals
 from apps.timesheets.services.calendar import (
     NOT_STARTED,
     OUTSIDE_EMPLOYMENT,
+    check_week_start,
     company_tz,
     week_start_for,
     week_state,
@@ -51,6 +52,7 @@ def save_week(employee, week_start, entries, *, now, submit=False, autosave=Fals
     messages if the entries break a rule. Nothing is written in either case. `autosave` only
     marks the audit row of a reopened week (D-181); autosave_week is its one caller.
     """
+    check_week_start(week_start)
     state = week_state(employee, week_start, load_sheet(employee, week_start), now)
     if not state.editable:
         label = STATUS_LABELS[state.status].lower()
@@ -119,6 +121,7 @@ def autosave_week(employee, week_start, entries, *, now):
     and can never submit. Nothing is written when the entries equal what is saved, or when
     the week has no timesheet yet and nothing was entered (the week stays "Not started").
     """
+    check_week_start(week_start)
     sheet = load_sheet(employee, week_start)
     state = week_state(employee, week_start, sheet, now)
     if not state.editable:

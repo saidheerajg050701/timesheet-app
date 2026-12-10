@@ -12,7 +12,7 @@
 | `uv: command not found` | `brew install uv`, then open a new Terminal |
 | `notifications.E001` at start ("EMAIL_HOST … is not this Mac") | Email may go only to this Mac: set `EMAIL_HOST=localhost` (Mailpit) or `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` in `.env`. More: [email testing](email-testing.md#if-something-is-wrong) |
 | Wrong Python version | `uv python install 3.13`, then `uv sync` |
-| A plain "Something went wrong" page | `DJANGO_DEBUG=False` hides details on purpose ([D-96](../decisions/D-096-debug-off-for-daily-use.md)). Read the Terminal running `runserver`, or set `DJANGO_DEBUG=True` in `.env` while investigating |
+| A plain "Something went wrong" page | `DJANGO_DEBUG=False` hides details on purpose ([D-96](../decisions/D-096-debug-off-for-daily-use.md)). The error and its traceback are in the Terminal running `runserver` (in Docker: `docker compose logs web`) — without any data that was sent ([D-195](../decisions/D-195-refactor-r4c-server-errors-are-logged-without-data.md)); `DJANGO_DEBUG=True` shows more while investigating, never on a server |
 | A page looks wrong right after an update | Reload it once with ⌘⇧R |
 | Terminal shows `dquote>` or `quote>` | A pasted command was split. Press Control + C and copy it again |
 

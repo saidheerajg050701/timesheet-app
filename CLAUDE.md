@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-190, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-195, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -148,9 +148,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-357 and get a row in the
+  tests in the same change. New catalogued tests continue at T-374 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-191 …) as a new file
+- Decisions: a new decision takes the next number (D-196 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -192,6 +192,22 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   scheduler, web server, real mail, backup or hosting choice is made here: those are the
   team's (docs/handover.md, "NOT DONE"). When testing with Docker use a project name of your
   own (`-p timesheet-<something>`), remove what you started, and say what is left.
+- Dates from a request, saved copies, the error log, browser tests (Refactor R4c, D-191–D-195):
+  a pay period that payroll acts on is checked only by apps/payroll/services/register/periods.py
+  (`check_period` / `period_problem`: a real period start, ended, not before `first_period`) —
+  first in every action that takes a period; a week handed to a service is checked by
+  `calendar.check_week_start` (Sunday) first, and a date read from a form is never trusted
+  to be a week or a period. Every answer to a logged-in person carries `Cache-Control:
+  no-store` (apps/directory/middleware.py NoStoreMiddleware; static files excepted): never
+  mark a logged-in page cacheable. Server errors go to the console through
+  apps/directory/logs.py (traceback and kind of error only): never log form data, a password,
+  an amount or the text of a database error. js/app.js marks a ready page with
+  `data-ts-ready` on `<html>` (set after `startPage()`, taken away while a boosted request is
+  on its way): keep it true in every new way a page can start or stay. Browser tests get
+  their pages only from `tests/e2e/conftest.new_context` (clicks wait for that mark; no
+  `browser.new_context` in a test, no sleeps; T-357); a step that is not a click uses
+  `page_ready(page)`. A new page is covered by T-365 (login needed) and T-363 (no-store)
+  without being listed.
 - Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).

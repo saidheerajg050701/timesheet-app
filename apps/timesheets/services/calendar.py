@@ -13,6 +13,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 
 from apps.timesheets.models import Timesheet
 
@@ -25,6 +26,16 @@ WORKING_WEEKDAYS = range(0, 5)  # Monday–Friday (D-19, D-114)
 def week_start_for(d: date) -> date:
     """Sunday of the Sunday→Saturday week containing d (D-111)."""
     return d - timedelta(days=(d.weekday() - WEEK_START_WEEKDAY) % 7)
+
+
+def check_week_start(week_start: date) -> None:
+    """Raise ValidationError unless `week_start` is a Sunday, the first day of a week (D-111).
+    Every service that is handed a week checks it here first: the pages always send a Sunday,
+    but a request can be written by hand (Refactor R4c, D-194)."""
+    if week_start_for(week_start) != week_start:
+        raise ValidationError(
+            f"{week_start:%a %b %-d, %Y} is not the first day of a week; weeks start on Sunday."
+        )
 
 
 def deadline_for(week_start: date, tz) -> datetime:

@@ -115,6 +115,8 @@ def approval_detail(request, period, employee_code):
                 return redirect(_list_url(period))
             if action == "unlock":
                 week = date.fromisoformat(request.POST.get("week", ""))
+                if week not in (period, period + timedelta(weeks=1)):  # D-194
+                    raise ValidationError("That week is not part of this pay period.")
                 unlock_from_approvals(me, employee, week, now=now)
                 messages.success(
                     request, f"Week of {week:%b %-d} unlocked for {employee.first_name}."

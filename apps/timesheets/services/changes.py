@@ -16,6 +16,7 @@ from apps.directory.services.permissions import can_approve
 from apps.timesheets.models import ChangeRequest, Timesheet
 from apps.timesheets.services import approvals
 from apps.timesheets.services.calendar import (
+    check_week_start,
     company_tz,
     deadline_for,
     pay_period_for,
@@ -53,6 +54,7 @@ def raise_request(employee, week_start, reason, *, now):
         raise ValidationError("Explain what needs to change.")
     if len(reason) > MAX_REASON:
         raise ValidationError(f"Keep the reason under {MAX_REASON} characters.")
+    check_week_start(week_start)
     sheet = load_sheet(employee, week_start)
     state = week_state(employee, week_start, sheet, now)
     if not can_request_change(state, now):
@@ -247,6 +249,7 @@ def unlock_from_approvals(manager, employee, week_start, *, now):
     """
     if not can_approve(manager, employee):
         raise PermissionDenied("Only the employee's approver can unlock this week.")
+    check_week_start(week_start)  # a Sunday: never a "week" that starts mid-week (D-194)
     sheet = load_sheet(employee, week_start)
     if week_state(employee, week_start, sheet, now).status != Timesheet.Status.LOCKED:
         raise ValidationError("Only a locked week can be unlocked here.")

@@ -20,6 +20,7 @@ from apps.payroll.services.register.constants import (
     READY,
     Line,
 )
+from apps.payroll.services.register.periods import first_period
 from apps.timesheets.models import ChangeRequest, PeriodApproval, Timesheet
 from apps.timesheets.services.approvals import must_be_approved
 from apps.timesheets.services.calendar import (
@@ -188,13 +189,7 @@ def period_state(period_start, now, closed=None):
 def ended_periods(now):
     """Every ended pay period from the oldest one payroll knows about, newest first."""
     last = current_period(now) - PERIOD
-    known = [
-        *PayrollWeek.objects.values_list("period_start", flat=True),
-        *PayrollAdjustment.objects.values_list("period_start", flat=True),
-        *PayrollRegister.objects.values_list("period_start", flat=True),
-        *PeriodApproval.objects.values_list("period_start", flat=True),
-    ]
-    first = min([p for p in known if p <= last], default=last)
+    first = first_period(now)
     periods = []
     while last >= first:
         periods.append(last)

@@ -72,3 +72,21 @@ uv run python manage.py build_registers
 It builds a finalized (or paid) register for every period that was already exported, from
 exactly what was exported; periods that already have a register are skipped
 ([D-137](../decisions/D-137-earlier-data-sync-seed.md)).
+
+## A register for a date that is not a pay period
+
+Since Refactor R4c ([D-193](../decisions/D-193-refactor-r4c-payroll-acts-only-on-a-real-pay-period.md)) payroll can act only on a real, ended pay period the app
+has data for. Before that, an address typed by hand could finalize a made-up period. This
+read-only command lists such a register, should a copy have one (it changes nothing):
+```bash
+uv run python manage.py shell -c "
+from apps.payroll.models import PayrollRegister
+from apps.timesheets.services.calendar import period_start_for
+odd = [r for r in PayrollRegister.objects.order_by('period_start')
+       if period_start_for(r.period_start) != r.period_start
+       or (r.required_count == 0 and not r.lines.exists())]
+print('Nothing unusual.' if not odd else [(str(r.period_start), r.export_batch, r.status) for r in odd])"
+```
+"Nothing unusual." is the expected answer. If it lists a register, nothing is wrong with
+anyone's pay — it is an empty register that cannot be deleted in the app; ask a developer
+before touching the database.

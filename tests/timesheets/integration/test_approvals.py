@@ -3,6 +3,7 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
@@ -10,11 +11,14 @@ from apps.directory.models import Employee
 from apps.timesheets.models import ChangeRequest, PeriodApproval, Timesheet
 from apps.timesheets.services.approvals import period_rows
 from apps.timesheets.services.calendar import (
+    check_week_start,
     current_period,
     default_period,
     period_start_for,
     recent_periods,
 )
+from apps.timesheets.services.changes import raise_request, unlock_from_approvals
+from apps.timesheets.services.weeks import autosave_week, save_week
 from tests.factories import EmployeeFactory, TimeEntryFactory
 from tests.forms import form, work
 
@@ -385,3 +389,40 @@ def test_inactive_employee_listed_only_with_timesheets(org, make_week, login_as)
     make_week(left, WEEK1)
     html = login_as(org.manager).get(reverse("approvals")).content.decode()
     assert 'data-employee="GONE1"' not in html and 'data-employee="GONE2"' in html
+
+
+def test_unlock_refuses_a_week_that_is_not_a_week_of_the_period(org, make_week, login_as, mail_on):
+    """T-361: Unlock on Approvals with a "week" that is not a Sunday, or a Sunday outside the
+    period in the address, is refused with a message: no timesheet, no change request, no
+    audit row and no email (D-194)."""
+    make_week(org.dev1, WEEK1)
+    client = login_as(org.manager)
+    wednesday, another_period = WEEK2 + timedelta(days=3), WEEK2 + timedelta(weeks=2)
+    for week, words in (
+        (wednesday, "not part of this pay period"),
+        (another_period, "not part of this pay period"),
+    ):
+        answer = post(client, org.dev1, "unlock", week=week.isoformat())
+        assert answer.status_code == 302 and answer.url == detail_url(org.dev1)
+        assert words in client.get(detail_url(org.dev1)).content.decode()
+    assert post(client, org.dev1, "unlock", week="soon").status_code == 404
+    assert Timesheet.objects.count() == 1 and not ChangeRequest.objects.exists()
+    assert not AuditLog.objects.filter(action="UNLOCK").exists() and not mail_on
+
+
+def test_services_refuse_a_week_that_does_not_start_on_sunday(org, make_week):
+    """T-362: every service that is handed a week refuses one that does not start on a Sunday —
+    unlock, save / autosave and a change request — and writes nothing (D-194)."""
+    wednesday = WEEK2 + timedelta(days=3)
+    sunday = "weeks start on Sunday"
+    with pytest.raises(ValidationError, match=sunday):
+        unlock_from_approvals(org.manager, org.dev1, wednesday, now=NOW)
+    with pytest.raises(ValidationError, match=sunday):
+        save_week(org.dev1, wednesday, [], now=NOW)
+    with pytest.raises(ValidationError, match=sunday):
+        autosave_week(org.dev1, wednesday, [], now=NOW)
+    with pytest.raises(ValidationError, match=sunday):
+        raise_request(org.dev1, wednesday, "Please reopen", now=NOW)
+    check_week_start(WEEK2)  # a Sunday passes
+    assert not Timesheet.objects.exists() and not ChangeRequest.objects.exists()
+    assert not AuditLog.objects.exists()

@@ -107,13 +107,57 @@ def make_week(e2e_org):
     return make
 
 
+# A page is ready when its scripts have run: js/app.js then marks <html data-ts-ready> (first
+# load, every page change without a reload, Back / Forward; D-191). Until then the test browser
+# cannot click anything: a click made before the scripts arrive would be an ordinary link or
+# a button that does nothing yet, which is how T-323 and T-149 failed at random on a slow
+# machine. Pages that don't load app.js (the Django Admin) are ready when they are loaded.
+WAIT_UNTIL_READY = """
+(() => {
+  const gate = () => {
+    if (!document.documentElement) return false;
+    if (document.getElementById("e2e-ready-gate")) return true;
+    const style = document.createElement("style");
+    style.id = "e2e-ready-gate";
+    style.textContent = "html:not([data-ts-ready]) body { pointer-events: none !important; }";
+    document.documentElement.appendChild(style);
+    return true;
+  };
+  if (!gate()) {  // this runs before the page has its <html>: add the rule the moment it has
+    const watch = new MutationObserver(() => { if (gate()) watch.disconnect(); });
+    watch.observe(document, { childList: true });
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    gate();
+    if (!document.querySelector('script[src*="js/app.js"]')) {
+      document.documentElement.setAttribute("data-ts-ready", "");
+    }
+  });
+})();
+"""
+
+
+def new_context(browser, live_server, **options):
+    """Every browser test gets its pages from here (T-357): a context whose pages can only be
+    clicked once they are ready."""
+    context = browser.new_context(base_url=live_server.url, **options)
+    context.add_init_script(WAIT_UNTIL_READY)
+    return context
+
+
+def page_ready(page):
+    """Wait until the page on screen is ready (no sleep): for a step that is not a click, such
+    as a key press or reading the page straight after it changed."""
+    expect(page.locator("html[data-ts-ready]")).to_have_count(1)
+
+
 @pytest.fixture
 def open_as(browser, live_server):
     """A logged-in page for an employee, each in its own browser context (own cookies)."""
     contexts = []
 
     def _open(employee, password=TEST_PASSWORD):
-        context = browser.new_context(base_url=live_server.url, accept_downloads=True)
+        context = new_context(browser, live_server, accept_downloads=True)
         contexts.append(context)
         page = context.new_page()
         page.on("dialog", lambda dialog: dialog.accept())  # "Submit this week?" etc.
@@ -128,7 +172,7 @@ def open_as(browser, live_server):
 
 @pytest.fixture
 def anonymous(browser, live_server):
-    context = browser.new_context(base_url=live_server.url)
+    context = new_context(browser, live_server)
     page = context.new_page()
     page.on("dialog", lambda dialog: dialog.accept())
     yield page
@@ -141,3 +185,4 @@ def log_in(page, email, password):
     page.get_by_label("Password").fill(password)
     page.get_by_role("button", name="Log in").click()
     page.wait_for_load_state()
+    page_ready(page)

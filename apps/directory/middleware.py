@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.cache import patch_cache_control
 
 
 class PasswordChangeRequiredMiddleware:
@@ -23,6 +24,28 @@ class PasswordChangeRequiredMiddleware:
         return request.path in (reverse("profile"), reverse("logout")) or request.path.startswith(
             settings.STATIC_URL
         )
+
+
+class NoStoreMiddleware:
+    """Every answer to a logged-in person says "do not store" (Cache-Control: no-store), pages
+    and downloads alike (Refactor R4c, D-192).
+
+    Without it a browser may keep a copy of a page and show it again on Back after the login
+    has ended on the server, without asking the server — timesheets, registers, Project budget
+    with its rates. The Django Admin already said so by itself. Static files (CSS, JavaScript,
+    the font) hold nothing private and keep their own caching (D-131)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path.startswith("/" + settings.STATIC_URL.lstrip("/")):
+            return response
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            patch_cache_control(response, no_store=True)
+        return response
 
 
 class NoNulCharactersMiddleware:

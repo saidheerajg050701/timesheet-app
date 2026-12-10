@@ -14,6 +14,7 @@ from apps.payroll.models import (
 from apps.payroll.services.export import next_batch
 from apps.payroll.services.locks import one_writer
 from apps.payroll.services.register.constants import READY
+from apps.payroll.services.register.periods import check_period
 from apps.payroll.services.register.state import (
     build_lines,
     period_items,
@@ -34,6 +35,7 @@ def finalize(period_start, *, actor=None, system_actor="", now):
     """Finalize & export (D-135): only when READY. In one payroll transaction the lines are
     saved, and every week record and adjustment they pay becomes EXPORTED in one new batch.
     Returns the register."""
+    check_period(period_start, now)  # a real, ended pay period the app has data for (D-193)
     state = period_state(period_start, now)
     if state.finalized:
         raise ValidationError("This pay period's register is already finalized.")
@@ -97,7 +99,9 @@ def mark_paid(period_start, *, actor=None, system_actor="", at):
     Returns (week records, adjustments) paid now, or None if it was already paid."""
     with transaction.atomic(using="payroll"):
         one_writer()
-        register = PayrollRegister.objects.get(period_start=period_start)
+        register = PayrollRegister.objects.filter(period_start=period_start).first()
+        if register is None:  # a date typed by hand (D-193)
+            raise ValidationError("This pay period has no finalized register to mark as paid.")
         if register.status == PayrollRegister.Status.PAID:
             return None
         weeks = list(

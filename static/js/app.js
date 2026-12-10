@@ -26,8 +26,16 @@
     try { start(); } catch (error) { window.console && console.error(error); }
   };
   function leavePage() {
+    root.removeAttribute("data-ts-ready"); // Back / Forward too
     document.dispatchEvent(new CustomEvent("ts:pageleave")); // e.g. charts are destroyed
   }
+  // "This page's scripts have run" (D-191): a mark on <html> that nothing shows and no style
+  // uses. It is set when a page has been started (first load, every swap, Back / Forward) and
+  // taken away while the next page is on its way in. The browser tests wait for it before they
+  // click, so a test never acts on a page whose scripts have not arrived yet.
+  function pageReady() { root.setAttribute("data-ts-ready", ""); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", pageReady);
+  else pageReady();
 
   // ---- Theme: System / Light / Dark, remembered per browser ---------------------------
   var systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -146,7 +154,9 @@
   }
 
   document.addEventListener("htmx:beforeRequest", function (event) {
-    if (event.detail.boosted) closePhoneMenu();
+    if (!event.detail.boosted) return;
+    closePhoneMenu();
+    root.removeAttribute("data-ts-ready"); // on its way to another page (D-191)
   });
 
   document.addEventListener("htmx:beforeSwap", function (event) {
@@ -166,7 +176,10 @@
       if (TS.loginExpired(xhr.responseURL)) TS.leaving = true; // the login page, with ?next=
       if (xhr.status < 400 && xhr.responseURL) window.location.assign(xhr.responseURL);
       else if (detail.requestConfig.verb === "get") window.location.assign(detail.pathInfo.finalRequestPath);
-      else TS.toast("Something went wrong on the server. Reload the page to see what was saved.");
+      else {
+        TS.toast("Something went wrong on the server. Reload the page to see what was saved.");
+        pageReady(); // this page stays
+      }
       return;
     }
     detail.shouldSwap = true; // also "not allowed" and "not found": they are app pages
@@ -240,10 +253,16 @@
     arrive(fresh);
     startPage();
     announce();
+    pageReady();
   });
 
   document.addEventListener("htmx:sendError", function (event) {
-    if (event.detail.boosted) TS.toast("No answer from the server. Check your connection and try again.");
+    if (!event.detail.boosted) return;
+    TS.toast("No answer from the server. Check your connection and try again.");
+    pageReady(); // this page stays
+  });
+  ["htmx:sendAbort", "htmx:timeout"].forEach(function (name) {
+    document.addEventListener(name, function (event) { if (event.detail.boosted) pageReady(); });
   });
 
   // Back / Forward: HTMX asks the server for that page again and replaces the app shell.
@@ -264,5 +283,6 @@
     if (!document.getElementById("main")) return;
     startPage();
     announce();
+    pageReady();
   });
 })();

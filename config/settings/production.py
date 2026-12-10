@@ -28,9 +28,12 @@ CSRF_COOKIE_SECURE = True
 EMAIL_LOCAL_ONLY = False
 
 # Log to standard output, where a hosting service collects it. Never log pay (D-167).
+# base.py already writes every server error to the console with its traceback and no data
+# (D-195). Here the app's other messages (INFO and up) follow, in the same form.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "formatters": {"traceback": {"()": "apps.directory.logs.TracebackFormatter"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "traceback"}},
     "root": {"handlers": ["console"], "level": "INFO"},
 }

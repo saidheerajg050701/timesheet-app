@@ -82,6 +82,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "apps.directory.middleware.NoNulCharactersMiddleware",  # PostgreSQL can't store NUL (D-188)
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.directory.middleware.NoStoreMiddleware",  # browsers keep no copy of a page (D-192)
     # Login required everywhere except views marked @login_not_required (login, sign-up).
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -164,3 +165,19 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# A server error is written to the console with its traceback, DEBUG on or off — never the form
+# that was sent, so no password and no pay (apps/directory/logs.py, D-195).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"traceback": {"()": "apps.directory.logs.TracebackFormatter"}},
+    "handlers": {
+        "errors": {"class": "logging.StreamHandler", "formatter": "traceback", "level": "ERROR"},
+    },
+    "loggers": {
+        "django.request": {"handlers": ["errors"]},
+        "django.security": {"handlers": ["errors"]},
+        "apps": {"handlers": ["errors"]},
+    },
+}

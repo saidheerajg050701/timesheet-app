@@ -21,7 +21,7 @@ from apps.payroll.models import (
     PayrollWeek,
 )
 from apps.payroll.services.adjustments import carry_period
-from apps.payroll.services.export import CSV_COLUMNS, export_period
+from apps.payroll.services.export import CSV_COLUMNS, export_period, next_batch
 from apps.payroll.services.export import mark_paid as pay_batch
 from apps.payroll.services.register import (
     OPEN,
@@ -29,8 +29,10 @@ from apps.payroll.services.register import (
     REGISTER_COLUMNS,
     build_registers,
     finalize,
+    first_period,
     mark_paid,
     period_items,
+    period_problem,
     period_state,
     preview,
     table,
@@ -539,3 +541,56 @@ def test_sync_payroll_builds_missing_registers(org, company, login_as):
     syncs = AuditLog.objects.filter(action="SYNC").order_by("pk")
     assert [s.after["registers"] for s in syncs] == [1, 0]
     assert PayrollRegister.objects.get().export_batch == "EXP-0001"
+
+
+def test_only_a_real_ended_pay_period_can_be_finalized(org, company, login_as):
+    """T-359: Finalize & export refuses a date that is not the first day of a pay period, a
+    period that has not ended and one before the first period the app has data for — nothing is
+    saved, no batch number is used, no audit row; the real period still finalizes (D-193)."""
+    company.approve(org.dev1)
+    company.rest()
+    batch = next_batch()
+    refused = (
+        (date(2026, 9, 30), "not the first day of a pay period"),  # a Wednesday of PERIOD
+        (date(2015, 3, 4), "not the first day of a pay period"),
+        (NEXT, "hasn't ended yet"),
+        (EARLIER, "before the first one the app has any data for"),
+        (date(2015, 3, 1), "before the first one the app has any data for"),
+    )
+    for day, words in refused:
+        assert period_problem(day, NOW) and words in period_problem(day, NOW)
+        with pytest.raises(ValidationError, match=words):
+            finalize(day, system_actor="test", now=NOW)
+    assert not PayrollRegister.objects.exists() and not AuditLog.objects.filter(action="EXPORT")
+    assert next_batch() == batch
+    assert first_period(NOW) == PERIOD and period_problem(PERIOD, NOW) is None
+
+    client = login_as(org.payroll)
+    answer = client.post(reverse("payroll_finalize", args=[date(2015, 3, 4)]), follow=True)
+    assert answer.redirect_chain[-1][0] == reverse("payroll")  # no page of its own
+    assert "not the first day of a pay period" in answer.content.decode()
+    answer = client.post(reverse("payroll_finalize", args=[date(2026, 9, 30)]), follow=True)
+    assert answer.redirect_chain[-1][0] == reverse("payroll")
+    assert client.get(reverse("payroll_period", args=[EARLIER])).status_code == 404
+    assert client.get(reverse("payroll_period", args=[date(2015, 3, 1)])).status_code == 404
+    assert not PayrollRegister.objects.exists()
+    assert len(client.get(reverse("payroll")).content.decode().split('data-period="')) == 2
+
+    finalize(PERIOD, system_actor="test", now=NOW)
+    assert PayrollRegister.objects.get().period_start == PERIOD
+
+
+def test_mark_as_paid_needs_a_finalized_register(org, company, login_as):
+    """T-360: Mark as paid for a date without a register is refused in the service (a message,
+    not a crash) and answers 404 on the page; register downloads for it are 404 too (D-193)."""
+    company.approve(org.dev1)
+    company.rest()
+    for day in (PERIOD, date(2015, 3, 4)):
+        with pytest.raises(ValidationError, match="no finalized register"):
+            mark_paid(day, system_actor="test", at=NOW)
+    client = login_as(org.payroll)
+    for name in ("payroll_register_paid", "payroll_register_csv", "payroll_detail_csv"):
+        url = reverse(name, args=[date(2015, 3, 4)])
+        answer = client.post(url) if name.endswith("paid") else client.get(url)
+        assert answer.status_code == 404
+    assert not AuditLog.objects.filter(action="PAY").exists()

@@ -7,6 +7,7 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
+| 4.10 | [Refactor R4c – Pre-handover fixes (Part A)](#410--refactor-r4c--pre-handover-fixes-part-a) | commit pending | 2026-12-10 |
 | 4.9 | [Refactor R4b – Docker, any OS, handover (Part B)](#49--refactor-r4b--docker-any-os-handover-part-b) | `58557d8` | 2026-12-09 |
 | 4.8 | [Refactor R4b – PostgreSQL support (Part A)](#48--refactor-r4b--postgresql-support-part-a) | `e3d3884` | 2026-12-09 |
 | 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | `68d2cef` | 2026-12-08 |
@@ -34,6 +35,38 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.10 – Refactor R4c – Pre-handover fixes (Part A)
+
+Six findings of the final readiness review of `19fe1e5`, fixed
+([D-191](docs/decisions/D-191-refactor-r4c-browser-tests-wait-until-a-page-is-ready.md) …
+[D-195](docs/decisions/D-195-refactor-r4c-server-errors-are-logged-without-data.md), T-357 … T-373). No migration.
+Nothing about permissions, numbers, pages, downloads or emails changed.
+- **Browser tests no longer fail at random.** Cause, proven with slowed downloads: a test
+  clicked before the page's scripts had arrived (a sidebar link was then an ordinary link, a
+  grid cell opened nothing), or clicked on the page that was leaving. `js/app.js` now marks a
+  ready page (`data-ts-ready`, invisible), and the test browser cannot click before that —
+  for every test at once, without sleeps. Proof: with slowed downloads T-323 and T-149 failed
+  every time before and the whole browser suite passes after; 5 full browser runs in Docker
+  on PostgreSQL and 3 on SQLite, all green.
+- **Browsers keep no copy of a logged-in page:** `Cache-Control: no-store` on every answer to
+  a logged-in person (pages, downloads, pieces of a page); static files unchanged. After the
+  login has ended on the server, Back shows the login page, not a saved Project budget.
+- **Payroll acts only on a real pay period:** Finalize & export refuses a date that is not
+  the first day of a pay period, a period that has not ended, and one before the first period
+  the app has data for; such a period has no page. Mark as paid without a register answers
+  with a message. `docs/runbooks/payroll-run.md` has a read-only command that lists a
+  register saved for such a date before this change.
+- **A week always starts on Sunday:** unlock, save, autosave and change request refuse any
+  other date in the service; Unlock on Approvals also refuses a week outside its period.
+- **Tests for the rules that had none:** login needed for every address (walks the URL list),
+  CSRF, the security headers, the team week page, own approver, time entries in the Admin,
+  the "manages nobody" report, the import's 1 MB limit, an expired pay import preview.
+  Checked by removing each rule in a scratch copy: every one is now noticed by a test.
+- **Errors are logged:** a server error goes to the console with its traceback, DEBUG on or
+  off — never the form that was sent, nor the text of a database error.
+- **Tests:** 456 (409 + 46 browser on each database, 1 skipped on each); coverage 98.59 % on
+  SQLite and 98.56 % on PostgreSQL (before: 98.49 % / 98.47 %).
 
 ## 4.9 – Refactor R4b – Docker, any OS, handover (Part B)
 
