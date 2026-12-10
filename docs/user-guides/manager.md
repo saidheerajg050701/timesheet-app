@@ -103,7 +103,7 @@ Hours. Managers also get:
   and a note such as "Hours not approved yet" or "On leave".
 
 Excel and CSV downloads are written to the audit log. A shared link with an option you don't
-have simply shows your default report.
+have simply shows your default report (someone who manages nobody is told the page is not allowed instead).
 
 ## Reports → Project budget
 

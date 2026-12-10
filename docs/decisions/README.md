@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-196, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-197, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-195).
+and the guide write it (D-01 … D-196).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -206,3 +206,4 @@ and the guide write it (D-01 … D-195).
 | [D-193](D-193-refactor-r4c-payroll-acts-only-on-a-real-pay-period.md) | Refactor R4c – payroll acts only on a real, ended pay period | Payroll | Refactor R4c – pre-handover fixes | Accepted |
 | [D-194](D-194-refactor-r4c-a-week-always-starts-on-sunday.md) | Refactor R4c – a week handed to a service always starts on Sunday | Timesheets | Refactor R4c – pre-handover fixes | Accepted |
 | [D-195](D-195-refactor-r4c-server-errors-are-logged-without-data.md) | Refactor R4c – a server error is logged to the console, without data | Operations | Refactor R4c – pre-handover fixes | Accepted |
+| [D-196](D-196-refactor-r4c-first-day-in-docker.md) | Refactor R4c – the first day in Docker says what to do | Tooling | Refactor R4c – pre-handover fixes | Accepted |

@@ -1,6 +1,6 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-373)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-374)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
 **Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b),
@@ -8,12 +8,12 @@ on both databases ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)):
 
 | Database | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| SQLite (the default) | 409 passed, 1 skipped | 46 passed | **98.59 %** |
-| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 409 passed, 1 skipped | 46 passed | **98.56 %** |
+| SQLite (the default) | 410 passed, 1 skipped | 46 passed | **98.59 %** |
+| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 410 passed, 1 skipped | 46 passed | **98.56 %** |
 
-456 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
+457 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
 run shows 1 skipped. Parametrised cases are counted separately. The script fails below 80 %
-coverage. The 373 catalogued tests are the ones with an ID; the rest are small helper checks
+coverage. The 374 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -108,7 +108,7 @@ make audit        # known vulnerabilities in the locked package versions (pip-au
 | **Unit tests** | Single functions: deadline maths, hour splitting, permissions, sign-up rules | pytest, time-machine | Milliseconds each |
 | **Integration tests** | Views + database together: submit a week, approve a period, payroll record appears | pytest-django, Django test client, factory_boy | Fast |
 | **End-to-end (E2E) tests** | A real browser clicks through the app like a user | Playwright for Python | Slower (run before committing) |
-| **Manual acceptance tests** | You click through the checklist in D.1 | Your browser + demo logins | — |
+| **Manual acceptance tests** | You click through the checklist in [build guide D.1](BUILD_GUIDE.md) | Your browser + demo logins | — |
 
 ## Test databases are separate
 
@@ -197,13 +197,13 @@ tests/
   site/                    # whole-site checks (D-173)
     test_first_run_checks.py # example secret key and demo password refused, doctor.sh parses (T-225, T-226)
     test_hardening.py     # DEBUG off: static files, friendly 404/500 (T-156)
-    test_layout.py        # menus, header, placeholder pages, profile (FR-4, D-30)
+    test_layout.py        # menus, header, profile (FR-4, D-30)
     test_ui_theme.py      # theme stylesheet, one status badge component, WCAG AA contrast (T-157–T-159)
     test_email_setup.py   # the launchd schedule, .env.example email settings, Makefile (T-294)
     test_design_system.py # Change 14: sidebar per role, style guide, tokens and dark contrast, vendored font and icons, toasts, one page width, filter bar, Admin / 500 / emails (T-296–T-300, T-308–T-310)
     test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions, the missing-test-browser check, browser tests wait for their own message (T-338–T-342)
     test_databases.py     # Refactor R4b: which databases the settings choose, and where PostgreSQL is stricter or freer than SQLite (T-344–T-351)
-    test_docker_and_any_os.py # Refactor R4b: Docker files hold nothing private, tasks.py = Makefile = test_all.sh, line endings, the handover's NOT DONE list (T-353–T-356)
+    test_docker_and_any_os.py # Refactor R4b: Docker files hold nothing private, tasks.py = Makefile = test_all.sh, line endings, the handover's NOT DONE list (T-353–T-356, T-374)
     test_protections.py   # Refactor R4c: every address needs a login, CSRF, security headers, no-store, the error log, and the rules the review found untested (T-357, T-363–T-373)
     test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
@@ -247,12 +247,12 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-374**, …): its docstring starts with the ID, e.g.
-  `"""T-374: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-375**, …): its docstring starts with the ID, e.g.
+  `"""T-375: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
-- `*/services/*` (business rules): **≥ 90%** line coverage
+- `*/services/*` (business rules): **≥ 90%** line coverage (a target; only the 80 % overall is enforced, by `scripts/test_all.sh`)
 - Whole project: **≥ 80%**
 - Report: `uv run pytest --cov --cov-report=html` → open `htmlcov/index.html`
 
@@ -315,7 +315,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-53"></a>T-53 | Import | `import_employees` on a new CSV (manager listed after their report, optional `end_date` column) | Employees, teams, flags, status, end_date and manager links created; CREATE audit rows with system_actor | [`directory/integration/test_import_employees.py`](../tests/directory/integration/test_import_employees.py) `test_import_creates_people_teams_and_manager_links` | ✅ Pass |
 | <a id="t-54"></a>T-54 | Import | Same `employee_code`s imported again with changes | Updated in place, no duplicates; linked User synced (D-13, D-20); UPDATE audit with before/after | [`directory/integration/test_import_employees.py`](../tests/directory/integration/test_import_employees.py) `test_reimport_updates_in_place_and_syncs_account` | ✅ Pass |
 | <a id="t-55"></a>T-55 | Import | CSV with an unknown manager, bad status/date/boolean, duplicate code or email, missing column | Nothing imported; every error listed with its line | [`directory/integration/test_import_employees.py`](../tests/directory/integration/test_import_employees.py) `test_invalid_csv_imports_nothing_and_lists_every_error` | ✅ Pass |
-| <a id="t-56"></a>T-56 | Seed | Approvals created by `seed_demo` | Only periods with both weeks SUBMITTED are APPROVED; most recent completed period and periods with a LOCKED week stay PENDING; approver = direct manager (HR for the CEO), never self (D-06, D-11) | [`directory/integration/test_seed_demo.py`](../tests/directory/integration/test_seed_demo.py) `test_seed_approvals_follow_the_rules` | ✅ Pass |
+| <a id="t-56"></a>T-56 | Seed | Approvals created by `seed_demo` | Only periods with both weeks SUBMITTED are APPROVED; the most recent completed period stays PENDING; approver = direct manager (HR for the CEO), never self (D-06, D-11) | [`directory/integration/test_seed_demo.py`](../tests/directory/integration/test_seed_demo.py) `test_seed_approvals_follow_the_rules` | ✅ Pass |
 | <a id="t-57"></a>T-57 | Seed | Audit rows created by `seed_demo` | Seed's own rows use system_actor `seed_demo`; approvals, rejection, unlocks and the manager edit name the manager as actor (D-14) | [`directory/integration/test_seed_demo.py`](../tests/directory/integration/test_seed_demo.py) `test_seed_audit_rows_name_the_right_actor` | ✅ Pass |
 | <a id="t-58"></a>T-58 | Login | Anonymous user opens `/`, `/admin/`, or any other page except `/login/` and `/signup/` | Redirected to `/login/?next=…`; login and sign-up pages open without a session (D-24) | [`directory/integration/test_auth_views.py`](../tests/directory/integration/test_auth_views.py) `test_every_page_requires_login_except_login_and_signup` | ✅ Pass |
 | <a id="t-59"></a>T-59 | Databases | django-axes and every other non-payroll app after migrating both databases | Their tables exist only in the main database; payroll database holds only `django_migrations` (+ payroll tables from Phase 8) *Change 4 adds `payroll_payrolladjustment` to the payroll database's tables.* | [`directory/integration/test_auth_views.py`](../tests/directory/integration/test_auth_views.py) `test_axes_and_main_tables_stay_out_of_payroll_database` | ✅ Pass |
@@ -633,6 +633,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-371"></a>T-371 | Reports | Someone who manages nobody is alone in their report | Project hours for someone who manages nobody holds that person only, whatever scope or manager is asked for; a manager asking for another manager's group is refused (D-160) | `tests/site/test_protections.py` | ✅ Pass |
 | <a id="t-372"></a>T-372 | Admin | The employee import refuses a big or unreadable file | The employee CSV import refuses a file over 1 MB and one that is not UTF-8, each with a plain message (D-92) | `tests/site/test_protections.py` | ✅ Pass |
 | <a id="t-373"></a>T-373 | Pay | An expired pay import preview imports nothing | Confirming a Pay import whose preview has expired or was altered imports nothing and asks for the file again (D-166) | `tests/site/test_protections.py` | ✅ Pass |
+| <a id="t-374"></a>T-374 | Tooling | The first day in Docker says what to do | In a container without the test tools `tasks.py lint`, `test`, `test-fast` and `e2e` stop with one line naming `docker compose run --rm tests python tasks.py <task>`; `docker-start` names an unchanged example value of `docker.env` in its first line and stops for the secret key; the Docker example settings and the docs give one address, `http://127.0.0.1:8000` (D-196) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 
@@ -656,33 +657,35 @@ Some changes updated existing tests without changing a rule; these notes say wha
 
 ## Example tests (the style to follow)
 
+These are real tests, copied from the files named in their first line.
+
 ```python
 # tests/timesheets/unit/test_calendar.py
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from timesheets.services.calendar import deadline_for, effective_status
+
+from apps.timesheets.services.calendar import deadline_for, week_start_for
 
 TZ = ZoneInfo("America/Chicago")
 
+
 def test_deadline_is_saturday_noon_local():
     """Helper check: deadline_for returns Saturday 12:00 local time."""
-    assert deadline_for(date(2026, 10, 19), TZ) == datetime(2026, 10, 24, 12, 0, tzinfo=TZ)
+    assert deadline_for(date(2026, 10, 18), TZ) == datetime(2026, 10, 24, 12, 0, tzinfo=TZ)
 
-def test_week_still_open_at_1159(draft_sheet_week_of_oct_19):
-    """T-13: week still open at Saturday 11:59:59."""
-    now = datetime(2026, 10, 24, 11, 59, 59, tzinfo=TZ)
-    assert effective_status(draft_sheet_week_of_oct_19, now) == "DRAFT"
 
-def test_week_locked_at_noon(draft_sheet_week_of_oct_19):
-    """T-14: week locked at Saturday 12:00:00."""
-    now = datetime(2026, 10, 24, 12, 0, 0, tzinfo=TZ)
-    assert effective_status(draft_sheet_week_of_oct_19, now) == "LOCKED"
+def test_week_start_for_every_day_is_sunday():
+    """T-12: week_start_for on every day of the week gives that week's Sunday (D-111)."""
+    sunday = date(2026, 10, 18)
+    for offset in range(7):  # Sunday … Saturday
+        assert week_start_for(sunday + timedelta(days=offset)) == sunday
 ```
 
 ```python
 # tests/directory/unit/test_passwords.py
 import pytest
 from tests.factories import UserFactory
+
 
 @pytest.mark.django_db
 def test_password_is_hashed_with_argon2_never_plain_text():
@@ -691,48 +694,15 @@ def test_password_is_hashed_with_argon2_never_plain_text():
     assert user.password.startswith("argon2")
     assert "Correct-Horse-42!" not in user.password
     assert user.check_password("Correct-Horse-42!")
-
-@pytest.mark.django_db
-def test_same_password_gives_different_hashes():
-    """T-07: same password for two users gives different hashes (random salt)."""
-    a = UserFactory(password="Same-Password-123")
-    b = UserFactory(password="Same-Password-123")
-    assert a.password != b.password
 ```
 
 ```python
-# tests/payroll/integration/test_payroll_publish.py
-import pytest
-from payroll.models import PayrollWeek
-from payroll.services.publish import publish_period
-
-@pytest.mark.django_db(databases=["default", "payroll"])
-def test_overtime_and_pto_split(approved_period_45h_worked_8h_pto):
-    """T-34: 45 h worked + 8 h PTO with 40 h expected → 40 regular, 5 overtime, 8 PTO."""
-    publish_period(approved_period_45h_worked_8h_pto)
-    week = PayrollWeek.objects.using("payroll").get(status="CURRENT", week_start="2026-10-05")
-    assert (week.regular_minutes, week.overtime_minutes, week.pto_minutes) == (2400, 300, 480)
-
-@pytest.mark.django_db(databases=["default", "payroll"])
-def test_publish_twice_creates_no_duplicates(approved_period_45h_worked_8h_pto):
+# tests/payroll/integration/test_payroll_publish.py — `org` is the small company of
+# tests/conftest.py; `two_weeks` and `approve` are fixtures of this file
+def test_publish_twice_creates_no_duplicates(org, two_weeks, approve):
     """T-35: running publish_period twice creates no duplicates."""
-    publish_period(approved_period_45h_worked_8h_pto)
-    publish_period(approved_period_45h_worked_8h_pto)
+    approval = approve(org.manager, org.dev1)
+    assert publish_period(approval, system_actor="test", at=NOW).created == []
+    publish_period(approval, system_actor="test", at=NOW)
     assert PayrollWeek.objects.using("payroll").filter(status="CURRENT").count() == 2
-```
-
-```python
-# tests/e2e/test_auth.py
-import pytest
-from playwright.sync_api import Page, expect
-
-@pytest.mark.e2e
-def test_signup_refused_for_unknown_email(page: Page, live_server):
-    """T-146: E2E sign-up refused for an email that is not in the directory."""
-    page.goto(f"{live_server.url}/signup/")
-    page.get_by_label("Email").fill("nobody@yourcompany.com")
-    page.get_by_label("Password", exact=True).fill("Long-Enough-Pass-1")
-    page.get_by_label("Confirm password").fill("Long-Enough-Pass-1")
-    page.get_by_role("button", name="Sign up").click()
-    expect(page.get_by_text("not in the company employee directory")).to_be_visible()
 ```

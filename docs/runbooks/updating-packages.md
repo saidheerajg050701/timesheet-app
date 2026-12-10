@@ -66,6 +66,8 @@ digest and replace it everywhere it appears (the PostgreSQL one is in two files)
 ```bash
 docker buildx imagetools inspect python:3.13-slim --format '{{json .Manifest.Digest}}'
 docker buildx imagetools inspect postgres:18-alpine --format '{{json .Manifest.Digest}}'
+docker buildx imagetools inspect ghcr.io/astral-sh/uv:0.13.4 --format '{{json .Manifest.Digest}}'   # Dockerfile
+docker buildx imagetools inspect axllent/mailpit --format '{{json .Manifest.Digest}}'              # compose.yaml
 ```
 Then `docker compose build` and `docker compose run --rm tests`. Stay on Python 3.13; a new
 PostgreSQL major version needs a plan for the existing volume (`pg_upgrade` or dump and

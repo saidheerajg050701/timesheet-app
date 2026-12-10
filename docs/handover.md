@@ -32,7 +32,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-195).
+[decisions](decisions/README.md) (D-01 … D-196).
 
 ## Start it
 
@@ -60,14 +60,14 @@ or, without Docker, `make test` (= `bash scripts/test_all.sh` = `uv run python t
 on SQLite. Either runs, in order: Ruff, "no forgotten migration", Django's system check, the
 unit and integration tests with coverage, and the browser tests (Playwright, Chromium).
 
-- **456 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
+- **457 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
   on **SQLite and PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)).
 - **GitHub Actions** runs the same script on both databases on every push and pull request,
   plus the pre-commit checks, a secrets scan of the history, a vulnerability check of the
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-373).
+  catalogue of every rule's test (T-01 … T-374).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -107,7 +107,9 @@ databases, every new rule gets a decision file and a test in the same change.
 
 `make <task>` (macOS, Linux) = `uv run python tasks.py <task>` (any system with uv) =
 `docker compose exec web python tasks.py <task>` (any system with Docker). `python tasks.py`
-alone lists them. No task deletes or reseeds data.
+alone lists them. No task deletes or reseeds data. The tasks that need the test tools (`test`,
+`test-fast`, `e2e`, `lint`) run in the tests container:
+`docker compose run --rm tests python tasks.py <task>`.
 
 ## NOT DONE — your decision
 
@@ -119,8 +121,9 @@ quietly; the notes say what is there today and what to watch for.
    reverse proxy with HTTPS. `config/settings/production.py` is an unused skeleton (HTTPS-only
    cookies, HSTS, logging to stdout): review it against `manage.py check --deploy`. Static
    files are served by a Django view today (`config/urls.py`, D-131); decide between that,
-   WhiteNoise, or the proxy/CDN with `collectstatic`. Set `ALLOWED_HOSTS`,
-   `CSRF_TRUSTED_ORIGINS` and a real `DJANGO_SECRET_KEY` from a secret store.
+   WhiteNoise, or the proxy/CDN with `collectstatic`. Set `DJANGO_ALLOWED_HOSTS` and a real
+   `DJANGO_SECRET_KEY` from a secret store; behind a proxy on another host name add Django's
+   `CSRF_TRUSTED_ORIGINS` to the production settings (nothing reads it today).
 2. **Scheduler and background work.** There is no scheduler and no queue. The Friday reminder
    is one command (`send_timesheet_reminders --scheduled`, safe to call repeatedly); emails are
    sent inside the web request after the database commit. Decide on cron, a cloud scheduler or
@@ -130,14 +133,15 @@ quietly; the notes say what is there today and what to watch for.
    no password-reset email.
 4. **Real email.** Mail is refused unless it goes to a local test inbox
    (`EMAIL_LOCAL_ONLY`, `notifications.E001`, D-175); only addresses of the company domain are
-   ever emailed. Choose a mail provider, turn the local-only rule off in production settings
-   deliberately, set up SPF/DKIM, and decide what to do with bounces.
+   ever emailed. The production skeleton already switches the local-only rule off
+   (`EMAIL_LOCAL_ONLY = False`): check that this is what you want before you use it. Choose a
+   mail provider, set up SPF/DKIM, and decide what to do with bounces.
 5. **Backups.** `backup_db` copies the two SQLite files and nothing else. On PostgreSQL
    nothing is backed up: set up `pg_dump` or the hosting provider's backups for **both**
    databases, taken together (payroll records point at main-database data by code and date),
    and rehearse a restore.
 6. **Monitoring and logs.** No error tracking, no metrics, no uptime check, no log shipping.
-   The app logs to the console; pay amounts are never logged (D-167) — keep it that way.
+   A server error is written to the console with its traceback and no data (D-195); pay amounts are never logged (D-167) — keep it that way.
 7. **Cloud hosting.** Nothing is chosen: where it runs, how it is built and released, how
    secrets are stored, who has access. The Dockerfile's `app` image is a reasonable starting
    point (non-root, locked packages), not a production image. Create PostgreSQL databases in
@@ -150,6 +154,56 @@ quietly; the notes say what is there today and what to watch for.
 Smaller known gaps are listed in [requirements → out of scope](requirements.md#out-of-scope-for-version-1)
 (no holiday calendar, no delegated approvals, one company time zone) and in the README's
 "Known limitations".
+
+## Tell the team on day one
+
+1. Start with this page and README quick start A; the demo logins are in the README under
+   "After you log in".
+2. Run the tests with `docker compose run --rm tests` (lint or one kind of test:
+   `docker compose run --rm tests python tasks.py <task>`). A browser test that fails only now
+   and then is a finding: report it.
+3. `docker.env` needs two lines changed, or the web container stops; the first line of
+   `docker compose logs web` says so.
+4. Demo data only. No real names, emails or pay until "Before real data" below is done.
+5. Managers see their team's hourly rates on Reports → Project budget on purpose
+   ([D-170](decisions/D-170-reports-project-budget-who-sees-what.md)).
+6. Windows has been tried by nobody yet: say what happens.
+7. A server error shows its traceback in the console (`docker compose logs web`), never the
+   data that was sent ([D-195](decisions/D-195-refactor-r4c-server-errors-are-logged-without-data.md)).
+
+## Before real data
+
+The final readiness review (December 2026) said **no** to real employee and pay data until the
+company has done these. Each is a decision or a piece of work for the team, on top of "NOT
+DONE" above.
+
+1. Decide all eight "NOT DONE" items (server and HTTPS, scheduler, login, real email, backups,
+   monitoring, hosting, moving data).
+2. Replace or protect sign-up: today it asks for no proof that the person owns the address
+   (requirements, default 19), so anyone who can reach the app can take the account of an
+   employee who has not signed up yet, with its role. Use SSO, an emailed verification, or
+   invitations issued by HR.
+3. Decide who may see hourly rates. Managers (their tree) and payroll (everyone) see them on
+   Project budget, and a salaried person's rate × 2,080 is the salary; the page also shows
+   each rate used, so a raise can be read off.
+4. Check each copy of the data for a register saved for a date that is not a pay period
+   (the read-only command in [payroll run](runbooks/payroll-run.md#a-register-for-a-date-that-is-not-a-pay-period)); the app refuses such dates since
+   Refactor R4c.
+5. Keep the tests for CSRF, the security headers and "no saved copies" (T-363 … T-367) green
+   through the move to a real web server and proxy.
+6. Add an idle time-out to logins (they last 14 days), MFA or SSO, and a lockout that also
+   counts by network address (today it is per account, so anyone can lock a colleague out).
+7. Encrypt the databases and the backups (pay is stored in plain form and every backup holds
+   it), give the payroll database its own credentials, and rehearse a restore.
+8. Add monitoring and an error tracker; keep amounts and form data out of every log.
+9. Write retention and privacy rules (nothing can be deleted today), and decide whether
+   looking at pay or costs should be audited (only changes and downloads are).
+10. Have payroll, HR and legal confirm the pay rules: overtime above the expected weekly
+    hours, no holiday calendar, the app's own CSV format.
+11. Move the repository to a company account, decide public or private, and turn on branch
+    protection, secret scanning and Dependabot.
+12. Run a load test and an independent security test.
+13. Never build the demo company where real data lives.
 
 ## Keeping it healthy
 

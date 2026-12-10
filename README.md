@@ -36,8 +36,12 @@ Open `docker.env` in any text editor and **change two lines** (the example value
 own, 12+ characters. Then:
 ```bash
 docker compose up -d --build                    # ✅ three containers: web, db, mailpit
+docker compose ps                               # ✅ web says "healthy" after a few seconds
 docker compose exec web python tasks.py demo    # ✅ "Demo company created:" (once)
 ```
+If `web` is not there or not healthy, `docker compose logs web` says why in its first line —
+almost always that `docker.env` still has an example value: change the two lines, then
+`docker compose up -d` again.
 - The app: **http://127.0.0.1:8000** — log in as `dev2@yourcompany.com` with your `DEMO_PASSWORD`
   (what you see then, and the other demo logins: [After you log in](#after-you-log-in)).
 - Every email the app sends: **http://127.0.0.1:8025** (Mailpit, a test inbox; nothing leaves
@@ -50,7 +54,8 @@ docker compose exec web python tasks.py demo    # ✅ "Demo company created:" (o
 | stop (the data stays) | `docker compose down` |
 | start again | `docker compose up -d` |
 | start over with empty databases | `docker compose down --volumes`, then the two commands above |
-| any everyday task | `docker compose exec web python tasks.py` lists them |
+| an everyday task (`check`, `migrate`, `demo`, `reminders-dry-run` …) | `docker compose exec web python tasks.py` lists them |
+| lint or one kind of test (`lint`, `test-fast`, `e2e`) | `docker compose run --rm tests python tasks.py <task>` — the test tools are only in the `tests` container |
 
 `docker.env` is private and never committed. Its database password is a public example for the
 PostgreSQL container on your own computer only — **never use this setup on a server**.
@@ -93,8 +98,9 @@ demo logins: [After you log in](#after-you-log-in). Stop the app with Control + 
 - **Line endings:** the repository's `.gitattributes` makes Git check every text file out with
   Unix line endings, so scripts work inside the containers whatever your Git settings are.
 - **No `make`, no bash needed.** Every `make` task has a twin in [`tasks.py`](tasks.py):
-  `docker compose exec web python tasks.py` lists them (`test`, `test-fast`, `lint`, `check`,
-  `migrate`, `demo`, `reminders-dry-run` …). `scripts/doctor.sh`, the `Makefile` and the launchd
+  `docker compose exec web python tasks.py` lists them (`check`, `migrate`, `demo`,
+  `reminders-dry-run` …); the tasks that need the test tools (`test`, `test-fast`, `e2e`,
+  `lint`) run in the tests container: `docker compose run --rm tests python tasks.py <task>`. `scripts/doctor.sh`, the `Makefile` and the launchd
   file are conveniences for macOS and Linux only.
 - **Running it without Docker on Windows** (uv and Python directly) is not tested; the team can
   decide whether to support it. `uv run python tasks.py <task>` is the entry point if you try.
@@ -126,12 +132,13 @@ Every demo login, and addresses for trying sign-up: [demo data](docs/runbooks/de
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
 | **Running it** | [Handover](docs/handover.md) · [Setup and updating](docs/runbooks/setup.md) · [Docker](docs/runbooks/docker.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-195)](docs/decisions/README.md) · [Testing (T-01 … T-373)](docs/testing.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-196)](docs/decisions/README.md) · [Testing (T-01 … T-374)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data). Each has a twin that
 needs no `make` and no Unix shell — `uv run python tasks.py <task>`, or in Docker
-`docker compose exec web python tasks.py <task>` ([D-190](docs/decisions/D-190-refactor-r4b-any-os-task-runner.md)):
+`docker compose exec web python tasks.py <task>` (lint and the tests:
+`docker compose run --rm tests python tasks.py <task>`; [D-190](docs/decisions/D-190-refactor-r4b-any-os-task-runner.md), [D-196](docs/decisions/D-196-refactor-r4c-first-day-in-docker.md)):
 ```bash
 make run          # start the app (http://127.0.0.1:8000)
 make test         # everything: lint, checks, tests with coverage, browser tests
@@ -169,7 +176,7 @@ but `@yourcompany.com` may be a real domain on the internet, so:
 - `seed_demo`, `import_employees`, `sync_payroll` and `build_registers` never send email.
 
 **Test it with Mailpit without Docker** (a pretend mail server with an inbox at
-http://localhost:8025; macOS shown, other systems: [mailpit.axllent.org](https://mailpit.axllent.org/docs/install/)):
+http://127.0.0.1:8025; macOS shown, other systems: [mailpit.axllent.org](https://mailpit.axllent.org/docs/install/)):
 ```bash
 brew install mailpit
 mailpit                                   # keep this window open

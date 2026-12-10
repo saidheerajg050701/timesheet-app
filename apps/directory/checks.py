@@ -13,7 +13,7 @@ EXAMPLE_SECRET_KEY = "change-me-to-a-long-random-string"  # the value in .env.ex
 MIN_SECRET_KEY_LENGTH = 50  # as Django's own deploy check (security.W009)
 HINT = (
     'Generate a secret key: uv run python -c "import secrets; print(secrets.token_urlsafe(50))"'
-    " and paste it into .env as DJANGO_SECRET_KEY."
+    " and paste it into .env (in Docker: docker.env) as DJANGO_SECRET_KEY."
 )
 
 

@@ -38,7 +38,7 @@ Type each command in **Terminal** and check the ✅ result before going on.
    ```bash
    bash scripts/doctor.sh
    ```
-   ✅ It ends with `✅ Ready to RUN the app.` It gives two answers ([D-147](../decisions/D-147-doctor-sh-gives-two-answers.md)): *Ready to RUN* needs only
+   ✅ It prints `✅ Ready to RUN the app.` (the last line is about *Ready to BUILD*). It gives two answers ([D-147](../decisions/D-147-doctor-sh-gives-two-answers.md)): *Ready to RUN* needs only
    Git, uv, Python 3.13 (via uv) and a free port 8000 — anything missing is ❌. *Ready to BUILD
    with Claude Code* only matters if you want to change the app — missing items are ⚠️.
 
@@ -148,7 +148,7 @@ For a small, trusted office network only (plain HTTP, [D-97](../decisions/D-097-
 | Xcode Command Line Tools (Mac) | `xcode-select -p` | `xcode-select --install` |
 | Homebrew (Mac) | `brew --version` | see https://brew.sh |
 | Claude Code | `claude --version` | `curl -fsSL https://claude.ai/install.sh \| bash`, then a new Terminal |
-| Antigravity (optional editor) | `ls -d /Applications/Antigravity.app` | antigravity.google/download |
+| Antigravity (editor; needed only for *Ready to BUILD*) | `ls -d /Applications/Antigravity.app` | antigravity.google/download |
 | Git name and email | `git config --show-origin user.name` | `git config --global user.name "Your Name"` and `user.email` |
 | Chromium for the browser tests | — | `uv run playwright install chromium` (once, and again after a Playwright update; `make test` tells you) |
 

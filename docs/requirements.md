@@ -1,6 +1,6 @@
 # Requirements
 
-What the app must do, as it works today (after Change 15). The detailed rules
+What the app must do, as it works today (after Change 15 and Refactors R4a–R4c). The detailed rules
 are the decisions in [decisions/](decisions/README.md) — **a decision file wins over this page**.
 How it is built: [architecture.md](architecture.md). How it is tested: [testing.md](testing.md).
 How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD_GUIDE.md).
@@ -92,7 +92,7 @@ at their next login ([D-91](decisions/D-091-password-reset-by-hr.md)).
    ([D-20](decisions/D-020-employee-email-is-the-source-of-truth.md)).
 
 ### FR-3 Local databases
-Main data in `db.sqlite3`, payroll data in `payroll.sqlite3`. No cloud services
+Main data in `db.sqlite3`, payroll data in `payroll.sqlite3` — or two PostgreSQL databases when both addresses are set (D-188). No cloud services
 ([architecture → Two databases](architecture.md#two-databases-and-the-router)).
 
 ### FR-4 Profile
@@ -268,7 +268,7 @@ Rules: [D-64](decisions/D-064-overtime-rule.md)–[D-73](decisions/D-073-seed-de
    - **Mark as paid** closes it.
    - **Corrections** lists every changed week and the register that pays its difference.
 5. The payroll flag never shows other people's timesheet details, notes or analytics.
-6. The payroll database is a separate file: it can be backed up or handed over on its own.
+6. The payroll database is separate (its own file on SQLite, its own database on PostgreSQL): it can be backed up or handed over on its own.
 
 ### FR-12 Reports → Project hours
 Rules: [D-160](decisions/D-160-reports-project-hours-who-sees-what.md)–[D-165](decisions/D-165-only-the-filters-that-make-a-difference.md). `/reports/project-hours/`, for everyone.
@@ -375,7 +375,7 @@ transaction as its `PeriodApproval` ([D-10](decisions/D-010-periodapproval-is-th
 ## Out of scope for version 1
 
 ([D-99](decisions/D-099-known-limitations-of-version-1.md))
-- Runs on one computer with SQLite over plain HTTP: fine for one person or a trusted office
+- Runs on one computer (SQLite, or PostgreSQL in Docker) over plain HTTP: fine for one person or a trusted office
   network, not for the internet (no HTTPS, [D-97](decisions/D-097-manage-py-check-deploy-https-only-warnings.md)).
 - Email only on this Mac (the Terminal or Mailpit, FR-14): no real mail delivery, so no
   "forgot password" link (HR resets passwords).

@@ -25,11 +25,11 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         password = settings.DEMO_PASSWORD
         if not password:
-            raise CommandError("Set DEMO_PASSWORD in .env first.")
+            raise CommandError("Set DEMO_PASSWORD in .env (in Docker: docker.env) first.")
         if password == EXAMPLE_DEMO_PASSWORD:
             raise CommandError(
                 "DEMO_PASSWORD is still the example value from .env.example — choose your own "
-                "password (12+ characters) in .env."
+                "password (12+ characters) in .env (in Docker: docker.env)."
             )
         try:
             validate_password(password)
@@ -43,4 +43,6 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Demo company created:"))
         for key, value in summary.items():
             self.stdout.write(f"  {key.replace('_', ' ')}: {value}")
-        self.stdout.write("Log in with any demo email and the DEMO_PASSWORD from .env.")
+        self.stdout.write(
+            "Log in with any demo email and your DEMO_PASSWORD (.env, or docker.env in Docker)."
+        )

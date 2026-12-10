@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Testing
-- **From:** Refactor R4c – pre-handover fixes from the readiness review, Part A (commit pending)
+- **From:** Refactor R4c – pre-handover fixes from the readiness review, Part A (`745b34e`)
 - **Recorded:** 2026-12-10
 
 ## Context

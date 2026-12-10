@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-195, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-196, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -148,9 +148,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-374 and get a row in the
+  tests in the same change. New catalogued tests continue at T-375 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-196 …) as a new file
+- Decisions: a new decision takes the next number (D-197 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -208,6 +208,12 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   `browser.new_context` in a test, no sleeps; T-357); a step that is not a click uses
   `page_ready(page)`. A new page is covered by T-365 (login needed) and T-363 (no-store)
   without being listed.
+- First day in Docker (D-196): the `web` image holds no test tools — a task in tasks.py that
+  needs one calls `needs(tool, task)` first (it names `docker compose run --rm tests python
+  tasks.py <task>`); docs never say lint or tests run in `web`. `docker-start` names an
+  unchanged example value of docker.env in its first line (read from docker.env.example,
+  never from a private file). One address in docs and example settings: http://127.0.0.1:8000
+  (inbox :8025), never localhost.
 - Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).

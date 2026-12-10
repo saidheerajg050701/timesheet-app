@@ -16,6 +16,7 @@ Decisions are linked as D-xx ([index](decisions/README.md)); a decision wins ove
 - [Data model](#data-model)
 - [Pages](#pages)
 - [Settings and configuration](#settings-and-configuration)
+- [Folder layout](#folder-layout)
 - [Front end and design system](#front-end-and-design-system)
 - [Tech stack](#tech-stack)
 
@@ -241,7 +242,7 @@ download — hiding a menu item is never the only protection.
 | Who | How they get it | What they can see and do |
 |---|---|---|
 | Everyone | an ACTIVE employee with an account | own timesheets, change requests, Dashboard, Reports → Project hours (own hours) |
-| Manager | automatic: anyone with at least one report | + Team and Approvals for their whole reporting tree (direct + indirect); approves **direct** reports; Change-request inbox; Project hours and Project budget for their tree |
+| Manager | automatic: anyone with at least one report | + Team pages for their whole reporting tree (direct + indirect); Approvals for their **direct** reports only; Change-request inbox; Project hours and Project budget for their tree |
 | Payroll | `is_payroll` flag | + Payroll pages and Project budget for everyone (view only); nothing else about other people |
 | Admin (HR) | `is_admin` flag | + Django Admin (employees, teams, projects, tasks, budgets, **pay**), everyone's Team and reports; approves people with no manager |
 
@@ -403,7 +404,7 @@ moments are stored in UTC and shown in company time; money is `Decimal`, never f
 | `/payroll/`, `/payroll/periods/<period>/` (+ `finalize/`, `paid/`, `register.csv`, `detail.csv`), `/payroll/registers.csv`, `/payroll/pending/` (+ `.csv`), `/payroll/corrections/`, `/payroll/batches/<batch>.csv` | payroll, admins | registers, downloads, who is pending, corrections |
 | `/admin/` | admins | Django Admin; projects and tasks under **Projects**; pay on each employee (`/admin/directory/employee/<id>/pay/`); the read-only **Email logs** (`/admin/notifications/emaillog/`, + `send-reminders/`, `preview/`) |
 
-HTMX helpers (not pages): `…/row/`, `…/rows/`, `…/totals/`, `…/projects/` under each week editor,
+HTMX helpers (not pages): `…/rows/`, `…/totals/`, `…/projects/` under each week editor and the one `/timesheets/<week>/row/` they share,
 `/timesheets/<week>/autosave/` (the employee's own open week saving itself, JSON, D-181),
 `/search/` (the command palette's results, D-185),
 and `/reports/projects/` (the report's project search).
@@ -463,7 +464,8 @@ password and the missing scheduler make this a development setup only
 
 ```
 config/
-  settings/       base.py (shared, reads .env) · local.py (the default) · test.py (pytest)
+  settings/       base.py (shared, reads .env) · databases.py (SQLite or PostgreSQL) · local.py
+                  (the default) · test.py (pytest)
                   · production.py (a skeleton for a future server, not used yet)
   urls.py  wsgi.py  asgi.py
 apps/             the Django apps, imported as apps.<app>; business rules in each app's
@@ -476,8 +478,12 @@ static/           css/tokens.css (design tokens) · css/theme.css (components) �
                   toasts, charts) · vendor/ (Bootstrap 5, HTMX, Chart.js, Inter, Lucide — no build step)
 data/             employees_core.csv (the 13 core demo people)
 tests/            conftest.py · factories.py · <app>/unit/ · <app>/integration/ · site/ · e2e/
-scripts/          test_all.sh · doctor.sh · visual_review/ (screenshots)
+scripts/          test_all.sh · audit.sh · check_browser.py · check_image.py · doctor.sh
+                  · hooks/no_secrets.py · visual_review/ (screenshots)
                   · launchd/com.timesheet.reminders.plist (the Friday reminder schedule)
+tasks.py          every make task without make or a shell (any system, and in Docker)
+Dockerfile  compose.yaml  docker.env.example  docker/   the app, PostgreSQL and Mailpit in Docker
+.github/workflows/ci.yml   what GitHub runs on every push
 docs/             this documentation
 Makefile          everyday commands (make help)
 ```

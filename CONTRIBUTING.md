@@ -10,13 +10,13 @@ How changes are made to the Employee Timesheet App. This is a private project (s
 1. **One change at a time.** Describe the change; it gets a name (Change 15, Refactor R4, …).
 2. **Plan first.** Before any code: explain how the app works today in that area, ask the open
    questions, and agree the plan. Rules that are unclear are asked about, never guessed.
-3. **Record the decisions.** Every new rule is a decision with the next number (**D-196**, …):
+3. **Record the decisions.** Every new rule is a decision with the next number (**D-197**, …):
    a new file in [docs/decisions/](docs/decisions/README.md) (copy the shape of the latest one;
-   file name padded, e.g. `D-196-short-title.md`) and a row in the index. A decision that changes
+   file name padded, e.g. `D-197-short-title.md`) and a row in the index. A decision that changes
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
-   (**T-374**, …): the test's docstring starts with its ID, and it gets a row in the table in
+   (**T-375**, …): the test's docstring starts with its ID, and it gets a row in the table in
    [docs/testing.md](docs/testing.md).
 6. **Update the docs**: the user guides and runbooks it affects, the
    [requirements](docs/requirements.md), [architecture](docs/architecture.md) if the structure
@@ -60,7 +60,7 @@ Never add a step that prints the environment, uploads a file or reads `secrets.*
 checks that.
 
 **Any system:** every `make` task is also `uv run python tasks.py <task>`, or in Docker
-`docker compose exec web python tasks.py <task>` ([D-190](docs/decisions/D-190-refactor-r4b-any-os-task-runner.md)). A new everyday command goes in
+`docker compose exec web python tasks.py <task>` (lint and tests: `docker compose run --rm tests python tasks.py <task>`; [D-190](docs/decisions/D-190-refactor-r4b-any-os-task-runner.md)). A new everyday command goes in
 both the Makefile and `tasks.py` (T-354 checks). The full suite in Docker, on PostgreSQL:
 `docker compose run --rm tests` ([Docker](docs/runbooks/docker.md)).
 

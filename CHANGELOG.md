@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.10 | [Refactor R4c – Pre-handover fixes (Part A)](#410--refactor-r4c--pre-handover-fixes-part-a) | commit pending | 2026-12-10 |
+| 4.11 | [Refactor R4c – First day and docs (Part B)](#411--refactor-r4c--first-day-and-docs-part-b) | commit pending | 2026-12-10 |
+| 4.10 | [Refactor R4c – Pre-handover fixes (Part A)](#410--refactor-r4c--pre-handover-fixes-part-a) | `745b34e` | 2026-12-10 |
 | 4.9 | [Refactor R4b – Docker, any OS, handover (Part B)](#49--refactor-r4b--docker-any-os-handover-part-b) | `58557d8` | 2026-12-09 |
 | 4.8 | [Refactor R4b – PostgreSQL support (Part A)](#48--refactor-r4b--postgresql-support-part-a) | `e3d3884` | 2026-12-09 |
 | 4.7 | [Refactor R4a – Package updates, pre-commit checks, GitHub Actions CI](#47--refactor-r4a--package-updates-pre-commit-checks-github-actions-ci) | `68d2cef` | 2026-12-08 |
@@ -35,6 +36,27 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 4.11 – Refactor R4c – First day and docs (Part B)
+
+The remaining findings of the readiness review ([D-196](docs/decisions/D-196-refactor-r4c-first-day-in-docker.md), T-374). No migration; no
+change to pages, numbers, permissions, downloads or emails.
+- **Tasks in the web container:** `lint`, `test`, `test-fast` and `e2e` stop with one line
+  naming `docker compose run --rm tests python tasks.py <task>` where the test tools are not
+  installed; the image is as small as before. README, handover, Docker runbook and
+  CONTRIBUTING say so.
+- **An unedited `docker.env`:** the first line of `docker compose logs web` names the example
+  value that was not changed; README quick start A checks with `docker compose ps`.
+- **One address:** email links and docs use `http://127.0.0.1:8000` (inbox `:8025`).
+- **Stale docs corrected:** the first-run messages name `docker.env` too and point to the
+  demo-data runbook; the example tests in `docs/testing.md` are real tests; test counts;
+  handover (`CSRF_TRUSTED_ORIGINS`, the mail rule, the error log); architecture (managers
+  approve direct reports only, Docker files, settings and scripts lists); SQLite-only wording
+  in requirements, the payroll guide and the payroll runbook; the reminder example date;
+  the image digests of uv and Mailpit in the updating runbook.
+- **Handover:** new sections "Tell the team on day one" (7 points) and "Before real data"
+  (the review's 13 points).
+- **Tests:** 457 (410 + 46 browser on each database, 1 skipped on each).
 
 ## 4.10 – Refactor R4c – Pre-handover fixes (Part A)
 

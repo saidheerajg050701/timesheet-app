@@ -9,6 +9,7 @@ import shlex
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 from django.conf import settings
 
@@ -243,3 +244,49 @@ def test_handover_says_how_to_start_and_what_is_not_done():
         assert scheduler in readme, scheduler
     assert "Optional example for one Mac (launchd)" in readme
     assert "docs/handover.md" in readme
+
+
+def test_the_first_day_in_docker_says_what_to_do(monkeypatch, capsys):
+    """T-374: where the test tools are not installed (the Docker web container) the tasks that
+    need them stop with one line naming the tests container; docker-start names an unchanged
+    example value of docker.env in its first line and stops for the secret key; the Docker
+    example settings and the docs give one address, http://127.0.0.1:8000 (D-196)."""
+    tasks = script("tasks.py")
+    ran = []
+    monkeypatch.setattr(tasks, "run", lambda command, **options: ran.append(command))
+    monkeypatch.setattr(tasks.importlib.util, "find_spec", lambda name: None)
+    for name in ("lint", "test", "test-fast", "e2e"):
+        with pytest.raises(SystemExit) as stopped:
+            tasks.TASKS[name]([])
+        assert f"docker compose run --rm tests python tasks.py {name}" in str(stopped.value)
+    for name in ("hooks", "hooks-run"):
+        with pytest.raises(SystemExit, match="outside Docker"):
+            tasks.TASKS[name]([])
+    assert ran == []  # nothing was started
+    for name in ("check", "migrate", "reminders-dry-run"):  # these need no test tool
+        tasks.TASKS[name]([])
+    assert ran
+
+    example = tasks.example_values()
+    assert set(example) == {"DJANGO_SECRET_KEY", "DEMO_PASSWORD"}
+    monkeypatch.setenv("DJANGO_SECRET_KEY", example["DJANGO_SECRET_KEY"])
+    monkeypatch.setenv("DEMO_PASSWORD", "a-password-of-my-own")
+    ran.clear()
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        tasks.TASKS["docker-start"]([])
+    first_line = capsys.readouterr().out.splitlines()[0]
+    assert first_line.startswith("docker.env still has the example value of DJANGO_SECRET_KEY.")
+    assert "docker compose up -d" in first_line and ran == []
+    monkeypatch.setenv("DJANGO_SECRET_KEY", "x" * 60)
+    assert tasks.unchanged_settings() == []
+
+    settings_file = (ROOT / "docker.env.example").read_text()
+    assert "SITE_URL=http://127.0.0.1:8000" in settings_file and "localhost:80" not in settings_file
+    for name in ("README.md", "docs/handover.md", "docs/runbooks/docker.md"):
+        text = (ROOT / name).read_text()
+        assert "http://localhost:8000" not in text, name
+        assert "docker compose run --rm tests python tasks.py" in text, name
+    handover = (ROOT / "docs/handover.md").read_text()
+    assert "## Tell the team on day one" in handover and "## Before real data" in handover
+    assert "\n13. " in handover.split("## Before real data")[1].split("\n## ")[0]

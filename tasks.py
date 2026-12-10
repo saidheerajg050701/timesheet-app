@@ -13,6 +13,7 @@ every command is run with the Python that runs this file — so it works the sam
 project's own environment (`uv run`) and in a container.
 """
 
+import importlib.util
 import os
 import secrets
 import shutil
@@ -58,6 +59,41 @@ def manage(*words):
     run([*MANAGE, *words])
 
 
+def needs(tool, task):
+    """Stop with one clear line when a task's tool is not installed here (D-196): the Docker
+    `web` container holds the app only; the test tools are in the `tests` container."""
+    if importlib.util.find_spec(tool) is not None:
+        return
+    if task.startswith("hooks"):  # they need the Git folder, which no container has
+        sys.exit(
+            f"{tool} is not installed here. Run it outside Docker: uv run python tasks.py {task}"
+        )
+    sys.exit(
+        f"This container (or environment) has no test tools: {tool} is not installed.\n"
+        f"In Docker run:  docker compose run --rm tests python tasks.py {task}\n"
+        "Without Docker:  uv sync   (installs them), then run the task again."
+    )
+
+
+def example_values():
+    """{name: example value} of the two lines everyone must change, read from the example
+    settings files that are in the project folder (never the private ones)."""
+    found = {}
+    for name in ("docker.env.example", ".env.example"):
+        file = ROOT / name
+        if file.is_file():
+            for line in file.read_text(encoding="utf-8").splitlines():
+                key, _, value = line.partition("=")
+                if key in ("DJANGO_SECRET_KEY", "DEMO_PASSWORD"):
+                    found.setdefault(key, value.strip())
+    return found
+
+
+def unchanged_settings():
+    """The names among DJANGO_SECRET_KEY / DEMO_PASSWORD that still hold their example value."""
+    return [name for name, value in example_values().items() if os.environ.get(name) == value]
+
+
 def task_run(extra):
     """Start the app on http://127.0.0.1:8000"""
     manage("runserver", *extra)
@@ -65,6 +101,7 @@ def task_run(extra):
 
 def task_test(extra):
     """Everything: lint, checks, tests with coverage, browser tests (as scripts/test_all.sh)"""
+    needs("pytest", "test")
     for number, (title, words) in enumerate(TEST_STEPS):
         print(f"==> {title}", flush=True)
         run([PYTHON, *words, *(extra if number in BROWSER_STEPS else [])])
@@ -73,27 +110,32 @@ def task_test(extra):
 
 def task_test_fast(extra):
     """Unit + integration tests (no browser)"""
+    needs("pytest", "test-fast")
     run([*PYTEST, "-m", "not e2e", *extra])
 
 
 def task_e2e(extra):
     """Browser tests only"""
+    needs("pytest", "e2e")
     run([PYTHON, "scripts/check_browser.py", *extra])
     run([*PYTEST, "-m", "e2e", *extra])
 
 
 def task_lint(extra):
     """Ruff"""
+    needs("ruff", "lint")
     run([PYTHON, "-m", "ruff", "check", ".", *extra])
 
 
 def task_hooks(extra):
     """Turn on the checks that run before every commit (once per copy of the repository)"""
+    needs("pre_commit", "hooks")
     run([*PRE_COMMIT, "install", *extra])
 
 
 def task_hooks_run(extra):
     """Run the pre-commit checks on every file now, and scan the whole history for secrets"""
+    needs("pre_commit", "hooks-run")
     run([*PRE_COMMIT, "run", "--all-files"])
     run([*PRE_COMMIT, "run", "gitleaks-history", "--hook-stage", "manual", "--all-files"])
 
@@ -154,6 +196,15 @@ def task_secret_key(extra):
 
 def task_docker_start(extra):
     """What the Docker web container runs: migrate both databases, then the app on port 8000"""
+    unchanged = unchanged_settings()
+    if unchanged:  # the first line of `docker compose logs web` says what to do (D-196)
+        print(
+            f"docker.env still has the example value of {' and '.join(unchanged)}. Open "
+            "docker.env, change it (README, quick start A), then run: docker compose up -d",
+            flush=True,
+        )
+    if "DJANGO_SECRET_KEY" in unchanged:
+        sys.exit(1)  # the app would refuse to start anyway (directory.E001)
     task_migrate([])
     os.chdir(ROOT)
     os.execv(PYTHON, [*MANAGE, "runserver", "0.0.0.0:8000", *extra])  # noqa: S606

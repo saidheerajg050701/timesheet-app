@@ -19,7 +19,7 @@ A pay period is two Sunday→Saturday weeks counted from `PAY_PERIOD_ANCHOR`.
 ## Step by step
 
 1. **Approvals come in.** Every approval writes one payroll record per week into
-   `payroll.sqlite3` right after it is saved: regular hours up to the week's expected hours,
+   the payroll database right after it is saved: regular hours up to the week's expected hours,
    overtime above, PTO / Sick / Holiday separately; Break never counts
    ([D-64](../decisions/D-064-overtime-rule.md), [D-65](../decisions/D-065-two-databases-fixed-order.md)).
 2. **Watch the register** (`/payroll/` → the period). While it is **Open** you see how many people

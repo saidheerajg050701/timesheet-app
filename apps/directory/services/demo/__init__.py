@@ -47,7 +47,7 @@ def seed_demo(*, now, password, large=False):
     if Employee.objects.exists() or Project.objects.exists() or Timesheet.objects.exists():
         raise DemoDataExists(
             "The database already has data, so seed_demo did nothing. "
-            "To start over, see docs/BUILD_GUIDE.md D.3."
+            "To start over, see docs/runbooks/demo-data.md."
         )
     with transaction.atomic():
         summary = _Seeder(now, password, large).run()

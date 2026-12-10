@@ -67,7 +67,7 @@ step, look at http://localhost:8025. Each email has a plain-text and an HTML ver
 1. **Friday reminder.** In a second Terminal window, in the app folder:
    ```bash
    make reminders-dry-run                                              # who would get it; sends nothing
-   uv run python manage.py send_timesheet_reminders --now "2026-11-06 09:00"   # this week's Friday
+   uv run python manage.py send_timesheet_reminders --now "YYYY-MM-DD 09:00"   # put in this week's Friday: the week reminded about is the one of this date
    ```
    ✅ One "Reminder: submit your timesheet for …" per person who hasn't submitted this week
    (demo people without a login are listed as *skipped*). Run the same line again: ✅ "already

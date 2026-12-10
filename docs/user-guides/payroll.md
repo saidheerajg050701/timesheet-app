@@ -7,7 +7,7 @@ the [payroll run](../runbooks/payroll-run.md).
 
 ## Where the numbers come from
 
-Each approved week is copied into a separate database, `payroll.sqlite3`, right after the
+Each approved week is copied into a separate payroll database (`payroll.sqlite3`, or the payroll database on PostgreSQL), right after the
 approval is saved:
 - **regular** hours up to that week's expected hours, **overtime** above;
 - **PTO**, **Sick** and **Holiday** separately (never overtime);
@@ -74,4 +74,4 @@ Your own timesheet, Dashboard and Project hours work as for every employee
 
 ## Search (⌘K or Ctrl+K)
 
-The search (**⌘K** / **Ctrl+K**, or the **Search** button at the top) finds any employee by name or Employee ID and opens the latest finished pay period's register with the **Employee** filter set to them; it also finds pages, your own weeks and projects.
+The search (**⌘K** / **Ctrl+K**, or the **Search** button at the top) finds any employee by name or Employee ID and opens the latest finished pay period's register for them (the **Employee** filter is set once that register is no longer Open); it also finds pages, your own weeks and projects.

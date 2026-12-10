@@ -39,7 +39,8 @@ Log in at http://127.0.0.1:8000 as `dev2@yourcompany.com` (employee), `eng.manag
 | see the app's output | `docker compose logs -f web` |
 | the full test suite | `docker compose run --rm tests` |
 | the fast tests only | `docker compose run --rm tests python tasks.py test-fast` |
-| any task (`check`, `lint`, `migrate`, `reminders-dry-run` …) | `docker compose exec web python tasks.py` lists them |
+| a task that needs no test tools (`check`, `migrate`, `demo`, `reminders-dry-run` …) | `docker compose exec web python tasks.py` lists them |
+| `lint`, `test-fast`, `e2e` | `docker compose run --rm tests python tasks.py <task>` (in `web` they answer with this command: the app image holds no test tools, [D-196](../decisions/D-196-refactor-r4c-first-day-in-docker.md)) |
 | a Django command | `docker compose exec web python manage.py <command>` |
 | after changing code | `docker compose up -d --build` — or keep `docker compose up --watch` running: saved files are copied in and the app reloads |
 | after `git pull` | `docker compose up -d --build` (the web container migrates on start) |
@@ -75,7 +76,7 @@ for any scheduler: `docker compose exec -T web python manage.py send_timesheet_r
 | What you see | What to do |
 |---|---|
 | `env file … docker.env not found` | `cp docker.env.example docker.env` and change its two lines |
-| http://127.0.0.1:8000 doesn't answer and `docker compose logs web` says `DJANGO_SECRET_KEY is still the example value` (`directory.E001`) | put a real random value in `docker.env`, then `docker compose up -d` |
+| http://127.0.0.1:8000 doesn't answer, `docker compose ps` shows no healthy `web`, and the first line of `docker compose logs web` says `docker.env still has the example value of DJANGO_SECRET_KEY` | put a real random value in `docker.env`, then `docker compose up -d` |
 | `seed_demo` says "Set DEMO_PASSWORD" or refuses the example | choose your own `DEMO_PASSWORD` in `docker.env`, then `docker compose up -d` and run `demo` again |
 | `demo` refuses because there is data already | the demo company is built once. To rebuild it: *start over* above |
 | `port is already allocated` / `address already in use` | something else uses 8000 or 8025 (your own `make run`, a Mailpit of your own). Stop it, or choose other ports: `TIMESHEET_PORT=8001 TIMESHEET_MAILPIT_PORT=8026 docker compose up -d` |
