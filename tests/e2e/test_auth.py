@@ -6,7 +6,7 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from apps.timesheets.models import PeriodApproval
-from tests.e2e.conftest import E2E
+from tests.e2e.conftest import E2E, log_in_here
 from tests.e2e.helpers import (
     NEW_PASSWORD,
 )
@@ -67,9 +67,7 @@ def test_forgot_password(e2e_org, anonymous, open_as, mail_on):
     expect(page.get_by_text("Your password was changed.")).to_be_visible()
     elsewhere.locator("#main-menu").get_by_role("link", name="Requests", exact=True).click()
     expect(elsewhere.get_by_role("button", name="Log in")).to_be_visible()
-    page.get_by_label("Email").fill("dev1@yourcompany.com")
-    page.get_by_label("Password").fill(NEW_PASSWORD)
-    page.get_by_role("button", name="Log in").click()
+    log_in_here(page, "dev1@yourcompany.com", NEW_PASSWORD)
     expect(page.locator("#who-am-i")).to_contain_text("John Kim")
     page.goto(link_in(email))
     expect(page.locator("#link-ended")).to_be_visible()

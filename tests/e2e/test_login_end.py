@@ -9,9 +9,8 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from apps.timesheets.models import TimeEntry
-from tests.e2e.conftest import E2E, THIS_WEEK
+from tests.e2e.conftest import E2E, THIS_WEEK, log_in, log_in_here
 from tests.e2e.helpers import MONDAY, PORTAL, add_row, cell, open_cell, week_url
-from tests.factories import TEST_PASSWORD
 
 pytestmark = E2E
 
@@ -23,18 +22,26 @@ def real_times(settings):
     settings.SESSION_IDLE_MINUTES, settings.SESSION_MAX_HOURS = 30, 12
 
 
+# Asked twice: if the page was just asking by itself, the first answer is still the one to that
+# question, from before the clock moved.
+ASK = "window.TS.session.check().then(() => window.TS.session.check())"
+
+
 def later(clock, page, **time):
     """The company's clock moves on; the page asks the server how long its login still lasts, as
     it does by itself every so often."""
-    page.evaluate("window.TS.session.check()")  # what was typed so far counts as activity
+    page.evaluate(ASK)  # what was typed so far counts as activity
     clock.shift(timedelta(**time))
-    page.evaluate("window.TS.session.check()")
+    page.evaluate(ASK)
 
 
-def log_in_again(page, person):
-    page.get_by_label("Email").fill(person.email)
-    page.get_by_label("Password").fill(TEST_PASSWORD)
-    page.get_by_role("button", name="Log in").click()
+def login_ends(clock, page, **time):
+    """later(), past the end of the login: the page leaves for the login page, by itself if it
+    asks first, so no answer is waited for on the page being left."""
+    page.evaluate(ASK)
+    clock.shift(timedelta(**time))
+    page.evaluate(f"() => {{ if (window.TS && window.TS.session) {{ {ASK}; }} }}")
+    expect(page.locator("#login-ended")).to_be_visible()
 
 
 def test_warned_then_logged_out(e2e_org, open_as, clock):
@@ -56,10 +63,10 @@ def test_warned_then_logged_out(e2e_org, open_as, clock):
 
     later(clock, page, minutes=9)
     expect(dialog).to_be_visible()
-    later(clock, page, minutes=2)
+    login_ends(clock, page, minutes=2)
     expect(page).to_have_url(re.compile(r"/login/\?next=/requests/$"))
     expect(page.locator("#login-ended")).to_contain_text("30 minutes without activity")
-    log_in_again(page, e2e_org.dev1)
+    log_in_here(page, e2e_org.dev1.email)
     expect(page.get_by_role("heading", level=1)).to_have_text("My change requests")
 
     hr = open_as(e2e_org.hr)
@@ -82,28 +89,33 @@ def test_hours_are_not_lost_when_the_login_ends(e2e_org, open_as, clock):
     the grid as typed, Discard removes it — and is gone when someone else logs in (D-200)."""
     page = open_as(e2e_org.dev1)
     page.goto(week_url(THIS_WEEK))
+    note = page.locator("#autosave-note")
     add_row(page, "Project work", "I-001 Customer Portal")
+    expect(note).to_contain_text("Saved at")  # the new row, still empty; the next one is Monday's
     panel = open_cell(page, PORTAL, MONDAY)
     panel.get_by_label("Start").fill("09:00")
     panel.get_by_label("End").fill("12:00")  # complete, but the box is still open
     later(clock, page, minutes=29)
     expect(page.get_by_role("alertdialog")).to_be_visible()
-    expect(page.locator("#autosave-note")).to_contain_text("Saved at")
+    expect(note).to_contain_text("Saved at")
     assert TimeEntry.objects.get().minutes == 180
     page.get_by_role("button", name="Stay logged in").click()
     panel.get_by_role("button", name="Done").click()
 
-    def half_typed():
-        box = open_cell(page, PORTAL, TUESDAY)
+    def half_typed(day):
+        box = open_cell(page, PORTAL, day)
         box.get_by_label("Start").fill("13:00")
         box.get_by_role("button", name="Done").click()
+        # The week tries to save itself now. Only then the clock moves: a save still on its way
+        # would reach the server 29 minutes "later" and count as activity there.
+        expect(note).to_contain_text("Could not save")
         later(clock, page, minutes=29)
-        expect(page.locator("#autosave-note")).to_contain_text("Could not save")
-        later(clock, page, minutes=2)
-        expect(page.locator("#login-ended")).to_be_visible()
+        expect(page.get_by_role("alertdialog")).to_be_visible()
+        expect(note).to_contain_text("Could not save")  # nor with the warning
+        login_ends(clock, page, minutes=2)
 
-    half_typed()
-    log_in_again(page, e2e_org.dev1)
+    half_typed(TUESDAY)
+    log_in_here(page, e2e_org.dev1.email)
     offer = page.locator("[data-role=kept-hours]")
     expect(offer).to_be_visible()
     expect(cell(page, PORTAL, MONDAY)).to_have_text("3.00")
@@ -114,21 +126,13 @@ def test_hours_are_not_lost_when_the_login_ends(e2e_org, open_as, clock):
     expect(box.get_by_label("Start").first).to_have_value("13:00")
     box.get_by_label("End").first.fill("15:00")
     box.get_by_role("button", name="Done").click()
-    expect(page.locator("#autosave-note")).to_contain_text("Saved at")
+    expect(note).to_contain_text("Saved at")
     assert sorted(TimeEntry.objects.values_list("work_date", "minutes")) == [
         (MONDAY, 180), (TUESDAY, 120),
     ]  # fmt: skip
 
-    wednesday = MONDAY + timedelta(days=2)
-    box = open_cell(page, PORTAL, wednesday)
-    box.get_by_label("Start").fill("13:00")
-    box.get_by_role("button", name="Done").click()
-    later(clock, page, minutes=29)
-    later(clock, page, minutes=2)
-    expect(page.locator("#login-ended")).to_be_visible()
-    page.get_by_label("Email").fill(e2e_org.dev2.email)
-    page.get_by_label("Password").fill(TEST_PASSWORD)
-    page.get_by_role("button", name="Log in").click()
+    half_typed(MONDAY + timedelta(days=2))
+    log_in_here(page, e2e_org.dev2.email)
     expect(page.locator("#who-am-i")).to_contain_text("Sara Ng")
     expect(offer).to_be_hidden()
     assert page.evaluate("sessionStorage.getItem('ts-kept-hours')") is None
@@ -142,11 +146,7 @@ def test_a_colleague_cannot_lock_me_out(e2e_org, open_as, anonymous):
     mine.locator("#who-am-i").click()
     mine.get_by_role("button", name="Log out").click()
     for _ in range(5):
-        anonymous.goto("/login/")
-        anonymous.get_by_label("Email").fill(e2e_org.dev1.email)
-        anonymous.get_by_label("Password").fill("Wrong-Password-1")
-        anonymous.get_by_role("button", name="Log in").click()
-        anonymous.wait_for_load_state()
+        log_in(anonymous, e2e_org.dev1.email, "Wrong-Password-1")
     expect(anonymous.get_by_role("heading", name="Login locked")).to_be_visible()
-    log_in_again(mine, e2e_org.dev1)
+    log_in_here(mine, e2e_org.dev1.email)
     expect(mine.locator("#who-am-i")).to_contain_text("John Kim")

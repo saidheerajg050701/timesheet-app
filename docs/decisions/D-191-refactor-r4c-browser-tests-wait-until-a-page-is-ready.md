@@ -36,6 +36,18 @@ wait for a step that is not a click. No browser test opens a context of its own 
 Proof at the time: the whole browser suite with slowed downloads (which failed T-323 and T-149
 every time before) passes; see the CHANGELOG for the repeat runs on both databases.
 
+**Added after Change 16: a login loads a whole new page.** T-394 failed once on GitHub (and
+every time with a slowed browser): after "Log in" it waited until it could see the new page, then
+read the browser's storage, but a page can be seen before its scripts have run. A page change
+without a reload has no such gap: it is drawn and started in one step. So:
+
+- Every login in a browser test goes through `conftest.log_in_here`, the only place that presses
+  "Log in". It waits for the new page to load and to be ready.
+- What the app shows only for a moment ("Your login has expired", 1.2 seconds) is checked inside
+  `helpers.login_page_held(page)`, which keeps the page there until the checks are done.
+- "Saved at …" also appears for a new row without hours. A test that then reads the database
+  waits for something only its own save can show (the status "Draft", the next page).
+
 ## Consequences
 
 - **Checked by:** [T-357](../testing.md#t-357); and by every browser test, which now runs through it

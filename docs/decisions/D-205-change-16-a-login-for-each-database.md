@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Architecture
-- **From:** Change 16 – ready for real data, Part C (commit pending)
+- **From:** Change 16 – ready for real data, Part C (`5274f9e`)
 - **Recorded:** 2026-12-10
 
 ## Context

@@ -260,7 +260,8 @@ def test_an_expired_or_altered_pay_import_preview_imports_nothing(org, login_as)
 def test_browser_tests_wait_until_a_page_is_ready():
     """T-357: every browser test gets its pages from conftest.new_context, whose pages cannot be
     clicked before js/app.js has marked them ready (first load, every page change, Back); no
-    browser test opens a context of its own (D-191)."""
+    browser test opens a context of its own, or logs in except through conftest, which waits
+    until the page after the login is ready (D-191)."""
     conftest = (ROOT / "tests/e2e/conftest.py").read_text()
     assert "context.add_init_script(WAIT_UNTIL_READY)" in conftest
     assert "html:not([data-ts-ready]) body { pointer-events: none !important; }" in conftest
@@ -269,6 +270,9 @@ def test_browser_tests_wait_until_a_page_is_ready():
         allowed = 1 if file.name == "conftest.py" else 0
         assert text.count("browser.new_context(") == allowed, file.name
         assert "time.sleep(" not in text, file.name
+        # A login loads a whole new page: only conftest.log_in_here waits for it properly.
+        assert text.count('name="Log in").click(') == allowed, file.name
+        assert "wait_for_load_state(" not in text, file.name  # can be answered by the old page
     script = (ROOT / "static/js/app.js").read_text()
     assert script.count("pageReady();") >= 6  # first load, swap, Back / Forward, "this page stays"
     assert script.count('root.removeAttribute("data-ts-ready")') == 2  # leaving, by link or Back

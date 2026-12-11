@@ -15,6 +15,7 @@ from tests.e2e.helpers import (
     add_row,
     cell,
     forget_toasts,
+    login_page_held,
     open_cell,
     status_of,
     week_url,
@@ -90,9 +91,10 @@ def test_copy_last_weeks_rows_in_the_browser(e2e_org, make_week, open_as):
     other = open_as(e2e_org.dev2)  # the login runs out before the button is pressed
     other.goto(week_url(THIS_WEEK))
     expire_login()
-    other.get_by_role("button", name="Copy last week's rows").click()
-    expect(toast(other)).to_have_text(EXPIRED)
-    assert other.locator("#main input[type=password]").count() == 0
+    with login_page_held(other):
+        other.get_by_role("button", name="Copy last week's rows").click()
+        expect(toast(other)).to_have_text(EXPIRED)
+        assert other.locator("#main input[type=password]").count() == 0
     expect(other).to_have_url(login_page_for(week_url(THIS_WEEK)))
 
 
@@ -131,7 +133,7 @@ def test_fill_across_in_the_browser(e2e_org, open_as):
     wait_until(page, lambda: this_week().count() == 5)  # the week saved itself
     saved = sorted(this_week().values_list("work_date", "minutes"))
     assert saved == [(MONDAY, 180), (TUESDAY, 180), (WEDNESDAY, 60), (THURSDAY, 180), (FRIDAY, 180)]
-    assert status_of(page).inner_text() == "Draft"  # saved, never submitted
+    expect(status_of(page)).to_have_text("Draft")  # saved, never submitted
 
     manager = open_as(e2e_org.manager)
     manager.goto(reverse("approval_week_edit", args=[PERIOD, "DEV2", PERIOD]))
@@ -235,8 +237,9 @@ def test_command_palette_in_the_browser(e2e_org, make_week, open_as, browser, li
     context.close()
 
     expire_login()
-    page.keyboard.press("Control+k")
-    expect(toast(page)).to_have_text(EXPIRED)
+    with login_page_held(page):
+        page.keyboard.press("Control+k")
+        expect(toast(page)).to_have_text(EXPIRED)
     expect(page).to_have_url(login_page_for("/reports/project-hours/?project=I-001"))
 
 

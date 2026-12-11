@@ -11,8 +11,18 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from apps.timesheets.models import TimeEntry
-from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in, new_context
-from tests.e2e.helpers import MONDAY, PORTAL, add_row, cell, forget_toasts, open_cell, week_url
+from tests.e2e.conftest import E2E, PERIOD, THIS_WEEK, log_in, log_in_here, new_context
+from tests.e2e.helpers import (
+    MONDAY,
+    PORTAL,
+    add_row,
+    cell,
+    forget_toasts,
+    login_page_held,
+    open_cell,
+    status_of,
+    week_url,
+)
 from tests.factories import TEST_PASSWORD
 
 pytestmark = E2E
@@ -36,13 +46,6 @@ def expire_login():
 def login_page_for(path):
     """The login page that returns to `path` afterwards."""
     return re.compile(re.escape(f"/login/?next={quote(path, safe='/')}") + "$")
-
-
-def log_in_here(page, employee):
-    """Fill in the login page the person was sent to."""
-    page.get_by_label("Email").fill(employee.email)
-    page.get_by_label("Password").fill(TEST_PASSWORD)
-    page.get_by_role("button", name="Log in").click()
 
 
 def fill(page, row, day, start, end):
@@ -93,7 +96,7 @@ def test_expired_login_on_a_link_a_button_and_back(e2e_org, open_as):
     expect(page.get_by_role("button", name="Log in")).to_be_visible()
     expect(page.locator("#sidebar")).to_have_count(0)
     assert not page.evaluate(MARKED)  # a whole new page
-    log_in_here(page, e2e_org.dev1)
+    log_in_here(page, e2e_org.dev1.email)
     expect(page.get_by_role("heading", level=1)).to_have_text("My change requests")
 
     page.goto(week_url(THIS_WEEK))
@@ -101,7 +104,7 @@ def test_expired_login_on_a_link_a_button_and_back(e2e_org, open_as):
     page.get_by_role("button", name="Save draft").click()  # a button
     expect(page).to_have_url(login_page_for(week_url(THIS_WEEK)))
     expect(page.locator("#sidebar")).to_have_count(0)
-    log_in_here(page, e2e_org.dev1)
+    log_in_here(page, e2e_org.dev1.email)
     expect(page.get_by_role("heading", level=1)).to_contain_text("Week of Sunday, Oct 18, 2026")
 
     menu(page, "Timesheets").click()
@@ -127,40 +130,44 @@ def test_expired_login_while_working_on_a_week(e2e_org, open_as):
     fill(page, PORTAL, MONDAY, "09:00", "12:00")
     note = page.locator("#autosave-note")
     expect(note).to_contain_text("Saved at")
+    expect(status_of(page)).to_have_text("Draft")  # Monday is in it, not only the empty new row
     login_fields = page.locator("#main input[type=password]")
 
     # Autosave (the day summary is held back here, so the autosave is what finds out).
     page.route("**/totals/", lambda route: route.abort())
     expire_login()
-    fill(page, PORTAL, TUESDAY, "09:00", "10:00")
-    expect(note).to_contain_text("Could not save: your login has ended.")
-    expect(page.locator("#toasts .app-toast")).to_have_text(EXPIRED)
-    assert login_fields.count() == 0 and page.locator("#entries").count() == 1
+    with login_page_held(page):
+        fill(page, PORTAL, TUESDAY, "09:00", "10:00")
+        expect(note).to_contain_text("Could not save: your login has ended.")
+        expect(page.locator("#toasts .app-toast")).to_have_text(EXPIRED)
+        assert login_fields.count() == 0 and page.locator("#entries").count() == 1
     expect(page).to_have_url(login_page_for(week))
     page.unroute("**/totals/")
-    log_in_here(page, e2e_org.dev1)
+    log_in_here(page, e2e_org.dev1.email)
     expect(page.get_by_role("heading", level=1)).to_contain_text("Week of Sunday, Oct 18, 2026")
     expect(cell(page, PORTAL, MONDAY)).to_contain_text("3.00")  # what had been saved
     assert TimeEntry.objects.count() == 1  # Tuesday never reached the server
 
     # A row action.
     expire_login()
-    page.get_by_role("button", name=f"Row actions for {PORTAL}").click()
-    page.get_by_role("button", name="Delete row").click()
-    page.locator("dialog[open]").get_by_role("button", name="Delete row").click()
-    expect(page.locator("#toasts .app-toast")).to_have_text(EXPIRED)
-    assert login_fields.count() == 0 and page.locator("#entries").count() == 1
+    with login_page_held(page):
+        page.get_by_role("button", name=f"Row actions for {PORTAL}").click()
+        page.get_by_role("button", name="Delete row").click()
+        page.locator("dialog[open]").get_by_role("button", name="Delete row").click()
+        expect(page.locator("#toasts .app-toast")).to_have_text(EXPIRED)
+        assert login_fields.count() == 0 and page.locator("#entries").count() == 1
     expect(page).to_have_url(login_page_for(week))
-    log_in_here(page, e2e_org.dev1)
+    log_in_here(page, e2e_org.dev1.email)
     expect(cell(page, PORTAL, MONDAY)).to_contain_text("3.00")  # the row was not deleted
 
     # The live day summary, while typing in an open day.
     expire_login()
-    panel = open_cell(page, PORTAL, TUESDAY)
-    panel.get_by_label("Start").fill("09:00")
-    panel.get_by_label("End").fill("10:00")
-    expect(page.locator("#toasts .app-toast")).to_have_text(EXPIRED)
-    assert login_fields.count() == 0 and page.locator("#day-summary").count() == 1
+    with login_page_held(page):
+        panel = open_cell(page, PORTAL, TUESDAY)
+        panel.get_by_label("Start").fill("09:00")
+        panel.get_by_label("End").fill("10:00")
+        expect(page.locator("#toasts .app-toast")).to_have_text(EXPIRED)
+        assert login_fields.count() == 0 and page.locator("#day-summary").count() == 1
     expect(page).to_have_url(login_page_for(week))
     assert TimeEntry.objects.count() == 1
 

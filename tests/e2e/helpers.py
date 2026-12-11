@@ -2,6 +2,7 @@
 search box, row menus and report downloads."""
 
 import re
+from contextlib import contextmanager
 from datetime import timedelta
 
 from django.urls import reverse
@@ -26,6 +27,29 @@ def forget_toasts(page):
     save is still running (T-342). The next `expect(page.get_by_role("alert"))` can then only
     be answered by the action's own message, which arrives with the page that follows it."""
     page.evaluate("document.querySelectorAll('#toasts .app-toast').forEach(t => t.remove())")
+
+
+# The app shows "Your login has expired" for 1.2 seconds, then leaves (TS.toLogin in js/app.js).
+HOLD_LEAVING = """() => {
+  const start = window.setTimeout;
+  const held = [];
+  window.setTimeout = (run, wait, ...rest) =>
+    wait === 1200 ? held.push(run) : start(run, wait, ...rest);
+  window.leaveNow = () => {
+    window.setTimeout = start;
+    held.forEach((run) => start(run, 0));
+    return held.length;
+  };
+}"""
+
+
+@contextmanager
+def login_page_held(page):
+    """Inside this block the page that says "Your login has expired" stays until it has been
+    checked, however slow the machine is; after the block it leaves for the login page."""
+    page.evaluate(HOLD_LEAVING)
+    yield
+    assert page.evaluate("window.leaveNow()") == 1  # it was about to leave, once
 
 
 def status_of(page):

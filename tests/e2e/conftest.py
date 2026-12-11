@@ -179,10 +179,19 @@ def anonymous(browser, live_server):
     context.close()
 
 
-def log_in(page, email, password):
-    page.goto("/login/")
+def log_in_here(page, email, password=TEST_PASSWORD):
+    """Fill in the login page on screen, and go on once the page that answers is ready. Logging
+    in loads a whole new page: what it shows is there before its scripts have run, so a test
+    that only waits to see something can read the page too early (T-394 failed that way on
+    GitHub), and page_ready() alone could be answered by the login page being left. This is
+    the only place that presses the button (T-357)."""
     page.get_by_label("Email").fill(email)
     page.get_by_label("Password").fill(password)
-    page.get_by_role("button", name="Log in").click()
-    page.wait_for_load_state()
+    with page.expect_navigation():
+        page.get_by_role("button", name="Log in").click()
     page_ready(page)
+
+
+def log_in(page, email, password):
+    page.goto("/login/")
+    log_in_here(page, email, password)

@@ -7,7 +7,7 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.2 | [Change 16 – Ready for real data, Part C: imports and guards](#52--change-16--ready-for-real-data-part-c-imports-and-guards) | commit pending | 2026-12-10 |
+| 5.2 | [Change 16 – Ready for real data, Part C: imports and guards](#52--change-16--ready-for-real-data-part-c-imports-and-guards) | `5274f9e` | 2026-12-10 |
 | 5.1 | [Change 16 – Ready for real data, Part B: who viewed pay](#51--change-16--ready-for-real-data-part-b-who-viewed-pay) | `388d9ef` | 2026-12-10 |
 | 5.0 | [Change 16 – Ready for real data, Part A: login safety](#50--change-16--ready-for-real-data-part-a-login-safety) | `50cbb00` | 2026-12-10 |
 | 4.11 | [Refactor R4c – First day and docs (Part B)](#411--refactor-r4c--first-day-and-docs-part-b) | `449163c` | 2026-12-10 |
@@ -61,6 +61,11 @@ The company's own data can be loaded from files, and can't be mixed with the dem
   Git and refused by the commit check.
 - The Cancel button of the Admin's own pages is readable again in both themes.
 - **Tests:** 505 (452 + 52 browser on each database, 1 skipped on each).
+- **Afterwards, tests only (no change in the app):** T-394 failed once at random on GitHub, for
+  Part B's commit. After a login the test read the page before its scripts had run. Every login
+  in a browser test now goes through one step that waits for the new page to be ready (T-357
+  checks it). Four more tests that depended on a quick machine no longer do: T-167, T-324, T-334
+  and T-336 ([D-191](docs/decisions/D-191-refactor-r4c-browser-tests-wait-until-a-page-is-ready.md)).
 
 ## 5.1 – Change 16 – Ready for real data, Part B: who viewed pay
 

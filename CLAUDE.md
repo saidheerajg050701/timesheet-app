@@ -206,7 +206,8 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   on its way): keep it true in every new way a page can start or stay. Browser tests get
   their pages only from `tests/e2e/conftest.new_context` (clicks wait for that mark; no
   `browser.new_context` in a test, no sleeps; T-357); a step that is not a click uses
-  `page_ready(page)`. A new page is covered by T-365 (login needed) and T-363 (no-store)
+  `page_ready(page)`; every login goes through `log_in` / `log_in_here` (a whole new page is
+  visible before its scripts have run). A new page is covered by T-365 (login needed) and T-363 (no-store)
   without being listed.
 - First day in Docker (D-196): the `web` image holds no test tools — a task in tasks.py that
   needs one calls `needs(tool, task)` first (it names `docker compose run --rm tests python

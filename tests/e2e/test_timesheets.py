@@ -145,7 +145,7 @@ def test_weekly_grid_in_the_browser(e2e_org, make_week, open_as):
     warnings = []
     page.on("dialog", lambda dialog: warnings.append(dialog.type))
     page.get_by_role("link", name="Dashboard").click()
-    expect(page).to_have_url(re.compile(r"/$"))
+    expect(page.get_by_role("heading", level=1)).to_have_text("Dashboard")  # saved, then left
     assert warnings == []
     assert TimeEntry.objects.count() == 3  # two time slots and the leave
     page.goto(week_url(THIS_WEEK))
