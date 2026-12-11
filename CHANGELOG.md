@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.0 | [Change 16 – Ready for real data, Part A: login safety](#50--change-16--ready-for-real-data-part-a-login-safety) | commit pending | 2026-12-10 |
+| 5.1 | [Change 16 – Ready for real data, Part B: who viewed pay](#51--change-16--ready-for-real-data-part-b-who-viewed-pay) | commit pending | 2026-12-10 |
+| 5.0 | [Change 16 – Ready for real data, Part A: login safety](#50--change-16--ready-for-real-data-part-a-login-safety) | `50cbb00` | 2026-12-10 |
 | 4.11 | [Refactor R4c – First day and docs (Part B)](#411--refactor-r4c--first-day-and-docs-part-b) | `449163c` | 2026-12-10 |
 | 4.10 | [Refactor R4c – Pre-handover fixes (Part A)](#410--refactor-r4c--pre-handover-fixes-part-a) | `745b34e` | 2026-12-10 |
 | 4.9 | [Refactor R4b – Docker, any OS, handover (Part B)](#49--refactor-r4b--docker-any-os-handover-part-b) | `58557d8` | 2026-12-09 |
@@ -37,6 +38,20 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.1 – Change 16 – Ready for real data, Part B: who viewed pay
+
+Looking at pay now leaves a trace ([D-202](docs/decisions/D-202-change-16-who-viewed-pay.md), T-401 … T-406). **Migration:**
+`audit/0005_pay_views` (one new table, one new audit action for Part C). Nothing stored is changed.
+- **One line per page opened or file downloaded** that shows a salary, a rate, a cost or payroll
+  hours: the employee, Pay and pay-change audit pages in the Admin, the Pay CSV export and import
+  preview, Project budget (page, Excel, CSV), payroll registers and all payroll CSVs, and the
+  Admin's payroll week records. It says who, when, what and whose — never an amount.
+- **No trace, no view:** if the line can't be written, the page or file isn't shown.
+- **Admin → Audit → Pay views** for HR admins only: filters by person, what and date, search by
+  employee; nobody can change or delete a line.
+- Nothing else changed: the same people see the same pages, numbers and files.
+- **Tests:** 491 (439 + 51 browser on each database, 1 skipped on each).
 
 ## 5.0 – Change 16 – Ready for real data, Part A: login safety
 

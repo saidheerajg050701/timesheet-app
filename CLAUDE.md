@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-201, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-202, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -148,9 +148,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-401 and get a row in the
+  tests in the same change. New catalogued tests continue at T-407 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-202 …) as a new file
+- Decisions: a new decision takes the next number (D-203 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -226,6 +226,11 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   never keep pay in the browser. Lockout rules are services/lockout.py only (LockoutHandler for
   django-axes), the client's address client_address.py only (TRUSTED_PROXY_COUNT).
   config/settings/test.py makes logins last a year: a test of the rule sets the real times.
+- Who viewed pay (D-202): every page or file that shows a salary, a rate, a cost or payroll
+  hours calls apps/audit/services/pay_views.record_view once, after the permission check and
+  before anything is sent (no row, no page); never an amount in it. PayView is append-only and
+  read only in Admin → Pay views. T-402 fails for a page that shows pay without a row, and for a
+  new payroll, pay or budget address that isn't classified there.
 - Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).

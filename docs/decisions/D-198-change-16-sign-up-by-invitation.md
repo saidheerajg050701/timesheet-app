@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Login
-- **From:** Change 16 – ready for real data, Part A (commit pending)
+- **From:** Change 16 – ready for real data, Part A (`50cbb00`)
 - **Recorded:** 2026-12-10
 
 ## Context

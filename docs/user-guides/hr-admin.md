@@ -59,6 +59,20 @@ On an employee's page, **Pay** shows the current pay and the history.
 - Someone listed under **Rate missing** in Project budget has no pay record for those days: add
   one here.
 
+## Who viewed pay
+
+**Admin → Audit → Pay views** lists everyone who looked at pay, costs or payroll hours: the
+time, the person, **what** they opened (an employee's pay, Project budget, a payroll register, a
+download …) and **whose** it was — one employee, or the people, projects and pay period. It never
+shows an amount. Each page opened and each file downloaded is one line; opening it again is
+another.
+- **Find** the views of one person's pay: type the employee's name or ID in the search box. (The
+  search also finds views *by* that person.) **Filter** by viewer, by what was opened, by date.
+- Views of "Everyone" or "Own team" include that person too: filter by what, then look at the period.
+- Your own views are in it as well: opening an employee's page in the Admin counts, because it
+  shows their current pay. Looking at this list doesn't.
+- Nobody can change or delete a line, and only HR admins can read it.
+
 ## Teams
 
 **Admin → Directory → Teams:** add and edit teams (name and department).

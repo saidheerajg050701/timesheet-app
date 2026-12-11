@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from apps.audit.services.pay_views import What
 from apps.projects.services.projects import search_projects
 from apps.reports.services import cost_files
 from apps.reports.services.project_costs import NOTES, project_costs
@@ -125,6 +126,7 @@ def _budget_url(name, report, **changes):
 @require_GET
 def project_budget(request):
     report = _costs(request)
+    cost_files.record_cost_view(report, What.BUDGET)
     for row in report.by_manager:  # each manager drills into their own group (D-162)
         if row.employee is not None:
             code = row.employee.employee_code
@@ -169,6 +171,7 @@ def project_budget(request):
 @require_GET
 def project_budget_xlsx(request):
     report = _costs(request)
+    cost_files.record_cost_view(report, What.BUDGET_XLSX)
     response = HttpResponse(cost_files.workbook(report), content_type=XLSX)
     response["Content-Disposition"] = (
         f'attachment; filename="{cost_files.file_name(report, "xlsx")}"'
@@ -180,6 +183,7 @@ def project_budget_xlsx(request):
 @require_GET
 def project_budget_csv(request):
     report = _costs(request)
+    cost_files.record_cost_view(report, What.BUDGET_CSV)
     text = "\ufeff" + cost_files.detail_csv(report)
     response = HttpResponse(text, content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = (

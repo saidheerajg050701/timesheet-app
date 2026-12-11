@@ -1,10 +1,11 @@
-"""Browser tests: HR in Admin — deactivate, password reset."""
+"""Browser tests: HR in Admin — deactivate, password reset, who viewed costs."""
 
 import re
 
 from django.urls import reverse
 from playwright.sync_api import expect
 
+from apps.audit.models import PayView
 from tests.e2e.conftest import E2E, log_in
 from tests.e2e.helpers import (
     NEW_PASSWORD,
@@ -58,3 +59,29 @@ def test_hr_password_reset_forces_a_change(e2e_org, open_as, anonymous):
     expect(page.get_by_text("Your password was changed.")).to_be_visible()
     page.goto(reverse("timesheets"))
     expect(page).to_have_url(re.compile(r"/timesheets/$"))
+
+
+def test_hr_reads_who_viewed_costs(e2e_org, open_as):
+    """T-406: E2E a manager opens Project budget from the sidebar, without a page reload, and goes
+    back to it: one row each time; HR finds them in Admin → Pay views, filtered by the
+    manager, with whose costs they were (D-202)."""
+    manager = open_as(e2e_org.manager)
+    menu = manager.locator("#main-menu")
+    menu.get_by_role("link", name="Project budget", exact=True).click()
+    expect(manager.get_by_role("heading", level=1)).to_have_text("Project budget")
+    assert PayView.objects.count() == 1
+    menu.get_by_role("link", name="Dashboard", exact=True).click()
+    expect(manager.get_by_role("heading", level=1)).not_to_have_text("Project budget")
+    manager.go_back()
+    expect(manager.get_by_role("heading", level=1)).to_have_text("Project budget")
+    assert PayView.objects.count() == 2
+
+    hr = open_as(e2e_org.hr)
+    hr.goto(reverse("admin:directory_employee_change", args=[e2e_org.dev1.pk]))  # a row of HR's
+    hr.get_by_role("link", name="Pay views", exact=True).first.click()
+    filters = hr.locator("#changelist-filter")
+    filters.get_by_role("link", name="MANAGER Priya Shah").click()
+    rows = hr.locator("#result_list tbody tr")
+    expect(rows).to_have_count(2)
+    expect(rows.first).to_contain_text("Project budget")
+    expect(rows.first).to_contain_text("Own team, direct and below")

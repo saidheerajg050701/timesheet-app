@@ -1,6 +1,6 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-400)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-406)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
 **Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b),
@@ -8,12 +8,12 @@ on both databases ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)):
 
 | Database | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| SQLite (the default) | 434 passed, 1 skipped | 50 passed | **98.68 %** |
-| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 434 passed, 1 skipped | 50 passed | **98.66 %** |
+| SQLite (the default) | 439 passed, 1 skipped | 51 passed | **98.75 %** |
+| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 439 passed, 1 skipped | 51 passed | **98.72 %** |
 
-485 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
+491 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
 run shows 1 skipped. Parametrised cases are counted separately. The script fails below 80 %
-coverage. The 400 catalogued tests are the ones with an ID; the rest are small helper checks
+coverage. The 406 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -186,6 +186,8 @@ tests/
   audit/
     unit/
       test_audit.py       # exactly one of actor / system_actor (D-14)
+    integration/
+      test_pay_views.py   # Change 16: who viewed pay is recorded (T-401 – T-405)
   notifications/          # email (Change 13, D-175); tests use the mail_on fixture
     unit/
       test_safety.py      # company addresses only, mail stays on this Mac, checks E001/E002 (T-271, T-272)
@@ -214,7 +216,7 @@ tests/
     test_auth.py           # sign-up by invitation, forgot password, pages people may not open (T-146, T-155, T-392)
     test_login_end.py      # Change 16: the warning before a login ends, hours kept and restored, known browsers (T-393 – T-395)
     test_setup.py          # Refactor R4b: browser tests never share a database connection with the test server (T-343)
-    test_admin.py          # HR: deactivate, password reset (T-153, T-154)
+    test_admin.py          # HR: deactivate, password reset, who viewed costs (T-153, T-154, T-406)
     test_timesheets.py     # the weekly grid, rows, row menus, tasks, project search, deadlines
     test_approvals.py      # change requests, Edit directly, approvals, manager decisions
     test_payroll.py        # payroll records, export, registers
@@ -250,8 +252,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-401**, …): its docstring starts with the ID, e.g.
-  `"""T-401: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-407**, …): its docstring starts with the ID, e.g.
+  `"""T-407: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -663,6 +665,12 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-398"></a>T-398 | Security | A link's secret stays out of the logs | Neither the server's line per request nor a logged error shows it (D-197) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
 | <a id="t-399"></a>T-399 | Login | A link refused at the last moment changes nothing | The link ended between opening the page and choosing the password (used, an account made another way, another address): no account, no new password, the page says so (D-197 – D-199) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
 | <a id="t-400"></a>T-400 | Sign-up | HR reads that an invitation could not be sent | The mail server's refusal is shown at once and in the list; sending again works (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-401"></a>T-401 | Audit | Every view of pay leaves one row | Each page that shows pay, costs or a register, and each download: one row with who, when, what and whose, never an amount; again when opened again (D-202) | `tests/audit/integration/test_pay_views.py` | ✅ Pass |
+| <a id="t-402"></a>T-402 | Audit | No page shows pay without a row | Walks every address as HR, a manager and payroll: whatever holds the test salary or rate has left a row; every payroll, pay and budget address is recorded or listed as showing none (D-202) | `tests/audit/integration/test_pay_views.py` | ✅ Pass |
+| <a id="t-403"></a>T-403 | Audit | Refused people see nothing and leave no row | 403 leaves no row; when the row can't be written the page or file isn't shown (D-202) | `tests/audit/integration/test_pay_views.py` | ✅ Pass |
+| <a id="t-404"></a>T-404 | Audit | The record is append-only and for HR | No change or deletion, single or in bulk; Admin → Pay views for HR admins only, with filters and search; looking at it leaves no row (D-202) | `tests/audit/integration/test_pay_views.py` | ✅ Pass |
+| <a id="t-405"></a>T-405 | Audit | The scope says whose costs were seen | Own team, direct reports, one manager's group, everyone; projects, dates, a register's filters; one payroll week record; an ordinary audit row leaves none (D-202) | `tests/audit/integration/test_pay_views.py` | ✅ Pass |
+| <a id="t-406"></a>T-406 | E2E | HR reads who viewed costs | Project budget opened from the sidebar and again with Back: one row each; HR finds them by the manager in Admin → Pay views (D-202) | `tests/e2e/test_admin.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

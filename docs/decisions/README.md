@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-202, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-203, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-201).
+and the guide write it (D-01 … D-202).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -212,3 +212,4 @@ and the guide write it (D-01 … D-201).
 | [D-199](D-199-change-16-forgot-password-by-email.md) | Change 16 – forgot password by email | Login | Change 16 – ready for real data | Accepted |
 | [D-200](D-200-change-16-a-login-ends-by-itself.md) | Change 16 – a login ends by itself | Login | Change 16 – ready for real data | Accepted |
 | [D-201](D-201-change-16-lockout-by-place-and-known-browsers.md) | Change 16 – lockout by place, and known browsers | Login | Change 16 – ready for real data | Accepted |
+| [D-202](D-202-change-16-who-viewed-pay.md) | Change 16 – who viewed pay is recorded | Audit | Change 16 – ready for real data | Accepted |

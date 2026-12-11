@@ -102,7 +102,8 @@ Hours. Managers also get:
   click a manager to look at their group) and **By employee**: everyone in scope, with 0.00 rows
   and a note such as "Hours not approved yet" or "On leave".
 
-Excel and CSV downloads are written to the audit log. A shared link with an option you don't
+Opening **Project budget** and downloading it is recorded for HR (who, when, whose costs — never
+the amounts). Excel and CSV downloads are written to the audit log. A shared link with an option you don't
 have simply shows your default report (someone who manages nobody is told the page is not allowed instead).
 
 ## Reports → Project budget

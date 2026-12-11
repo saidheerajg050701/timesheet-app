@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.audit.services.pay_views import EVERYONE, What, record_view
 from apps.directory.services.permissions import payroll_required
 from apps.payroll.models import PayrollAdjustment, PayrollRegister, PayrollWeek
 from apps.payroll.services.adjustments import closed_periods
@@ -53,6 +54,12 @@ def _csv(text, filename):
     response = HttpResponse("\ufeff" + text, content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+def _viewed(request, what, start=None, end=None, **details):
+    """Payroll pages and files hold everyone's hours: who opened them is recorded (D-202)."""
+    end = end or (period_end_for(start) if start else None)
+    record_view(request.user.employee, what, people=EVERYONE, start=start, end=end, **details)
 
 
 def _mark_settled_in(records):
@@ -148,6 +155,8 @@ def payroll_period(request, period):
         **(_detail_tables(request, period) if show_records else {}),
         **_out_of_sync(),
     }
+    used = {name: text for name, text in context.get("filters", {}).items() if text}
+    _viewed(request, What.REGISTER, period, filters=used, status=view.state.status)
     return render(request, "payroll/period.html", context)
 
 
@@ -186,6 +195,7 @@ def payroll_register_paid(request, period):
 def payroll_register_csv(request, period):
     """The finalized register as CSV, as often as needed; never changes anything (D-135)."""
     register = get_object_or_404(PayrollRegister, period_start=period)
+    _viewed(request, What.REGISTER_CSV, period)
     return _csv(register_csv([register]), f"payroll-register_{file_stem(register)}.csv")
 
 
@@ -193,6 +203,7 @@ def payroll_register_csv(request, period):
 def payroll_detail_csv(request, period):
     """The register's batch as the detailed WEEK / ADJUSTMENT CSV (D-123, D-135)."""
     register = get_object_or_404(PayrollRegister, period_start=period)
+    _viewed(request, What.DETAIL_CSV, period)
     return _csv(batches_csv(register.batches), f"payroll-detail_{file_stem(register)}.csv")
 
 
@@ -207,9 +218,11 @@ def payroll_registers_csv(request):
         registers = registers.filter(period_start__lte=_date(last))
     found = list(registers)
     if found:
-        name = f"payroll-registers_{found[0].period_start}_to_{found[-1].period_end}.csv"
+        start, end = found[0].period_start, found[-1].period_end
+        name = f"payroll-registers_{start}_to_{end}.csv"
+        _viewed(request, What.REGISTERS_CSV, start, end, registers=len(found))
     else:
-        name = "payroll-registers_none.csv"
+        name = "payroll-registers_none.csv"  # nothing in it: nothing seen
     return _csv(register_csv(found, with_period=True), name)
 
 
@@ -221,6 +234,7 @@ def payroll_batch_csv(request, batch):
         or PayrollAdjustment.objects.filter(export_batch=batch).exists()
     ):
         raise Http404("No such batch.")
+    _viewed(request, What.BATCH_CSV, batch=batch)
     return _csv(batches_csv([batch]), f"payroll-{batch}.csv")
 
 
@@ -270,6 +284,7 @@ def payroll_pending_csv(request):
     now = timezone.now()
     period = _pending_period(request, now)
     report = pending_by_manager(period, now)
+    _viewed(request, What.PENDING_CSV, period)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(PENDING_COLUMNS)

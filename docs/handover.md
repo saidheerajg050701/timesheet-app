@@ -32,7 +32,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-201).
+[decisions](decisions/README.md) (D-01 … D-202).
 
 ## Start it
 
@@ -60,14 +60,14 @@ or, without Docker, `make test` (= `bash scripts/test_all.sh` = `uv run python t
 on SQLite. Either runs, in order: Ruff, "no forgotten migration", Django's system check, the
 unit and integration tests with coverage, and the browser tests (Playwright, Chromium).
 
-- **485 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
+- **491 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
   on **SQLite and PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)).
 - **GitHub Actions** runs the same script on both databases on every push and pull request,
   plus the pre-commit checks, a secrets scan of the history, a vulnerability check of the
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-400).
+  catalogue of every rule's test (T-01 … T-406).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -197,8 +197,9 @@ DONE" above.
 7. Encrypt the databases and the backups (pay is stored in plain form and every backup holds
    it), give the payroll database its own credentials, and rehearse a restore.
 8. Add monitoring and an error tracker; keep amounts and form data out of every log.
-9. Write retention and privacy rules (nothing can be deleted today), and decide whether
-   looking at pay or costs should be audited (only changes and downloads are).
+9. Write retention and privacy rules (nothing can be deleted today). ✅ **Done in the code
+   (Change 16, D-202):** who looked at pay, costs or payroll hours is recorded (Admin → Pay
+   views). Still yours: how long to keep that record, who reads it, and telling people about it.
 10. Have payroll, HR and legal confirm the pay rules: overtime above the expected weekly
     hours, no holiday calendar, the app's own CSV format.
 11. Move the repository to a company account, decide public or private, and turn on branch

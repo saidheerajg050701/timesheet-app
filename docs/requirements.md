@@ -60,6 +60,7 @@ All `.env` settings: [architecture → Settings and configuration](architecture.
 | Manage employees, teams, projects, tasks, budgets; read the audit log (Django Admin) | — | — | — | ✅ |
 | **Employee pay** — salaries, pay types, history, Pay CSV ([D-167](decisions/D-167-only-admins-see-or-change-pay.md)) | — | — | — | ✅ only |
 | Reports → Project budget: labour cost, budget vs cost, per-person hourly rate and cost ([D-170](decisions/D-170-reports-project-budget-who-sees-what.md)) | — | ✅ own + tree (never salaries) | ✅ everyone (view only) | ✅ everyone |
+| Pay views: who looked at pay, costs or payroll hours, when and whose ([D-202](decisions/D-202-change-16-who-viewed-pay.md)) | — | — | — | ✅ |
 | Email log (read-only), Send reminders now, Preview emails ([FR-14](#fr-14-email-notifications)) | — | — | — | ✅ |
 | Receives emails ([FR-14](#fr-14-email-notifications)) | ✅ own weeks and periods | ✅ + their people's submissions and change requests | ✅ own | ✅ + people with no manager |
 

@@ -16,6 +16,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html_join
 
+from apps.audit.services.pay_views import What, record_view
 from apps.compensation.admin import PayAdminMixin
 from apps.directory.admin_base import AuditedAdmin, ViewOnlyAdmin
 from apps.directory.forms import ImportForm
@@ -291,7 +292,12 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
                 "no_account": check_eligibility(employee).ok,
                 "wrong_passwords": lockout.has_failures(employee.email, now=timezone.now()),
             }
-        return super().change_view(request, object_id, form_url, {**extra, **(extra_context or {})})
+        response = super().change_view(
+            request, object_id, form_url, {**extra, **(extra_context or {})}
+        )
+        if employee is not None and response.status_code == 200:  # it shows the current pay (D-202)
+            record_view(request.user.employee, What.EMPLOYEE, employee=employee)
+        return response
 
     # --- password reset (D-91) ------------------------------------------------------------
 

@@ -379,6 +379,7 @@ Main database (`db.sqlite3`):
 | timesheets | `ChangeRequest` | a request to change a week: OPEN / REJECTED / UNLOCKED / EDITED |
 | compensation | `PayRecord` | pay history, append-only: SALARIED or HOURLY, salary, hourly rate, effective from; table `directory_payrecord` ([D-166](decisions/D-166-employee-pay-is-history.md)) |
 | audit | `AuditLog` | action, entity, actor or system actor, before/after, linked change request |
+| audit | `PayView` | who viewed pay, costs or payroll hours: viewer, time, what, whose; append-only, never an amount ([D-202](decisions/D-202-change-16-who-viewed-pay.md)) |
 | notifications | `EmailLog` | one row per email per recipient: kind, unique key, recipient, subject, related week / pay period / change request, status QUEUED / SENT / SKIPPED / FAILED, error, created and sent times ([D-175](decisions/D-175-change-13-email-notifications-local-only.md)) |
 
 Payroll database (`payroll.sqlite3`): `PayrollWeek` (one live record per employee and week;

@@ -13,6 +13,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
+from apps.audit.services.pay_views import EVERYONE, What, record_view
 from apps.compensation.models import PayRecord
 from apps.compensation.services.access import can_manage_pay
 from apps.compensation.services.pay import (
@@ -137,6 +138,7 @@ class PayAdminMixin:
             )
             self.message_user(request, f"Pay change saved for {employee}.", messages.SUCCESS)
             return redirect("admin:directory_employee_pay", employee.pk)
+        record_view(request.user.employee, What.PAY, employee=employee)  # who saw it (D-202)
         return self.pay_page(
             request,
             "pay.html",
@@ -150,6 +152,7 @@ class PayAdminMixin:
 
     def pay_export_view(self, request):
         ensure(can_manage_pay(request.user.employee))
+        record_view(request.user.employee, What.PAY_EXPORT, people=EVERYONE)  # D-202
         text = export_pay(request.user.employee)
         response = HttpResponse("\ufeff" + text, content_type="text/csv; charset=utf-8")
         stamp = timezone.localdate().isoformat()
@@ -194,4 +197,6 @@ class PayAdminMixin:
                 context["errors"] = exc.errors
             else:
                 context["payload"] = signing.dumps(text, salt=PAY_IMPORT_SALT, compress=True)
+                people = f"{len(rows)} row(s) of an uploaded file"  # D-202
+                record_view(request.user.employee, What.PAY_IMPORT, people=people)
         return self.pay_page(request, "pay_import.html", title, **context)

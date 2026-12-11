@@ -14,6 +14,8 @@ from openpyxl import Workbook
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
+from apps.audit.services.pay_views import EVERYONE, record_view
+from apps.compensation.services.access import can_see_everyones_costs
 from apps.payroll.services.export import safe_cell
 from apps.projects.services.tasks import TASK_NOT_RECORDED
 from apps.reports.services.project_costs import NOTES, RATE_MISSING
@@ -52,6 +54,22 @@ HOUR_HEADINGS = {
 def file_name(report, extension):
     f = report.filters
     return f"project-costs_{f.start.isoformat()}_to_{f.end.isoformat()}.{extension}"
+
+
+def record_cost_view(report, what):
+    """Who opened the report or downloaded it, and whose rates it showed (D-202)."""
+    f = report.filters
+    if f.manager is not None:
+        people = f"The group of {f.manager}"
+    elif f.scope == "direct":
+        people = "Own direct reports"
+    elif can_see_everyones_costs(report.viewer):
+        people = EVERYONE
+    else:
+        people = "Own team, direct and below"
+    return record_view(
+        report.viewer, what, people=people, projects=f.projects, start=f.start, end=f.end
+    )
 
 
 def audit_download(report, fmt, rows):

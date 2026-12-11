@@ -97,6 +97,7 @@ def pages():
         ("hr", "styleguide", reverse("styleguide")),
         ("hr", "admin", reverse("admin:index")),
         ("hr", "admin-invite-everyone", reverse("admin:directory_employee_invite_all")),
+        ("hr", "admin-pay-views", reverse("admin:audit_payview_changelist")),
         ("hr", "admin-invitations", reverse("admin:directory_invitation_changelist")),
         ("hr", "admin-employees", reverse("admin:directory_employee_changelist")),
         ("hr", "admin-employee", reverse("admin:directory_employee_change", args=[dev1_pk])),

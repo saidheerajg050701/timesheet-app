@@ -75,3 +75,8 @@ Your own timesheet, Dashboard and Project hours work as for every employee
 ## Search (⌘K or Ctrl+K)
 
 The search (**⌘K** / **Ctrl+K**, or the **Search** button at the top) finds any employee by name or Employee ID and opens the latest finished pay period's register for them (the **Employee** filter is set once that register is no longer Open); it also finds pages, your own weeks and projects.
+
+## What is recorded
+
+HR can see who opened a register, downloaded a payroll file or looked at Project budget, and when
+— never the hours or amounts ([D-202](../decisions/D-202-change-16-who-viewed-pay.md)).
