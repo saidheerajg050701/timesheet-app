@@ -194,7 +194,7 @@
     saveTimer = setTimeout(autosave, 1500);
   }
 
-  function autosave() {
+  function autosave(evenWithDialog) {
     // Resolves to true when nothing is left unsaved.
     clearTimeout(saveTimer);
     var form = autosaveForm();
@@ -203,12 +203,14 @@
     // more was typed meanwhile) is saved next.
     if (saving) return saving.then(function () { return dirty ? autosave() : true; });
     if (!dirty) return Promise.resolve(true);
-    if (dialogOpen()) return Promise.resolve(false);
+    if (dialogOpen() && !evenWithDialog) return Promise.resolve(false);
     saveNote("saving", "Saving…");
     dirty = false; // whatever is typed from now on is a new change
     saving = fetch(form.dataset.autosaveUrl, {
       method: "POST", body: new FormData(form), credentials: "same-origin",
-      headers: { "X-Requested-With": "XMLHttpRequest" },
+      headers: window.TS.quiet
+        ? { "X-Requested-With": "XMLHttpRequest", "X-Not-Activity": "1" } // before the login ends (D-200)
+        : { "X-Requested-With": "XMLHttpRequest" },
     }).then(function (response) {
       if (response.redirected && window.TS.loginExpired(response.url)) return { expired: true };
       return response.json();
@@ -216,7 +218,7 @@
       if (!document.contains(form)) return true; // another page meanwhile
       if (answer.expired) {
         dirty = true;
-        saveNote("error", "Could not save: your login has expired. Log in again — what you changed since the last save will have to be entered again.");
+        saveNote("error", "Could not save: your login has ended. Log in again — this page then offers your hours back.");
         window.TS.toLogin(); // back to this week after logging in
         return false;
       }
@@ -242,6 +244,92 @@
     });
     return saving;
   }
+
+  // --- hours that could not be saved when the login ended (Change 16, D-200) ------------
+  // They stay in this browser tab (sessionStorage): the fields of the week's form as typed,
+  // who typed them and on which page. After the same person has logged in again that page
+  // offers them back; someone else logging in, Discard, or closing the tab removes them.
+  var KEPT = "ts-kept-hours";
+
+  function weekForm() {
+    var grid = document.querySelector("form [data-week-grid][data-rows-url]");
+    return grid ? grid.closest("form") : null;
+  }
+
+  function forgetKept() {
+    try { sessionStorage.removeItem(KEPT); } catch (error) { /* storage blocked */ }
+  }
+
+  function keepHours() {
+    var form = weekForm();
+    if (!form || (!dirty && !saving)) return;
+    var fields = Array.from(new FormData(form)).filter(function (field) {
+      return typeof field[1] === "string" && field[0] !== "csrfmiddlewaretoken" && field[0] !== "action";
+    });
+    try {
+      sessionStorage.setItem(KEPT, JSON.stringify({
+        who: document.body.dataset.me, path: window.location.pathname, fields: fields,
+      }));
+    } catch (error) { /* storage blocked: as before, they have to be typed again */ }
+  }
+
+  function offerKept() {
+    var kept = null;
+    try { kept = JSON.parse(sessionStorage.getItem(KEPT) || "null"); } catch (error) { forgetKept(); }
+    if (!kept || !document.body.dataset.me) return; // on the login page: wait
+    if (kept.who !== document.body.dataset.me) { forgetKept(); return; }
+    if (kept.path !== window.location.pathname) return;
+    var form = weekForm();
+    if (!form) { // submitted, locked or approved meanwhile
+      forgetKept();
+      window.TS.toast("The hours you typed before your login ended can't be put back: this week can't be changed any more.");
+      return;
+    }
+    form.querySelector("[data-role=kept-hours]").hidden = false;
+  }
+
+  function restoreKept() {
+    var form = weekForm();
+    var grid = form.querySelector("[data-week-grid]");
+    var tableId = grid.querySelector("table.week-grid").id;
+    var kept = JSON.parse(sessionStorage.getItem(KEPT));
+    var data = new FormData();
+    kept.fields.forEach(function (field) { data.append(field[0], field[1]); });
+    data.set("row-action", "restore");
+    data.set("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
+    return fetch(grid.dataset.rowsUrl, { method: "POST", body: data, credentials: "same-origin" })
+      .then(function (response) {
+        if (response.redirected && window.TS.loginExpired(response.url)) { window.TS.toLogin(); return; }
+        if (!response.ok) throw new Error("refused");
+        return response.text().then(function (html) {
+          grid.outerHTML = html;
+          var fresh = document.getElementById(tableId).closest("[data-week-grid]");
+          window.htmx.process(fresh);
+          kept.fields.forEach(function (field) { // the note beside the grid (Edit directly)
+            var box = form.elements[field[0]];
+            if (box && box.matches && box.matches("textarea") && !fresh.contains(box)) box.value = field[1];
+          });
+          forgetKept();
+          changed(fresh);
+          notice(fresh, fresh.querySelector("[data-role=grid-notice]").dataset.notice);
+          fresh.querySelector("[data-grid-action=add-row]").focus();
+        });
+      })
+      .catch(function () {
+        window.TS.toast("The hours could not be put back. Reload the page and try again.");
+      });
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-role=kept-restore]")) restoreKept();
+    if (event.target.closest("[data-role=kept-discard]")) {
+      forgetKept();
+      event.target.closest("[data-role=kept-hours]").hidden = true;
+    }
+  });
+  document.addEventListener("ts:loginending", function () { autosave(true); });
+  document.addEventListener("ts:loginended", keepHours);
+  window.TS.onPage(offerKept);
 
   // Leaving by a link inside the app doesn't reload the page any more (D-179), so the
   // browser's own "leave this page?" question isn't asked: save first, or ask here.

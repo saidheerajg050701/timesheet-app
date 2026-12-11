@@ -54,13 +54,16 @@ All use your `DEMO_PASSWORD`.
 
 ### For trying sign-up
 
-| Email | Expected result |
+Sign-up needs an invitation ([HR guide](../user-guides/hr-admin.md#invitations)), and an invitation needs email: in Docker it is
+on (read the mail at http://127.0.0.1:8025); elsewhere turn it on first
+([email testing](email-testing.md)). Log in as `hr@`, open the person in Admin → Employees:
+
+| Person | Expected result |
 |---|---|
-| `qa1@`, `ops1@`, `ops2@yourcompany.com` | ✅ allowed (in the directory, active, no account) |
-| `former@yourcompany.com` | ❌ refused (INACTIVE) |
-| `nobody@yourcompany.com` | ❌ refused (not in the directory) |
-| `dev1@gmail.com` | ❌ refused (wrong domain) |
-| `dev1@yourcompany.com` | ❌ "An account already exists" |
+| `qa1@`, `ops1@`, `ops2@yourcompany.com` | ✅ **Send invitation** is offered; the link in the email leads to choosing a password |
+| `former@yourcompany.com` (inactive) | ❌ no Send invitation |
+| `dev1@yourcompany.com` (has an account) | ❌ no Send invitation |
+| `/signup/` without an invitation | ❌ "Ask HR to send your invitation" |
 
 ## Start over with fresh demo data
 

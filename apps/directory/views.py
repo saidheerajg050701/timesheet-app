@@ -1,25 +1,56 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
 
-from apps.directory.forms import LoginForm, ProfilePasswordForm, SignupForm
-from apps.directory.services import palette
+from apps.directory.forms import (
+    ForgotPasswordForm,
+    LoginForm,
+    NewPasswordForm,
+    ProfilePasswordForm,
+)
+from apps.directory.models import AccountLink
+from apps.directory.services import (
+    invitations,
+    links,
+    lockout,
+    palette,
+    password_reset,
+    sessions,
+)
 from apps.directory.services import styleguide as styleguide_service
 from apps.directory.services.accounts import change_password
+from apps.directory.services.client_address import client_address
 from apps.directory.services.permissions import admin_required
-from apps.directory.services.signup import create_account
 
 
 class LoginView(auth_views.LoginView):
     form_class = LoginForm
     redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        reason = self.request.COOKIES.get(sessions.ENDED_COOKIE, "")
+        return super().get_context_data(ended=sessions.ended_message(reason), **kwargs)
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        return _logged_in(self.request, response, form.get_user())
+
+
+def _logged_in(request, response, user):
+    """After every login: this browser is known from now on (D-201), and the note about why the
+    last login ended is done (D-200)."""
+    lockout.remember_browser(request, response, user)
+    response.delete_cookie(sessions.ENDED_COOKIE, samesite="Lax")
+    return response
 
 
 class LogoutView(auth_views.LogoutView):
@@ -37,22 +68,110 @@ def admin_login(request):
     return redirect_to_login(request.GET.get("next") or reverse("admin:index"))
 
 
+# --- one-time links: sign-up by invitation, forgot password (Change 16, D-197–D-199) --------
+
+INVITATION_KEY, RESET_KEY = "invitation", "password_reset"  # session: the link's hash
+
+
+def _take_link(request, kind, key, token, page):
+    """The address in the email. The secret is taken out of it at once: the person goes on at
+    `page`, whose address holds nothing. Only setting the password uses the link up, so a mail
+    program that opens it first does no harm."""
+    hashed = links.hash_of(token)
+    if links.find_valid(kind, hashed, timezone.now()) is None:
+        return render(request, "registration/link_ended.html", {"kind": kind}, status=410)
+    request.session[key] = hashed
+    return redirect(page)
+
+
+@login_not_required
+@require_GET
+def signup_link(request, token):
+    if request.user.is_authenticated:
+        messages.warning(
+            request,
+            f"You are logged in as {request.user.email}. Log out first, then open the "
+            "invitation again.",
+        )
+        return redirect("home")
+    return _take_link(request, AccountLink.Kind.INVITATION, INVITATION_KEY, token, "signup")
+
+
 @login_not_required
 def signup(request):
+    """Sign up with an invitation (FR-2, D-198); without one the page says to ask HR."""
     if request.user.is_authenticated:
         return redirect("home")
-    form = SignupForm(request.POST or None)
+    kind, hashed = AccountLink.Kind.INVITATION, request.session.get(INVITATION_KEY)
+    link = links.find_valid(kind, hashed, timezone.now())
+    if link is None:
+        if hashed:
+            return render(request, "registration/link_ended.html", {"kind": kind}, status=410)
+        return render(request, "registration/signup_by_invitation.html")
+    form = NewPasswordForm(link.employee, request.POST or None)
     if request.method == "POST" and form.is_valid():
-        user, refused = create_account(form.eligibility, form.cleaned_data["password1"])
-        if refused:
-            form.add_error("email", refused.message)
-        else:
-            login(request, user, backend="apps.directory.backends.EmployeeBackend")
-            messages.success(
-                request, f"Welcome, {user.employee.first_name}! Your account is ready."
-            )
-            return redirect("home")
-    return render(request, "registration/signup.html", {"form": form})
+        user = invitations.accept(link, form.cleaned_data["password1"], now=timezone.now())
+        if user is None:
+            return render(request, "registration/link_ended.html", {"kind": kind}, status=410)
+        request.session.pop(INVITATION_KEY, None)
+        login(request, user, backend="apps.directory.backends.EmployeeBackend")
+        messages.success(request, f"Welcome, {user.employee.first_name}! Your account is ready.")
+        return _logged_in(request, redirect("home"), user)
+    return render(request, "registration/signup.html", {"form": form, "employee": link.employee})
+
+
+@login_not_required
+def forgot_password(request):
+    """Ask for a reset link (D-199). The answer is the same whoever asks for whatever address."""
+    form = ForgotPasswordForm(request.POST or None)
+    sent = request.method == "POST" and form.is_valid()
+    if sent:
+        password_reset.request_reset(
+            form.cleaned_data["email"], client_address(request), now=timezone.now()
+        )
+    return render(
+        request,
+        "registration/forgot_password.html",
+        {
+            "form": form,
+            "sent": sent,
+            "email_off": bool(invitations.email_problem()),
+            "minutes": settings.PASSWORD_RESET_MINUTES,
+        },
+    )
+
+
+@login_not_required
+@require_GET
+def reset_link(request, token):
+    return _take_link(request, AccountLink.Kind.RESET, RESET_KEY, token, "reset_password")
+
+
+@login_not_required
+def reset_password(request):
+    """Choose a new password with a reset link, then log in with it (D-199)."""
+    kind = AccountLink.Kind.RESET
+    link = links.find_valid(kind, request.session.get(RESET_KEY), timezone.now())
+    if link is None:
+        return render(request, "registration/link_ended.html", {"kind": kind}, status=410)
+    form = NewPasswordForm(link.employee, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        if not password_reset.set_password(
+            link, form.cleaned_data["password1"], now=timezone.now()
+        ):
+            return render(request, "registration/link_ended.html", {"kind": kind}, status=410)
+        request.session.pop(RESET_KEY, None)
+        messages.success(request, "Your password was changed. Log in with the new one.")
+        return redirect("login")
+    return render(request, "registration/reset_password.html", {"form": form})
+
+
+@require_http_methods(["GET", "POST"])
+def session(request):
+    """How long this login still lasts, for js/session.js (D-200). GET only asks; POST says the
+    person is active (the middleware does the counting)."""
+    left = sessions.left(request.session, timezone.now())
+    return JsonResponse({"idle": left.idle, "limit": left.limit, "warn": sessions.warn_seconds()})
 
 
 def profile(request):

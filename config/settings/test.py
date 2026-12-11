@@ -14,3 +14,9 @@ DEFAULT_FROM_EMAIL = "timesheets@yourcompany.com"
 SITE_URL = "http://127.0.0.1:8000"
 REMINDER_TIME = time(9, 0)
 REMINDER_AUDIENCE = "unsubmitted"
+PASSWORD_RESET_MIN_SECONDS = 0.0  # the tests of the wait itself set it (D-199)
+# Many tests move the clock by days with one client: logins don't end by themselves here. The
+# tests of that rule set the real 30 minutes and 12 hours (T-384 – T-386, D-200).
+SESSION_IDLE_MINUTES = 60 * 24 * 365
+SESSION_MAX_HOURS = 24 * 365
+SESSION_COOKIE_AGE = SESSION_MAX_HOURS * 3600

@@ -7,11 +7,18 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
 ## Logging in
 
 - Log in at `/login/` with your **company email** and password.
-- **First time?** Choose **Sign up**: it works only for an ACTIVE employee in the company
-  directory, with the company email domain, who has no account yet. Passwords need at least 12
-  characters and must not be too common or too close to your email.
-- **Five wrong passwords lock your account for 15 minutes.** There is no "forgot password" link:
-  ask HR, who sets a temporary password; you choose a new one at your next login.
+- **First time?** HR emails you a personal **invitation**. Open its link and choose a password
+  (at least 12 characters, not too common or too close to your email); you are then logged in.
+  The link works once, for 7 days. Expired or lost? Ask HR for a new one.
+- **Forgot your password?** Use the link on the login page and type your company email. If it has
+  an account, an email with a link arrives; it works once, for an hour. Choosing a new password
+  logs you out everywhere else. No email? Check the spelling, or ask HR to reset it.
+- **Five wrong passwords lock the login for 15 minutes** where they were typed. Reset your
+  password by email, or ask HR to clear the lockout.
+- **You are logged out after 30 minutes without activity**, and 12 hours after logging in. Two
+  minutes before, a message asks if you are still there: choose **Stay logged in**. Your open
+  week saves itself then. Hours that couldn't be saved yet (half a time slot, say) are offered
+  back when you log in again in the same browser tab: **Restore them** or **Discard**.
 - Your menu is the **sidebar** on the left (on a phone: the ☰ button at the top left):
   **Dashboard**, **Timesheets**, **Requests** and **Project hours** under Reports. Your name at
   the top right opens **Profile**, the **Theme** (System, Light or Dark — remembered on this

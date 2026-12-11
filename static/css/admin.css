@@ -87,3 +87,10 @@ a:focus-visible, .button:focus-visible, input:focus-visible, select:focus-visibl
   outline: none;
   box-shadow: var(--ts-focus);
 }
+
+/* "You will be logged out soon" (D-200): the app's dialog, in the Admin */
+.session-dialog { max-width: 420px; padding: var(--ts-space-5); border: 1px solid var(--ts-border); border-radius: var(--ts-radius); background: var(--ts-surface); color: var(--ts-text); box-shadow: var(--ts-shadow-lg); }
+.session-dialog::backdrop { background: var(--ts-backdrop); }
+.session-dialog h2 { margin: 0 0 var(--ts-space-3); font-size: var(--ts-text-md); color: var(--ts-text-strong); }
+.session-dialog form { margin-top: var(--ts-space-4); text-align: right; }
+.session-dialog [hidden] { display: none; }

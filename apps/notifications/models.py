@@ -12,6 +12,8 @@ class EmailLog(models.Model):  # one row per email per recipient (D-175)
         UNLOCKED = "UNLOCKED", "Week unlocked"
         CHANGE_REQUEST = "CHANGE_REQUEST", "Change request raised"
         EDITED = "EDITED", "Edited by the manager"
+        INVITATION = "INVITATION", "Invitation to sign up"  # Change 16 (D-198)
+        RESET = "RESET", "Password reset link"  # D-199
 
     class Status(models.TextChoices):
         QUEUED = "QUEUED"  # the row is written, sending is under way

@@ -6,6 +6,7 @@ local variables, and the text of a database error — PostgreSQL quotes the row 
 can hold a salary (D-167)."""
 
 import logging
+import re
 import traceback
 
 from django.db import Error as DatabaseError
@@ -25,11 +26,31 @@ def describe(error):
     return f"{kind}: {text}" if text else kind
 
 
+def without_links(text):
+    """The secret of a one-time link (an invitation, a password reset) never stays in a log:
+    whoever reads the log could use it first (Change 16, D-197)."""
+    return re.sub(r"(/(?:signup|password/new)/)[^/\s]+", r"\1…", text)
+
+
+class WithoutLinks(logging.Filter):
+    """For the development server's line per request ("GET /signup/…/ HTTP/1.1")."""
+
+    def filter(self, record):
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                without_links(arg) if isinstance(arg, str) else arg for arg in record.args
+            )
+        return True
+
+
 class TracebackFormatter(logging.Formatter):
     """`time LEVEL logger: message`, then the traceback without any data."""
 
     def __init__(self):
         super().__init__("%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    def formatMessage(self, record):
+        return without_links(super().formatMessage(record))
 
     def formatException(self, ei):
         error = ei[1]

@@ -7,17 +7,15 @@
   <div class="card auth-card">
     <div class="card-body">
       {% include "includes/auth_brand.html" %}
-        <h1 class="h4">Sign up</h1>
-        <p class="text-body-secondary mb-4">Use the email address HR has on file for you.</p>
-        {% for error in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endfor %}
-        <form method="post" novalidate>
-          {% csrf_token %}
-          {% include "includes/field.html" with field=form.email %}
-          {% include "includes/field.html" with field=form.password1 %}
-          {% include "includes/field.html" with field=form.password2 %}
-          <button type="submit" class="btn btn-primary w-100">Sign up</button>
-        </form>
-        <p class="auth-foot mt-4 mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a>.</p>
+      <h1 class="h4">Sign up</h1>
+      <p class="text-body-secondary mb-4">Welcome, {{ employee.first_name }}. Choose a password; you will log in with <strong id="signup-email">{{ employee.email }}</strong>.</p>
+      {% for error in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endfor %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/field.html" with field=form.password1 %}
+        {% include "includes/field.html" with field=form.password2 %}
+        <button type="submit" class="btn btn-primary w-100">Sign up</button>
+      </form>
     </div>
   </div>
 </div>

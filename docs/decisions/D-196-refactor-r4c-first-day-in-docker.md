@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Tooling
-- **From:** Refactor R4c – pre-handover fixes from the readiness review, Part B (commit pending)
+- **From:** Refactor R4c – pre-handover fixes from the readiness review, Part B (`449163c`)
 - **Recorded:** 2026-12-10
 
 ## Context

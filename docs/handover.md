@@ -32,7 +32,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-196).
+[decisions](decisions/README.md) (D-01 … D-201).
 
 ## Start it
 
@@ -60,14 +60,14 @@ or, without Docker, `make test` (= `bash scripts/test_all.sh` = `uv run python t
 on SQLite. Either runs, in order: Ruff, "no forgotten migration", Django's system check, the
 unit and integration tests with coverage, and the browser tests (Playwright, Chromium).
 
-- **457 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
+- **485 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
   on **SQLite and PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)).
 - **GitHub Actions** runs the same script on both databases on every push and pull request,
   plus the pre-commit checks, a secrets scan of the history, a vulnerability check of the
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-374).
+  catalogue of every rule's test (T-01 … T-400).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -123,14 +123,16 @@ quietly; the notes say what is there today and what to watch for.
    files are served by a Django view today (`config/urls.py`, D-131); decide between that,
    WhiteNoise, or the proxy/CDN with `collectstatic`. Set `DJANGO_ALLOWED_HOSTS` and a real
    `DJANGO_SECRET_KEY` from a secret store; behind a proxy on another host name add Django's
-   `CSRF_TRUSTED_ORIGINS` to the production settings (nothing reads it today).
+   `CSRF_TRUSTED_ORIGINS` to the production settings (nothing reads it today). **Set
+   `TRUSTED_PROXY_COUNT`** to the number of proxies in front of the app: with 0 everyone behind
+   the proxy seems to have one address, and wrong passwords would lock them all out (D-201).
 2. **Scheduler and background work.** There is no scheduler and no queue. The Friday reminder
    is one command (`send_timesheet_reminders --scheduled`, safe to call repeatedly); emails are
    sent inside the web request after the database commit. Decide on cron, a cloud scheduler or
    a queue (Celery, RQ …), and whether email should move off the request.
-3. **Company login / single sign-on.** People sign up with a company email and a password
-   (Argon2, lockout after failed tries, HR resets). There is no SSO, no SAML/OIDC, no MFA and
-   no password-reset email.
+3. **Company login / single sign-on.** People sign up with an invitation from HR and log in with
+   a password (Argon2, lockout, reset by email, logins that end by themselves; D-197 – D-201).
+   There is no SSO, no SAML/OIDC and no MFA.
 4. **Real email.** Mail is refused unless it goes to a local test inbox
    (`EMAIL_LOCAL_ONLY`, `notifications.E001`, D-175); only addresses of the company domain are
    ever emailed. The production skeleton already switches the local-only rule off
@@ -179,10 +181,8 @@ DONE" above.
 
 1. Decide all eight "NOT DONE" items (server and HTTPS, scheduler, login, real email, backups,
    monitoring, hosting, moving data).
-2. Replace or protect sign-up: today it asks for no proof that the person owns the address
-   (requirements, default 19), so anyone who can reach the app can take the account of an
-   employee who has not signed up yet, with its role. Use SSO, an emailed verification, or
-   invitations issued by HR.
+2. ✅ **Done in the code (Change 16, D-198):** sign-up only through an invitation HR emails to the
+   employee's company address. Still yours: real email (NOT DONE, 4), or SSO instead.
 3. Decide who may see hourly rates. Managers (their tree) and payroll (everyone) see them on
    Project budget, and a salaried person's rate × 2,080 is the salary; the page also shows
    each rate used, so a raise can be read off.
@@ -191,8 +191,9 @@ DONE" above.
    Refactor R4c.
 5. Keep the tests for CSRF, the security headers and "no saved copies" (T-363 … T-367) green
    through the move to a real web server and proxy.
-6. Add an idle time-out to logins (they last 14 days), MFA or SSO, and a lockout that also
-   counts by network address (today it is per account, so anyone can lock a colleague out).
+6. ✅ **Partly done (Change 16):** logins end after 30 idle minutes and 12 hours (D-200), and the
+   lockout counts by network address without letting anyone lock a colleague out (D-201). Still
+   open: **MFA or SSO**, and setting `TRUSTED_PROXY_COUNT` behind your proxy.
 7. Encrypt the databases and the backups (pay is stored in plain form and every backup holds
    it), give the payroll database its own credentials, and rehearse a restore.
 8. Add monitoring and an error tracker; keep amounts and form data out of every log.

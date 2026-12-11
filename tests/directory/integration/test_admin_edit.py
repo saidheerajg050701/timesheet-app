@@ -373,7 +373,7 @@ def test_password_reset(org, login_as, client):
     own = hr.get(reverse("admin:directory_employee_reset_password", args=[org.hr.pk]))
     assert (
         'id="reset-refused"' in own.content.decode()
-        and "<form" not in own.content.decode().split('id="content"')[1]
+        and "Set temporary password" not in own.content.decode()
     )
     with pytest.raises(ValidationError):
         directory_admin.reset_password(org.hr, org.hr, TEMP)

@@ -1,4 +1,8 @@
+from django.conf import settings
+from django.utils import timezone
+
 from apps.directory.models import Employee
+from apps.directory.services import sessions
 from apps.directory.services.navigation import sidebar
 from apps.directory.services.permissions import menu_for
 
@@ -17,7 +21,11 @@ def current_employee(request):
         menu["open_requests"] = open_request_count(me)
     match = getattr(request, "resolver_match", None)
     current = match.view_name if match else ""
+    left = sessions.left(getattr(request, "session", {}), timezone.now())
     return {
+        "login_left": left,  # for js/session.js: warn before the login ends (D-200)
+        "login_warn": sessions.warn_seconds(),
+        "login_hours": settings.SESSION_MAX_HOURS,
         "me": me,
         "menu": menu,
         "nav": sidebar(menu, current),

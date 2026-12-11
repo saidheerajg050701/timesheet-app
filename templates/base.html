@@ -14,7 +14,7 @@
   {% block head %}{% endblock %}
 </head>
 {# Logged in, links and forms are "boosted" (D-179): js/app.js swaps only <main> and keeps the sidebar and top bar. #}
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if me %} hx-boost="true" data-login-url="{% url 'login' %}"{% else %} class="is-anon"{% endif %}>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if me %} hx-boost="true" data-login-url="{% url 'login' %}" data-me="{{ me.employee_code }}"{% else %} class="is-anon"{% endif %}>
   <a class="skip-link" href="#main">Skip to the content</a>
   <div class="htmx-bar" id="htmx-bar" aria-hidden="true"></div>
   <div class="app-shell" hx-history-elt>
@@ -62,7 +62,6 @@
           <a class="app-brand" href="{% url 'home' %}"><span class="app-logo" aria-hidden="true">T</span>Timesheets</a>
           <div class="ms-auto d-flex align-items-center gap-2">
             <a class="btn btn-outline-secondary btn-sm" href="{% url 'login' %}">Log in</a>
-            <a class="btn btn-primary btn-sm" href="{% url 'signup' %}">Sign up</a>
           </div>
         {% endif %}
         {% endblock %}
@@ -81,7 +80,7 @@
   {# A toast js/app.js fills in for a problem it meets itself (TS.toast), and the page announcer. #}
   <template id="toast-template"><div class="toast show app-toast toast-danger" role="alert" data-level="error">{% include "includes/icon.html" with name="circle-alert" only %}<div class="toast-text"></div><button type="button" class="btn-close" data-toast-close aria-label="Close"></button></div></template>
   <div class="visually-hidden" id="route-status" role="status" aria-live="polite"></div>
-  {% if me %}{% include "includes/shortcuts.html" %}{% include "includes/palette.html" %}{% endif %}
+  {% if me %}{% include "includes/shortcuts.html" %}{% include "includes/palette.html" %}{% include "includes/session_dialog.html" %}{% endif %}
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
@@ -90,6 +89,7 @@
   <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
   <script src="{% static 'js/charts.js' %}"></script>
   <script src="{% static 'js/keyboard.js' %}"></script>
+  <script src="{% static 'js/session.js' %}"></script>
   <script src="{% static 'js/palette.js' %}"></script>
   <script src="{% static 'timesheets/countdown.js' %}"></script>
   <script src="{% static 'projects/project_search.js' %}"></script>

@@ -121,6 +121,7 @@
   };
   TS.toLogin = function () {
     if (TS.leaving) return;
+    document.dispatchEvent(new CustomEvent("ts:loginended")); // the grid keeps what isn't saved
     TS.leaving = true;
     TS.toast("Your login has expired. Taking you to the login page…");
     // Written as the server writes it when it sends someone to log in: /login/?next=/the/page/
@@ -173,7 +174,10 @@
     var page = new DOMParser().parseFromString(xhr.responseText || "", "text/html");
     if (xhr.status >= 500 || !page.getElementById("main") || !page.getElementById("main-menu")) {
       detail.shouldSwap = false;
-      if (TS.loginExpired(xhr.responseURL)) TS.leaving = true; // the login page, with ?next=
+      if (TS.loginExpired(xhr.responseURL)) { // the login page, with ?next=
+        document.dispatchEvent(new CustomEvent("ts:loginended"));
+        TS.leaving = true;
+      }
       if (xhr.status < 400 && xhr.responseURL) window.location.assign(xhr.responseURL);
       else if (detail.requestConfig.verb === "get") window.location.assign(detail.pathInfo.finalRequestPath);
       else {

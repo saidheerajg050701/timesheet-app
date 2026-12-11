@@ -8,6 +8,7 @@ from apps.analytics.services.metrics import RANGES, dashboard_for, range_weeks
 from apps.analytics.services.team import SORT_KEYS, team_dashboard
 from apps.directory.models import Employee
 from apps.directory.services.permissions import can_view, ensure, team_required
+from apps.directory.services.signup import check_eligibility
 from apps.timesheets.services.calendar import company_tz, week_start_for, week_state
 from apps.timesheets.services.summary import summarize
 from apps.timesheets.services.weeks import load_sheet, my_weeks
@@ -72,6 +73,8 @@ def team_member(request, employee_code):
             "dash": dashboard_for(target, weeks, now),
             "timesheets": my_weeks(target, now, count=weeks),
             "ranges": RANGES,
+            # HR sees who has no login account yet, with the way to invite them (D-198).
+            "can_invite": request.user.employee.is_admin and check_eligibility(target).ok,
         },
     )
 

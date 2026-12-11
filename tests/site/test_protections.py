@@ -32,7 +32,8 @@ WEEK = date(2026, 10, 11)
 
 # The only addresses that answer someone who is not logged in (D-29): everything else sends
 # them to the login page. A new page is covered by T-365 without being listed anywhere.
-OPEN_ADDRESSES = ("/login/", "/signup/", "/static/")
+# (Sign-up and a new password need a one-time link from an email: T-378, T-383.)
+OPEN_ADDRESSES = ("/login/", "/signup/", "/password/forgot/", "/password/new/", "/static/")
 SAMPLES = {"isodate": "2026-10-11", "str": "EMP-1", "int": "1", "path": "1", "slug": "x"}
 
 
@@ -61,7 +62,8 @@ def every_address():
 @pytest.mark.django_db
 def test_every_address_needs_a_login(client):
     """T-365: not logged in, every address of the app and the Admin answers with the way to the
-    login page — GET and POST — except the login page, sign-up and static files."""
+    login page — GET and POST — except the login page, the pages of
+    the links sent by email (sign-up, a new password) and static files."""
     addresses = every_address()
     assert (
         len(addresses) > 140 and "/payroll/" in addresses and "/admin/audit/auditlog/" in addresses
@@ -73,7 +75,7 @@ def test_every_address_needs_a_login(client):
             assert answer.status_code == 302, address
             assert answer.url.startswith(("/login/?next=", "/admin/login/?next=")), address
     assert client.get("/admin/login/").url.startswith("/login/?next=")  # one login page (D-29)
-    for address in ("/login/", "/signup/", "/static/css/tokens.css"):
+    for address in ("/login/", "/signup/", "/password/forgot/", "/static/css/tokens.css"):
         assert client.get(address).status_code == 200
 
 

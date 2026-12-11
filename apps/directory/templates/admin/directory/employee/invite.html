@@ -1,0 +1,12 @@
+{% extends "admin/directory/employee/_page.html" %}
+{% block content %}
+{% if refused %}
+  <p class="errornote" id="invite-refused">{{ refused }}</p>
+{% else %}
+  <p>{{ employee.first_name }} {{ employee.last_name }} gets an email at <strong>{{ employee.email }}</strong> with a personal link to choose a password. The link works once, for {{ days }} days.</p>
+  {% if waiting %}<p id="invite-waiting">An invitation from {{ waiting.created_at|date:"M j, g:i A" }} is still open until {{ waiting.expires_at|date:"M j, g:i A" }}. Sending a new one ends it.</p>{% endif %}
+  <form method="post">{% csrf_token %}
+    <div class="submit-row"><input type="submit" value="Send invitation" class="default"></div>
+  </form>
+{% endif %}
+{% endblock %}

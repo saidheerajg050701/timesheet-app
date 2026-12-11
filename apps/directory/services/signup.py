@@ -1,4 +1,8 @@
-"""Sign-up with the employee directory check (FR-2)."""
+"""Sign-up by invitation (FR-2; Change 16, D-198): who may get an account, and making it.
+
+An account is made only through a valid invitation link (services/invitations.py), or with the
+createsuperuser command for the first admin.
+"""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -11,13 +15,12 @@ from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.directory.models import Employee
 
-NOT_IN_DIRECTORY = "This email is not in the company employee directory. Contact HR."
+INACTIVE = "This person is not an active employee."
 ACCOUNT_EXISTS = "An account already exists — please log in."
 
 
 class Refusal(StrEnum):
     WRONG_DOMAIN = "WRONG_DOMAIN"
-    NOT_IN_DIRECTORY = "NOT_IN_DIRECTORY"
     INACTIVE = "INACTIVE"
     ACCOUNT_EXISTS = "ACCOUNT_EXISTS"
 
@@ -33,8 +36,7 @@ def normalize_email(raw):
 
 @dataclass(frozen=True)
 class Eligibility:
-    email: str
-    employee: Employee | None = None
+    employee: Employee
     refusal: Refusal | None = None
 
     @property
@@ -44,47 +46,44 @@ class Eligibility:
     @property
     def message(self):
         if self.refusal == Refusal.WRONG_DOMAIN:
-            return f"Use your company email address (ending in {company_domain()})."
-        if self.refusal in (Refusal.NOT_IN_DIRECTORY, Refusal.INACTIVE):
-            # Same text for both, so the page never reveals someone's employment status.
-            return NOT_IN_DIRECTORY
+            return f"Not a company address (it must end in {company_domain()})."
+        if self.refusal == Refusal.INACTIVE:
+            return INACTIVE
         if self.refusal == Refusal.ACCOUNT_EXISTS:
             return ACCOUNT_EXISTS
         return ""
 
 
-def check_signup_eligibility(email):
-    """FR-2 steps 1–3: company domain, ACTIVE directory entry, no account yet."""
-    email = normalize_email(email)
-    if not email.endswith(company_domain()):
-        return Eligibility(email, refusal=Refusal.WRONG_DOMAIN)
-    employee = Employee.objects.filter(email=email).first()
-    if employee is None:
-        return Eligibility(email, refusal=Refusal.NOT_IN_DIRECTORY)
+def check_eligibility(employee):
+    """May this employee get an account: company domain, ACTIVE, none yet (FR-2)."""
+    if not normalize_email(employee.email).endswith(company_domain()):
+        return Eligibility(employee, Refusal.WRONG_DOMAIN)
     if employee.status != Employee.Status.ACTIVE:
-        return Eligibility(email, employee, Refusal.INACTIVE)
+        return Eligibility(employee, Refusal.INACTIVE)
     if get_user_model().objects.filter(employee=employee).exists():
-        return Eligibility(email, employee, Refusal.ACCOUNT_EXISTS)
-    return Eligibility(email, employee)
+        return Eligibility(employee, Refusal.ACCOUNT_EXISTS)
+    return Eligibility(employee)
 
 
-def create_account(eligibility, password):
-    """FR-2 step 4: create the account (Argon2 hash) linked to the directory record.
+def create_account(employee, password):
+    """Create the account (Argon2 hash) linked to the directory record and audit it.
 
-    Returns (user, None), or (None, Eligibility) if someone else created it meanwhile.
+    Returns (user, None), or (None, Eligibility) when the employee may not have one, or when
+    someone else created it meanwhile.
     """
+    eligibility = check_eligibility(employee)
+    if not eligibility.ok:
+        return None, eligibility
     try:
         with transaction.atomic():
-            user = get_user_model().objects.create_user(
-                password=password, employee=eligibility.employee
-            )
+            user = get_user_model().objects.create_user(password=password, employee=employee)
             record(
                 AuditLog.Action.CREATE,
                 "User",
                 user.email,
-                actor=eligibility.employee,
-                after={"email": user.email, "via": "sign-up"},
+                actor=employee,
+                after={"email": user.email, "via": "invitation"},
             )
     except IntegrityError:
-        return None, Eligibility(eligibility.email, eligibility.employee, Refusal.ACCOUNT_EXISTS)
+        return None, Eligibility(employee, Refusal.ACCOUNT_EXISTS)
     return user, None

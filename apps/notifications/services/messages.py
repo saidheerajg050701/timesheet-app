@@ -12,6 +12,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
+from apps.directory.models import AccountLink
 from apps.directory.services.permissions import approvers_for
 from apps.notifications.models import EmailLog
 from apps.notifications.services.changes import compare, reopening
@@ -84,6 +85,10 @@ def subject_for(kind, c):
             return f"{c['employee_name']} asked for a change to the week of {c['week']}"
         case Kind.EDITED:
             return f"{c['editor_name']} edited your timesheet for {c['week']}"
+        case Kind.INVITATION:
+            return "Your invitation to Timesheets"
+        case Kind.RESET:
+            return "Reset your Timesheets password"
     raise ValueError(f"Unknown email kind {kind!r}")
 
 
@@ -311,3 +316,24 @@ def edited_emails(audit_pk):
             change_request=request,
         )
     ]
+
+
+# --- one-time links (Change 16, D-197): no role, no pay, and the link only here ---------------
+
+
+def _link_email(kind, link_pk, address, token):
+    link_row = AccountLink.objects.select_related("employee").get(pk=link_pk)
+    context = {
+        "link": link(address, token),
+        "address": link_row.email,
+        "until": moment(link_row.expires_at),
+    }
+    return [make(kind, f"account-link:{link_row.pk}", link_row.employee, context)]
+
+
+def invitation_emails(link_pk, token):
+    return _link_email(Kind.INVITATION, link_pk, "signup_link", token)
+
+
+def password_reset_emails(link_pk, token):
+    return _link_email(Kind.RESET, link_pk, "reset_link", token)

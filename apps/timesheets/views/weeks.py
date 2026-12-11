@@ -18,6 +18,7 @@ from apps.timesheets.services.approvals import approval_for_week
 from apps.timesheets.services.calendar import company_tz, week_start_for, week_state
 from apps.timesheets.services.changes import can_request_change, open_request_for, raise_request
 from apps.timesheets.services.grid_rows import (
+    RowResult,
     change_row,
     copy_last_week,
     delete_row,
@@ -255,6 +256,8 @@ def row_action(request, week_start, urls, *, employee, own=False, **extra):
             result = fill_across(
                 parsed.rows, parsed.entries, keys, source, day, employee, week_start
             )
+        elif action == "restore":  # typed before the login ended: the grid as posted (D-200)
+            result = RowResult(parsed.rows, keys, 0)
         elif action == "copy" and own:
             result = copy_last_week(parsed.rows, keys, employee, week_start)
         else:

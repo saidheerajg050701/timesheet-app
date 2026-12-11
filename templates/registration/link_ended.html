@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}This link no longer works — Timesheets{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <div class="card-body">
+      {% include "includes/auth_brand.html" %}
+      <h1 class="h4">This link no longer works</h1>
+      <div class="alert alert-warning mt-3" role="alert" id="link-ended">It was already used, has expired, or was replaced by a newer one.</div>
+      {% if kind == "INVITATION" %}<p>Ask HR to send you a new invitation. If you already have an account, just log in.</p>{% else %}<p><a href="{% url 'forgot_password' %}">Ask for a new link</a>, or ask HR to reset your password.</p>{% endif %}
+      <p class="auth-foot mt-4 mb-0"><a href="{% url 'login' %}">Back to log in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

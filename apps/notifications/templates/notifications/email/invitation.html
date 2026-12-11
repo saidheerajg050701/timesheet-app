@@ -1,0 +1,6 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px">You are invited to Timesheets, where you enter your hours each week. Choose a password and your account is ready; you log in with <strong>{{ address }}</strong>.</p>
+<p style="margin:0 0 12px">The link works once, until <strong>{{ until }}</strong>. It is for you alone: please don't forward it. If it has expired, ask HR for a new one.</p>
+{% endblock %}
+{% block button %}Choose my password{% endblock %}

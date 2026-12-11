@@ -1,0 +1,9 @@
+{# "You will be logged out soon" (Change 16, D-200): js/session.js opens it two minutes before the login ends. Also in the Django Admin (admin/base_site.html). #}
+<dialog class="cell-dialog session-dialog" id="session-dialog" role="alertdialog" aria-labelledby="session-title" aria-describedby="session-text" data-session-url="{% url 'session' %}" data-login-url="{% url 'login' %}" data-idle="{{ login_left.idle }}" data-limit="{{ login_left.limit }}" data-warn="{{ login_warn }}">
+  <div class="cell-dialog-head"><h2 class="h6 mb-0" id="session-title">Are you still there?</h2></div>
+  <p id="session-text" class="mb-0"><span data-role="session-idle">You have not used the app for a while. You will be logged out in</span><span data-role="session-limit" hidden>A login lasts at most {{ login_hours }} hours. Finish what you are doing; you will be logged out in</span> <strong data-role="session-countdown">2:00</strong>.</p>
+  <form method="dialog" class="cell-dialog-actions">{% csrf_token %}
+    <button type="button" class="btn btn-primary btn-sm button default" data-role="session-stay">Stay logged in</button>
+    <button type="button" class="btn btn-primary btn-sm button default" data-role="session-ok" hidden>OK</button>
+  </form>
+</dialog>

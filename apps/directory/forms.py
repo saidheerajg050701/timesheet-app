@@ -7,7 +7,7 @@ from django.contrib.auth.password_validation import (
 )
 from django.core.exceptions import ValidationError
 
-from apps.directory.services.signup import check_signup_eligibility, normalize_email
+from apps.directory.services.signup import normalize_email
 
 
 class BootstrapFormMixin:
@@ -42,16 +42,14 @@ class LoginForm(BootstrapFormMixin, AuthenticationForm):
         return normalize_email(self.cleaned_data["username"])
 
 
-class SignupForm(BootstrapFormMixin, forms.Form):
-    email = forms.EmailField(
-        label="Email",
-        max_length=254,
-        widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
-    )
+class NewPasswordForm(BootstrapFormMixin, forms.Form):
+    """A password twice, checked by the validators (12+ characters, FR-2): signing up with an
+    invitation and "Forgot your password?" (Change 16)."""
+
     password1 = forms.CharField(
         label="Password",
         strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "autofocus": True}),
         help_text=password_validators_help_text_html(),
     )
     password2 = forms.CharField(
@@ -60,32 +58,35 @@ class SignupForm(BootstrapFormMixin, forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
-    eligibility = None
-
-    def clean_email(self):
-        self.eligibility = check_signup_eligibility(self.cleaned_data["email"])
-        if not self.eligibility.ok:
-            raise ValidationError(self.eligibility.message, code=self.eligibility.refusal.lower())
-        return self.eligibility.email
+    def __init__(self, employee, *args, **kwargs):
+        self.employee = employee
+        super().__init__(*args, **kwargs)
 
     def clean(self):
         cleaned = super().clean()
         password1, password2 = cleaned.get("password1"), cleaned.get("password2")
         if password1 and password2 and password1 != password2:
             self.add_error("password2", "The two passwords don't match.")
-        elif password1 and self.eligibility and self.eligibility.ok:
-            employee = self.eligibility.employee
+        elif password1:
             candidate = get_user_model()(
-                email=self.eligibility.email,
-                employee=employee,
-                first_name=employee.first_name,
-                last_name=employee.last_name,
+                email=self.employee.email,
+                employee=self.employee,
+                first_name=self.employee.first_name,
+                last_name=self.employee.last_name,
             )
             try:
                 validate_password(password1, candidate)  # FR-2 step 5
             except ValidationError as exc:
                 self.add_error("password1", exc)
         return cleaned
+
+
+class ForgotPasswordForm(BootstrapFormMixin, forms.Form):
+    email = forms.EmailField(
+        label="Email",
+        max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
+    )
 
 
 class ProfilePasswordForm(BootstrapFormMixin, PasswordChangeForm):

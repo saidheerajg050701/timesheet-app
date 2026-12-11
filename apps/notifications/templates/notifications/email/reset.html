@@ -1,0 +1,6 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px">Someone asked to reset the Timesheets password of <strong>{{ address }}</strong>. If that was you, choose a new password with the link below. You will then be logged out everywhere else.</p>
+<p style="margin:0 0 12px">The link works once, until <strong>{{ until }}</strong>. If it wasn't you, do nothing: your password stays as it is.</p>
+{% endblock %}
+{% block button %}Choose a new password{% endblock %}

@@ -19,6 +19,8 @@
   </div>
 </header>
 
+{% if can_invite %}<div class="alert alert-info alert-with-icon" id="no-account">{% include "includes/icon.html" with name="info" only %}<div>{{ target.first_name }} has no login account yet. <a href="{% url 'admin:directory_employee_invite' target.pk %}" hx-boost="false">Send an invitation</a></div></div>{% endif %}
+
 {% include "analytics/_dashboard.html" with dash=dash own=False %}
 
 <div class="card shadow-sm mt-3" id="member-timesheets">

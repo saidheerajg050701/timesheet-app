@@ -56,13 +56,16 @@ def pages():
     open_request = ChangeRequest.objects.filter(status="OPEN").first()
     return [
         (None, "login", reverse("login")),
-        (None, "signup", reverse("signup")),
+        (None, "signup", reverse("signup")),  # without an invitation (Change 16)
+        (None, "forgot-password", reverse("forgot_password")),
         ("dev1", "dashboard", reverse("home")),
         ("dev1", "timesheets", reverse("timesheets")),
         ("dev1", "week-current", dev1_week),
         ("dev1", "week-current-dialog", dev1_week),  # a cell's time slots, open
         ("dev1", "week-current-saved", dev1_week),  # after a change: "Saved at …" (D-181)
         ("dev1", "week-current-shortcuts", dev1_week),  # the "?" dialog (D-182)
+        ("dev1", "week-current-ending", dev1_week),  # "Are you still there?" (D-200)
+        ("dev1", "week-current-kept", dev1_week),  # hours offered back (D-200)
         ("eng.manager", "dashboard-palette", reverse("home")),  # Ctrl/⌘+K, "an" typed (D-185)
         ("dev1", "week-submitted", past_week),
         ("dev1", "requests", reverse("requests")),
@@ -93,6 +96,8 @@ def pages():
         ("eng.manager", "dashboard-menu", reverse("home")),  # phones: the slide-in menu, open
         ("hr", "styleguide", reverse("styleguide")),
         ("hr", "admin", reverse("admin:index")),
+        ("hr", "admin-invite-everyone", reverse("admin:directory_employee_invite_all")),
+        ("hr", "admin-invitations", reverse("admin:directory_invitation_changelist")),
         ("hr", "admin-employees", reverse("admin:directory_employee_changelist")),
         ("hr", "admin-employee", reverse("admin:directory_employee_change", args=[dev1_pk])),
     ]
@@ -211,6 +216,14 @@ def shoot(browser, live_server, out, theme, size, viewport):
             page.screenshot(path=path, animations=DONE)
             page.keyboard.press("Escape")
             continue
+        if name.endswith("-ending"):
+            page.evaluate("document.getElementById('session-dialog').showModal()")
+            page.wait_for_timeout(400)  # it has faded in
+            page.screenshot(path=path, animations=DONE)
+            page.evaluate("document.getElementById('session-dialog').close()")
+            continue
+        if name.endswith("-kept"):
+            page.evaluate("document.querySelector('[data-role=kept-hours]').hidden = false")
         if name.endswith("-menu"):
             page.locator("#sidebar-open").click()
             page.locator("#sidebar.show").wait_for()

@@ -1,5 +1,8 @@
 {% extends "admin/change_form.html" %}
 {% block object-tools-items %}
-  {% if original.pk %}<li><a href="{% url 'admin:directory_employee_pay' original.pk %}" id="pay-link">Pay</a></li><li><a href="{% url 'admin:directory_employee_reset_password' original.pk %}" id="reset-password">Reset password</a></li>{% endif %}
+  {% if original.pk %}<li><a href="{% url 'admin:directory_employee_pay' original.pk %}" id="pay-link">Pay</a></li><li><a href="{% url 'admin:directory_employee_reset_password' original.pk %}" id="reset-password">Reset password</a></li>{% if no_account %}<li><a href="{% url 'admin:directory_employee_invite' original.pk %}" id="invite">Send invitation</a></li>{% endif %}{% endif %}
   {{ block.super }}
+{% endblock %}
+{% block form_top %}{{ block.super }}
+{% if wrong_passwords %}<p class="help" id="wrong-passwords">Someone typed a wrong password for this login in the last 15 minutes; after 5 it is locked where they tried. <button type="submit" class="button" formaction="{% url 'admin:directory_employee_clear_lockout' original.pk %}" formnovalidate id="clear-lockout">Clear lockout</button></p>{% endif %}
 {% endblock %}

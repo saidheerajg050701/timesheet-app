@@ -1,0 +1,4 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}Someone asked to reset the Timesheets password of {{ address }}. If that was you, choose a new password with the link below. You will then be logged out everywhere else.
+
+The link works once, until {{ until }}. If it wasn't you, do nothing: your password stays as it is.
+{% endblock %}

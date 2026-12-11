@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin import RelatedOnlyFieldListFilter
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
@@ -18,9 +19,10 @@ from django.utils.html import format_html_join
 from apps.compensation.admin import PayAdminMixin
 from apps.directory.admin_base import AuditedAdmin, ViewOnlyAdmin
 from apps.directory.forms import ImportForm
-from apps.directory.models import Employee, Team, User
-from apps.directory.services import directory_admin
+from apps.directory.models import Employee, Invitation, Team, User
+from apps.directory.services import directory_admin, invitations, links, lockout
 from apps.directory.services.importer import EmployeeImportError, import_employees, read_csv
+from apps.directory.services.signup import check_eligibility
 
 IMPORT_SALT = "employee-csv-import"
 IMPORT_MAX_AGE = 60 * 60  # a preview can be confirmed for an hour
@@ -126,7 +128,7 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
     list_select_related = ("team", "manager")
     autocomplete_fields = ("team", "manager")
     ordering = ("employee_code",)
-    actions = ("deactivate", "reactivate")
+    actions = ("deactivate", "reactivate", "send_invitation")
     save_service = staticmethod(directory_admin.save_employee)
     check_service = staticmethod(directory_admin.check_employee)
 
@@ -143,6 +145,13 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
                 "<int:pk>/reset-password/",
                 view(self.reset_password_view),
                 name="directory_employee_reset_password",
+            ),
+            path("<int:pk>/invite/", view(self.invite_view), name="directory_employee_invite"),
+            path("invite/", view(self.invite_everyone_view), name="directory_employee_invite_all"),
+            path(
+                "<int:pk>/clear-lockout/",
+                view(self.clear_lockout_view),
+                name="directory_employee_clear_lockout",
             ),
             *self.pay_urls(view),  # the Pay pages (compensation app, D-174)
             *super().get_urls(),
@@ -193,6 +202,96 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
                 self.message_user(request, message, messages.ERROR)
             return
         self.message_user(request, f"Reactivated {count} employee(s).", messages.SUCCESS)
+
+    # --- invitations (Change 16, D-198) ---------------------------------------------------
+
+    @admin.action(description="Send an invitation to selected employees")
+    def send_invitation(self, request, queryset):
+        sent, problems = 0, []
+        for employee in queryset.order_by("employee_code")[: invitations.BATCH]:
+            try:
+                link = invitations.invite(request.user.employee, employee, now=timezone.now())
+            except ValidationError as exc:
+                problems.extend(exc.messages)
+                continue
+            if failure := invitations.mail_failure(link):
+                problems.append(f"The email to {employee.email} failed: {failure}")
+                break  # the mail server is down: the others would fail too
+            sent += 1
+        if sent:
+            self.message_user(request, f"Sent {sent} invitation(s).", messages.SUCCESS)
+        for problem in dict.fromkeys(problems):
+            self.message_user(request, problem, messages.ERROR)
+
+    def invite_view(self, request, pk):
+        """Send (or send again) one person's invitation, from their page or their Team page."""
+        employee = get_object_or_404(Employee, pk=pk)
+        eligibility = check_eligibility(employee)
+        refused = "" if eligibility.ok else eligibility.message
+        if request.method == "POST":
+            self.send_invitation(request, Employee.objects.filter(pk=pk))
+            return redirect("admin:directory_invitation_changelist")
+        links.close_stale(timezone.now(), employee=employee)
+        return self.page(
+            request,
+            "invite.html",
+            f"Invite {employee}",
+            employee=employee,
+            refused=refused or invitations.email_problem(),
+            waiting=links.open_links(kind=invitations.INVITATION, employee=employee).first(),
+            days=settings.INVITATION_DAYS,
+        )
+
+    def invite_everyone_view(self, request):
+        """Everyone without an account: who gets an invitation and who doesn't, then send."""
+        now = timezone.now()
+        everyone = invitations.everyone_without_account(now)
+        problem = invitations.email_problem()
+        if request.method == "POST" and not problem:
+            sent = invitations.invite_many(request.user.employee, everyone.to_invite, now=now)
+            self.message_user(request, f"Sent {sent.count} invitation(s).", messages.SUCCESS)
+            if sent.failure:
+                self.message_user(
+                    request,
+                    f"Stopped: the mail server didn't accept an email ({sent.failure}). "
+                    "Check the email settings, then send the failed one again from this list.",
+                    messages.ERROR,
+                )
+            if sent.left:
+                self.message_user(
+                    request,
+                    f"{sent.left} more to invite: choose Invite everyone again.",
+                    messages.WARNING,
+                )
+            return redirect("admin:directory_invitation_changelist")
+        return self.page(
+            request,
+            "invite_everyone.html",
+            "Invite everyone without an account",
+            everyone=everyone,
+            problem=problem,
+            batch=invitations.BATCH,
+            days=settings.INVITATION_DAYS,
+        )
+
+    def clear_lockout_view(self, request, pk):
+        """HR lets someone try to log in again at once (D-201)."""
+        employee = get_object_or_404(Employee, pk=pk)
+        if request.method == "POST":
+            removed = lockout.clear(request.user.employee, employee)
+            text = f"The lockout of {employee} was cleared." if removed else "Nothing to clear."
+            self.message_user(request, text, messages.SUCCESS if removed else messages.INFO)
+        return redirect("admin:directory_employee_change", employee.pk)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        employee = self.get_object(request, object_id)
+        extra = {}
+        if employee is not None:
+            extra = {
+                "no_account": check_eligibility(employee).ok,
+                "wrong_passwords": lockout.has_failures(employee.email, now=timezone.now()),
+            }
+        return super().change_view(request, object_id, form_url, {**extra, **(extra_context or {})})
 
     # --- password reset (D-91) ------------------------------------------------------------
 
@@ -320,3 +419,62 @@ class UserAdmin(ViewOnlyAdmin):
         except ValueError:
             return "No usable password"
         return format_html_join(", ", "{}: {}", hasher.safe_summary(obj.password).items())
+
+
+class InvitationStatus(admin.SimpleListFilter):
+    title, parameter_name = "status", "state"
+
+    def lookups(self, request, model_admin):
+        return [(s, s) for s in (links.PENDING, links.USED, links.EXPIRED, links.REVOKED)]
+
+    def queryset(self, request, queryset):
+        ended = {links.USED: "used_at", links.EXPIRED: "expired_at", links.REVOKED: "revoked_at"}
+        if self.value() in ended:
+            return queryset.filter(**{f"{ended[self.value()]}__isnull": False})
+        if self.value() == links.PENDING:
+            return queryset.filter(**{f"{name}__isnull": True for name in ended.values()})
+        return queryset
+
+
+@admin.register(Invitation)
+class InvitationAdmin(ViewOnlyAdmin):
+    """Every invitation HR sent and what became of it (Change 16, D-198). The list never shows
+    a link: it exists only in the email. Send again and Revoke go through the service."""
+
+    list_display = ("employee", "email", "status", "created_at", "expires_at", "used_at", "mail")
+    list_filter = (InvitationStatus, "created_at", ("created_by", RelatedOnlyFieldListFilter))
+    search_fields = ("email", "employee__employee_code", "employee__last_name")
+    list_select_related = ("employee",)
+    ordering = ("-created_at", "-pk")
+    exclude = ("token_hash", "kind")
+    actions = ("send_again", "revoke")
+
+    @admin.display(description="Status")
+    def status(self, link):
+        return links.status_of(link)
+
+    @admin.display(description="Email")
+    def mail(self, link):
+        return "failed — send again" if invitations.mail_failure(link) else "sent"
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        links.close_stale(timezone.now())  # so expired ones show, and are audited, as expired
+        return super().changelist_view(request, extra_context)
+
+    @admin.action(description="Send a new invitation (the old link stops working)")
+    def send_again(self, request, queryset):
+        people = Employee.objects.filter(pk__in=queryset.values("employee_id"))
+        admin.site.get_model_admin(Employee).send_invitation(request, people)
+
+    @admin.action(description="Revoke selected invitations")
+    def revoke(self, request, queryset):
+        now = timezone.now()
+        count = sum(invitations.revoke(request.user.employee, link, now=now) for link in queryset)
+        self.message_user(
+            request,
+            f"Revoked {count} invitation(s)." if count else "None of them was still pending.",
+            messages.SUCCESS if count else messages.WARNING,
+        )

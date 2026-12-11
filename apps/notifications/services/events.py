@@ -35,3 +35,14 @@ def change_request_raised(request):
 def week_edited(audit_row):
     """changes.edit_directly or changes.edit_for_approval changed the employee's week."""
     queue(messages.edited_emails, audit_row.pk)
+
+
+def invitation_sent(link, token):
+    """directory/services/invitations.invite. The token is only passed on in memory: it is in
+    the email and nowhere else (D-197)."""
+    queue(messages.invitation_emails, link.pk, token)
+
+
+def password_reset_requested(link, token):
+    """directory/services/password_reset.request_reset (D-199)."""
+    queue(messages.password_reset_emails, link.pk, token)

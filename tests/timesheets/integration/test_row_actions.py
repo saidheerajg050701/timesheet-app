@@ -320,3 +320,24 @@ def test_row_action_markup(org, project, login_as, fixed_now, make_week):
     make_week(org.dev1, OLDER_WEEK)  # submitted: read-only
     html = dev1.get(week_url(OLDER_WEEK)).content.decode()
     assert "Row actions for" not in html and "row-actions" not in html
+
+
+def test_restore_redraws_the_week_as_typed(org, dev1, project, login_as, make_week):
+    """T-396: "Restore" after a login ended draws the posted week again exactly as typed, also a
+    half-typed time, and saves nothing; a week that can't be changed refuses it (D-200)."""
+    posted = form(
+        work(MONDAY, "09:00", "12:00", project, reason="Login"),
+        work(TUESDAY, "13:00", "", project),
+        **{"grid-row": [key("MEETING")]},
+    )
+    answer = act(dev1, posted, "restore", "")
+    grid = answer.context["grid"]
+    assert [(s[1], s[4], s[5]) for s in slots_of(grid)] == [
+        (MONDAY.isoformat(), "09:00", "12:00"),
+        (TUESDAY.isoformat(), "13:00", ""),
+    ]
+    assert [row.key for row in grid.rows] == [key("PROJECT", project), key("MEETING")]
+    assert notice(answer.content.decode()).startswith("Your hours are back.")
+    assert not Timesheet.objects.exists() and not TimeEntry.objects.exists()
+    make_week(org.dev1, WEEK, "SUBMITTED")
+    assert act(login_as(org.dev1), posted, "restore", "").status_code == 403

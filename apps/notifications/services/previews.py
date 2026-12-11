@@ -153,6 +153,18 @@ def sample_context(kind):
                 "note": "Added it for you.",
                 "link": link,
             }
+        case Kind.INVITATION:
+            return {
+                "link": "http://127.0.0.1:8000/signup/an-example-not-a-real-link/",
+                "address": "dev2@yourcompany.com",
+                "until": messages.moment(_at(WEEK + timedelta(days=7), 9)),
+            }
+        case Kind.RESET:
+            return {
+                "link": "http://127.0.0.1:8000/password/new/an-example-not-a-real-link/",
+                "address": "dev2@yourcompany.com",
+                "until": messages.moment(_at(WEEK, 10)),
+            }
     raise ValueError(f"Unknown email kind {kind!r}")
 
 

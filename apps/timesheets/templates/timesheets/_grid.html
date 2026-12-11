@@ -1,5 +1,8 @@
 {# The weekly grid (D-106–D-110). Context: grid (timesheets.grid.Grid), optional grid_id when a page shows several, optional today_col (0–6: that day's column is highlighted, D-177); editable grids also need row_url, rows_url, projects_url (D-157), category_groups, task_choices (D-152), and after a row action its notice (D-129). #}{% load timesheet_tags %}
 <div class="week-grid-wrap{% if grid.editable %} is-editable{% endif %}" data-week-grid{% if grid.editable %} data-rows-url="{{ rows_url }}" data-projects-url="{{ projects_url }}"{% endif %}>
+  {% if grid.editable %}{# Hours typed before the login ended, offered back by grid.js (D-200). #}
+  <div class="alert alert-warning alert-with-icon" data-role="kept-hours" role="status" hidden>{% include "includes/icon.html" with name="triangle-alert" only %}<div>Your login ended before some changes to this week were saved. They are still here.
+    <div class="mt-2"><button type="button" class="btn btn-sm btn-primary" data-role="kept-restore">Restore them</button> <button type="button" class="btn btn-sm btn-outline-secondary" data-role="kept-discard">Discard</button></div></div></div>{% endif %}
   {# The phone's one-day view (D-186): shown and filled in by grid.js below 576 px; hidden otherwise and without JavaScript. #}
   <div class="day-nav" data-role="day-nav" hidden>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-grid-action="day-prev" aria-label="Previous day">{% include "includes/icon.html" with name="chevron-left" only %}</button>

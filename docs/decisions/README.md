@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-197, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-202, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-196).
+and the guide write it (D-01 … D-201).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -38,7 +38,7 @@ and the guide write it (D-01 … D-196).
 | [D-25](D-025-week-start-for-deadline-for-and-pay.md) | week_start_for, deadline_for and pay_period_for are built in Phase 2 (seed_demo needs… | Setup | Version 1 (Phases 1–12) | Accepted |
 | [D-26](D-026-until-phase-11-django-admin-is-view.md) | Until Phase 11, Django Admin is view-only for every model (passwords shown only as a… | Setup | Version 1 (Phases 1–12) | Accepted |
 | [D-27](D-027-seed-history-is-aligned-to-pay-periods.md) | Seed history is aligned to pay periods | Data | Version 1 (Phases 1–12) | Accepted |
-| [D-28](D-028-django-axes-locks-by-account-email.md) | django-axes locks by account (email) | Login | Version 1 (Phases 1–12) | Accepted |
+| [D-28](D-028-django-axes-locks-by-account-email.md) | django-axes locks by account (email) | Login | Version 1 (Phases 1–12) | Accepted — later updated by D-201 |
 | [D-29](D-029-there-is-one-login-page-login-admin.md) | There is one login page, /login/. /admin/login/ redirects there (keeping ?next=) | Login | Version 1 (Phases 1–12) | Updated later |
 | [D-30](D-030-menu-items-for-pages-built-in-later.md) | Menu items for pages built in later phases (Timesheets, Requests, Team, Approvals,… | Layout | Version 1 (Phases 1–12) | Accepted |
 | [D-31](D-031-admins-see-team-everyone-and-approvals-their.md) | Admins see Team (everyone) and Approvals (their direct reports plus employees with no… | Roles | Version 1 (Phases 1–12) | Accepted |
@@ -207,3 +207,8 @@ and the guide write it (D-01 … D-196).
 | [D-194](D-194-refactor-r4c-a-week-always-starts-on-sunday.md) | Refactor R4c – a week handed to a service always starts on Sunday | Timesheets | Refactor R4c – pre-handover fixes | Accepted |
 | [D-195](D-195-refactor-r4c-server-errors-are-logged-without-data.md) | Refactor R4c – a server error is logged to the console, without data | Operations | Refactor R4c – pre-handover fixes | Accepted |
 | [D-196](D-196-refactor-r4c-first-day-in-docker.md) | Refactor R4c – the first day in Docker says what to do | Tooling | Refactor R4c – pre-handover fixes | Accepted |
+| [D-197](D-197-change-16-one-time-links-by-email.md) | Change 16 – one-time links by email | Login | Change 16 – ready for real data | Accepted |
+| [D-198](D-198-change-16-sign-up-by-invitation.md) | Change 16 – sign-up by invitation only | Login | Change 16 – ready for real data | Accepted |
+| [D-199](D-199-change-16-forgot-password-by-email.md) | Change 16 – forgot password by email | Login | Change 16 – ready for real data | Accepted |
+| [D-200](D-200-change-16-a-login-ends-by-itself.md) | Change 16 – a login ends by itself | Login | Change 16 – ready for real data | Accepted |
+| [D-201](D-201-change-16-lockout-by-place-and-known-browsers.md) | Change 16 – lockout by place, and known browsers | Login | Change 16 – ready for real data | Accepted |

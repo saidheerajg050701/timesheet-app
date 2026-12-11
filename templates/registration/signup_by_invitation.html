@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Sign up — Timesheets{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <div class="card-body">
+      {% include "includes/auth_brand.html" %}
+      <h1 class="h4">Sign up by invitation</h1>
+      <p class="mt-3" id="by-invitation">An account is made with a personal invitation: HR emails it to your company address, and the link in it brings you here.</p>
+      <p>No email yet? Ask HR to send your invitation.</p>
+      <p class="auth-foot mt-4 mb-0"><a href="{% url 'login' %}">Back to log in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

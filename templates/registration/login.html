@@ -9,6 +9,7 @@
       {% include "includes/auth_brand.html" %}
         <h1 class="h4">Log in</h1>
         <p class="text-body-secondary mb-4">Use your company email and password.</p>
+        {% if ended %}<div class="alert alert-info" role="status" id="login-ended">{{ ended }}</div>{% endif %}
         {% for error in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endfor %}
         <form method="post" novalidate>
           {% csrf_token %}
@@ -17,8 +18,8 @@
           {% include "includes/field.html" with field=form.password %}
           <button type="submit" class="btn btn-primary w-100">Log in</button>
         </form>
-        <p class="auth-foot mt-4 mb-1">Forgot your password? Ask HR to reset it.</p>
-        <p class="auth-foot mb-0">No account yet? <a href="{% url 'signup' %}">Sign up with your company email</a>.</p>
+        <p class="auth-foot mt-4 mb-1"><a href="{% url 'forgot_password' %}">Forgot your password?</a></p>
+        <p class="auth-foot mb-0">No account yet? HR sends you an invitation by email.</p>
     </div>
   </div>
 </div>

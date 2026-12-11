@@ -210,6 +210,8 @@ def slots_text(category, count):
 
 def row_notice(action, source, result):
     """The grid's status line after a row action (D-129, D-130)."""
+    if action == "restore":  # typed before the login ended (Change 16, D-200)
+        return "Your hours are back. Check them and save the week."
     target = result.target
     left_out = list(result.skipped) if action == "copy" else []  # rows, not days
     projects, tasks = _lookups([k for k in (source, target) if k] + left_out)

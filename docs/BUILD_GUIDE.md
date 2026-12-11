@@ -97,7 +97,8 @@
 | Refactor R4b, Part A | PostgreSQL support alongside SQLite; a flaky browser test fixed — no change in behaviour (post-release) | `e3d3884` | Done |
 | Refactor R4b, Part B | Docker (app, PostgreSQL, Mailpit), runs on any OS (tasks.py, line endings), GitHub on both databases, handover docs — no change in behaviour (post-release) | `58557d8` | Done |
 | Refactor R4c, Part A | Pre-handover fixes from the readiness review: browser tests wait until a page is ready, no saved copies of logged-in pages, payroll acts only on a real pay period, weeks start on Sunday in every service, the untested rules tested, errors logged without data (post-release) | `745b34e` | Done |
-| Refactor R4c, Part B | First day in Docker (tasks that need the test tools say where to run, an unedited docker.env is named in the first log line, one address), stale docs corrected, two new handover sections: Tell the team on day one, Before real data (post-release) | commit pending | Done |
+| Refactor R4c, Part B | First day in Docker (tasks that need the test tools say where to run, an unedited docker.env is named in the first log line, one address), stale docs corrected, two new handover sections: Tell the team on day one, Before real data (post-release) | `449163c` | Done |
+| Change 16, Part A | Login safety: sign-up by invitation, forgot password by email, idle time-out and longest login, lockout by place with known browsers (post-release) | commit pending | Done |
 
 ---
 
@@ -601,7 +602,7 @@ Use the [demo logins](runbooks/demo-data.md#logins) (password = `DEMO_PASSWORD`)
 | # | Log in as | Scenario | Expected result |
 |---|---|---|---|
 | 1 | (none) | Sign up `nobody@yourcompany.com` | Refused — "Contact HR" |
-| 2 | (none) | Sign up `qa1@yourcompany.com` | Account created; header shows Ravi Kumar, EMP-0006, QA Engineer, Platform |
+| 2 | hr@ | Admin → Employees → Ravi Kumar → Send invitation; open the link in the email (Mailpit) and choose a password | Account created; header shows Ravi Kumar, EMP-0006, QA Engineer, Platform |
 | 3 | hr | Open the new user in /admin/ | Password shown only as an Argon2 hash |
 | 4 | dev2 | Wrong password 5 times | Locked for 15 minutes |
 | 5 | dev1 | Add rows with start/end times (a reason is optional, D-128), Save draft, then submit before Saturday 12:00 | SUBMITTED, read-only |

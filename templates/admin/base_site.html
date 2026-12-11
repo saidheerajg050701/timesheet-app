@@ -19,3 +19,6 @@
 {% block nav-global %}{% endblock %}
 
 {% block userlinks %}<a href="{% url 'payroll_pending' %}">Pending approvals</a> / {{ block.super }}{% endblock %}
+
+{# The same warning before the login ends as in the app (D-200). #}
+{% block extrabody %}{{ block.super }}{% if login_left %}{% include "includes/session_dialog.html" %}<script src="{% static 'js/session.js' %}"></script>{% endif %}{% endblock %}

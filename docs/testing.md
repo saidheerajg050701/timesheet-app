@@ -1,6 +1,6 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-374)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-400)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
 **Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b),
@@ -8,12 +8,12 @@ on both databases ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)):
 
 | Database | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| SQLite (the default) | 410 passed, 1 skipped | 46 passed | **98.59 %** |
-| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 410 passed, 1 skipped | 46 passed | **98.56 %** |
+| SQLite (the default) | 434 passed, 1 skipped | 50 passed | **98.68 %** |
+| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 434 passed, 1 skipped | 50 passed | **98.66 %** |
 
-457 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
+485 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
 run shows 1 skipped. Parametrised cases are counted separately. The script fails below 80 %
-coverage. The 374 catalogued tests are the ones with an ID; the rest are small helper checks
+coverage. The 400 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -128,12 +128,14 @@ tests/
       test_directory_rules.py # reporting loops, company email domain (D-89)
       test_passwords.py
       test_permissions.py
-      test_signup.py
+      test_signup.py      # who may get an account; no sign-up without an invitation (T-01 – T-04)
     integration/
       test_admin.py
       test_admin_csv.py   # employee CSV import preview/confirm and export round-trip (T-142, T-143)
       test_admin_edit.py  # audited edits, read-only/no delete, deactivate, password reset, 403s (T-133–T-141, T-144, T-145)
       test_auth_views.py
+      test_account_links.py # Change 16: invitations, forgot password, one-time links (T-375 – T-383, T-397 – T-400)
+      test_login_safety.py # Change 16: idle time-out, longest login, lockout, proxy address (T-384 – T-391)
       test_import_employees.py
       test_palette.py     # Change 15: the command palette finds only what a person may open; every result opens (T-331, T-332)
       test_seed_demo.py
@@ -209,7 +211,8 @@ tests/
   e2e/                     # real browser, marked @pytest.mark.e2e (D-94)
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
     helpers.py             # shared helpers: addresses, grid cells and dialogs, project search, row menus, downloads, forget_toasts
-    test_auth.py           # sign-up, pages people may not open (T-146, T-155)
+    test_auth.py           # sign-up by invitation, forgot password, pages people may not open (T-146, T-155, T-392)
+    test_login_end.py      # Change 16: the warning before a login ends, hours kept and restored, known browsers (T-393 – T-395)
     test_setup.py          # Refactor R4b: browser tests never share a database connection with the test server (T-343)
     test_admin.py          # HR: deactivate, password reset (T-153, T-154)
     test_timesheets.py     # the weekly grid, rows, row menus, tasks, project search, deadlines
@@ -247,8 +250,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-375**, …): its docstring starts with the ID, e.g.
-  `"""T-375: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-401**, …): its docstring starts with the ID, e.g.
+  `"""T-401: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -260,11 +263,11 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 
 | ID | Area | Test case | Expected | File and test | Status |
 |---|---|---|---|---|---|
-| <a id="t-01"></a>T-01 | Sign-up | Email with wrong domain | Refused | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_wrong_domain_is_refused` | ✅ Pass |
-| <a id="t-02"></a>T-02 | Sign-up | Email not in directory | Refused with "Contact HR" | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_email_not_in_directory_is_refused_with_contact_hr` | ✅ Pass |
-| <a id="t-03"></a>T-03 | Sign-up | Inactive employee | Refused | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_inactive_employee_is_refused` | ✅ Pass |
+| <a id="t-01"></a>T-01 | Sign-up | Address with another domain | Can't get an account, look-alike domains neither | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_wrong_domain_is_refused` | ✅ Pass |
+| <a id="t-02"></a>T-02 | Sign-up | Signing up without an invitation | No form, "ask HR"; a form sent by hand creates nothing (D-198) | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_email_not_in_directory_is_refused_with_contact_hr` | ✅ Pass |
+| <a id="t-03"></a>T-03 | Sign-up | Inactive employee | Can't get an account | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_inactive_employee_is_refused` | ✅ Pass |
 | <a id="t-04"></a>T-04 | Sign-up | Employee already has account | "Already exists" | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_existing_account_is_refused` | ✅ Pass |
-| <a id="t-05"></a>T-05 | Sign-up | Valid directory email, mixed case + spaces | Account created; email stored lower-case | [`directory/integration/test_auth_views.py`](../tests/directory/integration/test_auth_views.py) `test_signup_creates_account_with_lowercase_email` | ✅ Pass |
+| <a id="t-05"></a>T-05 | Sign-up | Invitation opened, password chosen | Account created for that employee, address stored lower-case, logged in, audited | [`directory/integration/test_auth_views.py`](../tests/directory/integration/test_auth_views.py) `test_signup_creates_account_with_lowercase_email` | ✅ Pass |
 | <a id="t-06"></a>T-06 | Password | Stored password value | Starts with `argon2`, is **not** the typed password | [`directory/unit/test_passwords.py`](../tests/directory/unit/test_passwords.py) `test_password_is_hashed_with_argon2_never_plain_text` | ✅ Pass |
 | <a id="t-07"></a>T-07 | Password | Same password for two users | Different stored hashes (random salt) | [`directory/unit/test_passwords.py`](../tests/directory/unit/test_passwords.py) `test_same_password_gives_different_hashes` | ✅ Pass |
 | <a id="t-08"></a>T-08 | Password | Password shorter than 12 / too common | Rejected | [`directory/unit/test_passwords.py`](../tests/directory/unit/test_passwords.py) `test_short_or_common_passwords_are_rejected` | ✅ Pass (3 cases) |
@@ -405,7 +408,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-143"></a>T-143 | Admin | Employee CSV export round-trip | Import columns + end_date; formula cells exported as `'=…` and read back unchanged; exporting then importing changes nothing; list filters apply; EXPORT audit row (D-92) | [`directory/integration/test_admin_csv.py`](../tests/directory/integration/test_admin_csv.py) `test_csv_export_round_trip` | ✅ Pass |
 | <a id="t-144"></a>T-144 | Admin | Admin access 403s | Employee, manager, payroll-only and payroll+manager users → 403 on `/admin/`, model pages, import, export, reset password and actions; anonymous → `/login/`; a deactivated admin's session ends (D-93, D-29) | [`directory/integration/test_admin_edit.py`](../tests/directory/integration/test_admin_edit.py) `test_only_directory_admins_reach_admin` | ✅ Pass |
 | <a id="t-145"></a>T-145 | Admin | Search and filters | Employees by name, manager, payroll flag, status, department; teams by name; timesheets by status; AuditLog by action, actor, entity type and date range (D-93) | [`directory/integration/test_admin_edit.py`](../tests/directory/integration/test_admin_edit.py) `test_search_and_filters` | ✅ Pass |
-| <a id="t-146"></a>T-146 | E2E | Sign-up in a real browser | Unknown email refused ("not in the company employee directory"); a directory employee without an account signs up and sees their name and code in the header | [`e2e/test_auth.py`](../tests/e2e/test_auth.py) `test_signup_refused_then_accepted` | ✅ Pass |
+| <a id="t-146"></a>T-146 | E2E | Sign-up by invitation in a real browser | Without one the page says to ask HR; HR sends one from the person's Admin page; its link leads to a password and into the app (D-198) | [`e2e/test_auth.py`](../tests/e2e/test_auth.py) `test_signup_refused_then_accepted` | ✅ Pass |
 | <a id="t-147"></a>T-147 | E2E | Save a draft, then submit before Saturday 12:00 (fixed clock: Wed Oct 21 10:00) | I-001 08:00–13:00 and a Break 13:00–14:00 on Monday; "+ Add row" for I-001 again shows the "already has a row" notice; reopening the I-001 cell lists its slot plus an empty, focused one, filled with 14:00–17:00 → the cell shows "8.00 · 2 slots", Total worked hours 8.00 (Break not counted); saved as Draft (3 entries); reopening shows both slots, reasons and the tooltip "08:00–13:00, 14:00–17:00"; Submit → Submitted and read-only, still "8.00 · 2 slots" (D-127) | [`e2e/test_timesheets.py`](../tests/e2e/test_timesheets.py) `test_save_draft_then_submit_before_the_deadline` | ✅ Pass |
 | <a id="t-148"></a>T-148 | E2E | Week after the deadline (clock moved to Sat Oct 24 12:00) | The draft week shows Locked, with no inputs, Save draft or Submit | [`e2e/test_timesheets.py`](../tests/e2e/test_timesheets.py) `test_week_locks_after_the_deadline` | ✅ Pass |
 | <a id="t-149"></a>T-149 | E2E | Change request → manager Edit directly | Employee sends a request; manager edits Monday's end time and saves; the employee sees the week Submitted with 18:00; UPDATE audit row linked to the request, actor = manager | [`e2e/test_approvals.py`](../tests/e2e/test_approvals.py) `test_change_request_then_manager_edits_directly` | ✅ Pass |
@@ -634,6 +637,32 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-372"></a>T-372 | Admin | The employee import refuses a big or unreadable file | The employee CSV import refuses a file over 1 MB and one that is not UTF-8, each with a plain message (D-92) | `tests/site/test_protections.py` | ✅ Pass |
 | <a id="t-373"></a>T-373 | Pay | An expired pay import preview imports nothing | Confirming a Pay import whose preview has expired or was altered imports nothing and asks for the file again (D-166) | `tests/site/test_protections.py` | ✅ Pass |
 | <a id="t-374"></a>T-374 | Tooling | The first day in Docker says what to do | In a container without the test tools `tasks.py lint`, `test`, `test-fast` and `e2e` stop with one line naming `docker compose run --rm tests python tasks.py <task>`; `docker-start` names an unchanged example value of `docker.env` in its first line and stops for the secret key; the Docker example settings and the docs give one address, `http://127.0.0.1:8000` (D-196) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
+| <a id="t-375"></a>T-375 | Login | A link works once, for its person, until it expires | Only a hash of a one-time link's secret is stored; looking doesn't use it up; it ends when used, revoked, replaced or expired, and when the person is inactive or has another address; one open link per person (D-197) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-376"></a>T-376 | Sign-up | HR invites one person | HR admins only (others 403): the email goes to the employee's address with the link and expiry, no role, no pay; audited without the link; inactive, other domain, existing account refused with the reason (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-377"></a>T-377 | Sign-up | Invitations need email | With email off, or a mail server the safety rule refuses, no invitation is made and HR reads why (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-378"></a>T-378 | Sign-up | The invitation makes the account | Opening it doesn't use it up; a password makes the account with the employee record's rights and logs in; a second use answers 410 and changes nothing; audited (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-379"></a>T-379 | Sign-up | Resend, revoke and the list | Admin → Invitations: pending, used, expired, revoked; HR admins only; never shows the link; Send again ends the old one; expiry audited once with its time; nothing can be added, changed or deleted (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-380"></a>T-380 | Sign-up | Invite everyone without an account | Shows who gets one, who is already invited, who can't; at most 100 a click; stops at the first refused email and says how many are left (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-381"></a>T-381 | Login | Forgot password never tells who has an account | The same page for an account, an unknown address, no account, inactive, other domain; only the first gets an email; audited without the link (D-199) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-382"></a>T-382 | Login | Reset requests are limited | 3 an hour per address, 10 per network address, also for unknown addresses; same answer over the limit; works again after an hour; minimum time per answer (D-199) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-383"></a>T-383 | Login | A reset ends other logins | The new password works, the old one doesn't; that person's other logins end, nobody else's; lockout and forced change cleared; link once, for an hour (D-199) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-384"></a>T-384 | Login | A login ends after 30 minutes without activity | A page then leads to the login page and back, which says why; any page before keeps it alive (D-200) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-385"></a>T-385 | Login | A login lasts at most 12 hours | However active the person was; saving is then refused, not half done; both times are settings (D-200) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-386"></a>T-386 | Login | What counts as activity | Asking how long is left and the page's own saving don't keep a login alive; saying "still here" does (D-200) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-387"></a>T-387 | Login | Wrong passwords lock the account only where they were typed | 5 from one network address lock it there, the right password included; other accounts there and the person elsewhere still get in (D-201) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-388"></a>T-388 | Login | A colleague can't lock out a known browser | A browser that logged in before is judged by its own 5 only, whatever others do at the same address; the mark is per account, can't be made up, and its own 5 lock it for 15 minutes (D-201) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-389"></a>T-389 | Login | Guessing across accounts locks the address | The address limit and the account-from-anywhere limit; a successful login doesn't wipe the count; a browser can't escape by its name (D-201) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-390"></a>T-390 | Login | The real address behind a proxy | Without a trusted proxy X-Forwarded-For is ignored and reported once; with one or two the address our proxy saw counts; IPv6 as /64 (D-201) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-391"></a>T-391 | Admin | HR clears a lockout | On the employee's page or in Access attempts, audited, HR admins only; the package's unaudited clean-up is gone (D-201) | `tests/directory/integration/test_login_safety.py` | ✅ Pass |
+| <a id="t-392"></a>T-392 | E2E | Forgot password | The link in the email leads to a new password; the other browser is logged out; the link doesn't work twice (D-199) | `tests/e2e/test_auth.py` | ✅ Pass |
+| <a id="t-393"></a>T-393 | E2E | Warned, then logged out | After 28 idle minutes a dialog warns and counts down; Stay keeps the login; otherwise the login page says why and leads back; also in the Admin; near 12 hours there is no Stay (D-200) | `tests/e2e/test_login_end.py` | ✅ Pass |
+| <a id="t-394"></a>T-394 | E2E | Hours aren't lost when the login ends | The week saves itself at the warning, also with a box open; a half-typed time is offered back to the same person (Restore) and gone when someone else logs in (D-200) | `tests/e2e/test_login_end.py` | ✅ Pass |
+| <a id="t-395"></a>T-395 | E2E | A colleague can't lock me out | Five wrong passwords in another browser at the same address lock it there; my own browser still logs in (D-201) | `tests/e2e/test_login_end.py` | ✅ Pass |
+| <a id="t-396"></a>T-396 | Timesheets | Restore draws the week as typed | Also a half-typed time; saves nothing; refused for a week that can't be changed (D-200) | `tests/timesheets/integration/test_row_actions.py` | ✅ Pass |
+| <a id="t-397"></a>T-397 | Team | The Team page offers HR the invitation | For someone without an account, HR admins only (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-398"></a>T-398 | Security | A link's secret stays out of the logs | Neither the server's line per request nor a logged error shows it (D-197) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-399"></a>T-399 | Login | A link refused at the last moment changes nothing | The link ended between opening the page and choosing the password (used, an account made another way, another address): no account, no new password, the page says so (D-197 – D-199) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
+| <a id="t-400"></a>T-400 | Sign-up | HR reads that an invitation could not be sent | The mail server's refusal is shown at once and in the list; sending again works (D-198) | `tests/directory/integration/test_account_links.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

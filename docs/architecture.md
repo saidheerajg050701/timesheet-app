@@ -161,11 +161,12 @@ sequenceDiagram
 ```
 
 - **Middleware** (`config/settings/base.py`): security, sessions, common, CSRF,
-  `NoNulCharactersMiddleware` ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)), authentication, `NoStoreMiddleware` (every answer to a
+  `NoNulCharactersMiddleware` ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)), authentication, `SessionTimeoutMiddleware`
+  (ends idle and long logins, [D-200](decisions/D-200-change-16-a-login-ends-by-itself.md)), `NoStoreMiddleware` (every answer to a
   logged-in person says "do not store", [D-192](decisions/D-192-refactor-r4c-browsers-keep-no-copy-of-a-logged-in-page.md)), `LoginRequiredMiddleware` (every page needs a login except those marked
-  `@login_not_required`: login and sign-up), messages, `PasswordChangeRequiredMiddleware`
-  (after an HR password reset, [D-91](decisions/D-091-password-reset-by-hr.md)), clickjacking, and django-axes last (5 wrong
-  passwords lock the account for 15 minutes).
+  `@login_not_required`: login, sign-up and the reset pages), messages, `PasswordChangeRequiredMiddleware`
+  (after an HR password reset, [D-91](decisions/D-091-password-reset-by-hr.md)), clickjacking, and django-axes last (the lockout
+  rules are `apps/directory/services/lockout.py`, [D-201](decisions/D-201-change-16-lockout-by-place-and-known-browsers.md)).
 - **Error log:** a server error is written to the console with its traceback and no data,
   DEBUG on or off (`apps/directory/logs.py`, [D-195](decisions/D-195-refactor-r4c-server-errors-are-logged-without-data.md)).
 - **HTMX** sends small requests for the grid (an empty row, a row action, the live day summary,
@@ -218,7 +219,7 @@ specification).
 | 8 | `sync_account(employee)` → copies is_admin → is_staff/is_superuser, status → is_active, email (lower-cased) → User (D-13, D-20) | `apps/directory/services/accounts.py` |
 | 9 | `validate_entries(...)` → reason optional, ≤ 255 (D-36, D-128); work and Break rows: start/end in 15-min steps, end after start, same day (D-37), no overlaps (D-38); leave: hours only (D-40); dates in week and within hire_date…end_date (D-19); PROJECT ⇔ active project and an active task the project allows, other categories no task (D-151), Break never a project (D-18, D-39); work + Break + leave ≤ 24 h/day (D-42) | `apps/timesheets/services/validation.py` |
 | 10 | `approve_period`, `reject_period`, `reset_approval`, `unlock_week` — the **only** code that moves a week to/from APPROVED, in one transaction with PeriodApproval (D-06, D-07, D-10); `unlock_week` and `reject_period` set `reopen_until` per D-21 | `apps/timesheets/services/approvals.py` |
-| 11 | `check_signup_eligibility(email)` | `apps/directory/services/signup.py` |
+| 11 | `check_eligibility(employee)`, `create_account`; `links.issue` / `find_valid` / `use` / `revoke` (one-time links); `invitations.invite` / `accept`; `password_reset.request_reset` / `set_password`; `sessions.left`; `lockout.locked`; `client_address` (Change 16, D-197 – D-201) | `apps/directory/services/` |
 | 12 | `split_hours(entries, expected)` → regular / overtime / PTO / sick / holiday; Break time is excluded from regular hours and overtime (D-45) | `apps/payroll/services/hours.py` |
 | 13 | `publish_period(approval, …)` (idempotent, D-66; settles corrected versions of once-exported weeks and creates their adjustments, D-118–D-121), `supersede_week(...)`; run after the main commit by the timesheet hooks (D-65); `sync_payroll(at)` (also creates missing adjustments, D-125) | `apps/payroll/services/publish.py`, `apps/payroll/services/adjustments.py`, `apps/payroll/services/sync.py` |
 | 14 | `export_period(...)` (whole period: CURRENT weeks + CURRENT adjustments, batch `EXP-0001`…, D-68, D-123), `batch_csv(...)` (WEEK and ADJUSTMENT rows; text cells spreadsheet-safe), `mark_paid(...)` (per batch, both kinds, D-69), `corrections()` (with adjustments, D-124), `carry_period(...)` (D-121) | `apps/payroll/services/export.py`, `apps/payroll/services/adjustments.py` |
@@ -390,7 +391,8 @@ moments are stored in UTC and shown in company time; money is `Decimal`, never f
 
 | Address | Who | What |
 |---|---|---|
-| `/login/`, `/signup/`, `/logout/` | everyone | log in; sign up with a directory email |
+| `/login/`, `/logout/`, `/signup/` (+ `<link>/`), `/password/forgot/`, `/password/new/` (+ `<link>/`) | everyone | log in; sign up with an invitation; reset a password by email |
+| `/session/` | logged in | JSON for `session.js`: how long the login still lasts (D-200) |
 | `/` | everyone | Dashboard (own) |
 | `/profile/` | everyone | directory details; change password |
 | `/styleguide/` | admins | the design system: tokens, icons, components, status badges in light and dark |
@@ -422,7 +424,11 @@ Settings are a package ([D-173](decisions/D-173-refactor-r1-the-code-layout.md))
 | `DJANGO_DEBUG` | `True` only while developing ([D-96](decisions/D-096-debug-off-for-daily-use.md)) | `False` |
 | `DJANGO_ALLOWED_HOSTS` | host names the app answers to | `127.0.0.1,localhost` |
 | `DATABASE_URL`, `PAYROLL_DATABASE_URL` | two PostgreSQL databases instead of the two SQLite files; both or neither ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)) | not set (SQLite) |
-| `COMPANY_EMAIL_DOMAIN` | sign-up accepts only this domain | `@yourcompany.com` |
+| `INVITATION_DAYS`, `PASSWORD_RESET_MINUTES` | how long an invitation and a reset link work | `7`, `60` |
+| `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` | when a login ends: without activity, and at the latest | `30`, `12` |
+| `LOCKOUT_ADDRESS_LIMIT`, `LOCKOUT_ACCOUNT_LIMIT` | wrong passwords in 15 minutes from one network address, and for one account from everywhere, before it locks | `50`, `50` |
+| `TRUSTED_PROXY_COUNT` | how many proxies of yours stand in front of the app; 0 ignores `X-Forwarded-For` | `0` |
+| `COMPANY_EMAIL_DOMAIN` | accounts and emails only for this domain | `@yourcompany.com` |
 | `COMPANY_TZ` | deadlines are computed in this time zone | `America/Chicago` |
 | `PAY_PERIOD_ANCHOR` | the Sunday that starts pay period 1; a non-Sunday stops the app ([D-113](decisions/D-113-pay-periods.md)) | `2026-01-04` |
 | `APPROVAL_DEADLINE_DAYS`, `APPROVAL_DEADLINE_TIME` | managers approve by this many days after a period ends, at this time ([D-133](decisions/D-133-approval-deadline-and-ready.md)) | `2`, `12:00` (Monday noon) |

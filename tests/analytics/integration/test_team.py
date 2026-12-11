@@ -252,8 +252,9 @@ def test_drill_down_is_read_only(known_team, login_as):
     dash = response.context["dash"]
     assert dash.employee == org.dev1 and dash.punctuality.rate == 33
     assert 'id="current-week"' in html and 'id="punctuality"' in html and "Read-only" in html
+    shown = html.split('id="dashboard"')[1].split('id="session-dialog"')[0]
     for control in ("Open this week", 'value="save"', 'value="submit"', 'value="approve"', "<form"):
-        assert control not in html.split('id="dashboard"')[1], control
+        assert control not in shown, control
     week_url = reverse("team_member_week", args=["DEV1", W2])
     assert f'href="{week_url}"' in html
     week = client.get(week_url).content.decode()

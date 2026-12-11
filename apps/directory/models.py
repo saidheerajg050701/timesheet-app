@@ -61,3 +61,68 @@ class User(AbstractUser):  # login account — exists before the first migrate (
 
     def __str__(self):
         return self.email
+
+
+class AccountLink(models.Model):
+    """A one-time link sent by email: an invitation to sign up, or a password reset (Change 16,
+    D-197). Only the SHA-256 of its secret is stored; apps/directory/services/links.py is the
+    only code that makes, checks, uses and ends one."""
+
+    class Kind(models.TextChoices):
+        INVITATION = "INVITATION", "Invitation"
+        RESET = "RESET", "Password reset"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="account_links")
+    email = models.EmailField()  # the address it was sent to; another address ends the link
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    created_by = models.ForeignKey(  # the HR admin; empty for "Forgot your password?"
+        Employee, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    # At most one of these is ever set; none of them = the link is open.
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    expired_at = models.DateTimeField(null=True, blank=True)  # recorded, = expires_at
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("kind", "employee"),
+                condition=models.Q(
+                    used_at__isnull=True, revoked_at__isnull=True, expired_at__isnull=True
+                ),
+                name="one_open_link_per_person_and_kind",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} for {self.employee.employee_code}"
+
+
+class InvitationManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(kind=AccountLink.Kind.INVITATION)
+
+
+class Invitation(AccountLink):
+    """The invitations among the links: Admin → Invitations."""
+
+    objects = InvitationManager()
+
+    class Meta:
+        proxy = True
+
+
+class ResetRequest(models.Model):
+    """One "Forgot your password?" request, kept for a day to count them (D-199). The address
+    typed is stored as a keyed hash only, whether or not anyone has it."""
+
+    address_hash = models.CharField(max_length=64, db_index=True)
+    network = models.CharField(max_length=45, db_index=True)
+    created_at = models.DateTimeField(db_index=True)
+
+    def __str__(self):
+        return f"Reset request at {self.created_at:%Y-%m-%d %H:%M}"

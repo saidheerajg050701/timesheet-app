@@ -15,13 +15,33 @@ written to the audit log with your name. Nothing can be deleted: deactivate inst
   for the end date (today by default) and logs the person out. Their history stays, and their
   submitted weeks can still be approved and paid.
 - **Reset password** (on the employee's page): type a temporary password; the person must choose
-  a new one at their next login. Any login lockout is cleared.
+  a new one at their next login. Any login lockout is cleared. (People can also help
+  themselves with "Forgot your password?" on the login page.)
+- **Clear lockout** (on the employee's page, shown after wrong passwords): the person can try
+  again at once. For a whole network address: **Admin → Axes → Access attempts**, filter by the
+  address, select, **Clear selected lockouts**. Both are audited.
 - **Import CSV / Export CSV** (on the employee list): export uses the same columns as import, so
   you can edit the file and import it again. You always see a summary — or the errors with line
   numbers — before anything changes. (From Terminal:
   `uv run python manage.py import_employees data/your_file.csv`.)
 - To give an existing directory admin their first login from Terminal:
   `uv run python manage.py createsuperuser` (asks for the employee code, e.g. EMP-0007).
+
+## Invitations
+
+Nobody can sign up without one. An invitation is an email to the employee's company address with
+a personal link that works once, for 7 days; it names no role and no pay.
+- **One person:** their page → **Send invitation**. In **Team**, the page of someone without an
+  account shows "no login account yet" with the same link.
+- **Several:** select them in the employee list → action **Send an invitation**.
+- **Everyone without an account:** employee list → **Invite everyone without an account**. You
+  first see who gets one, who already has one open, and who can't get one and why. At most 100
+  are sent per click; choose it again for the rest.
+- **Admin → Directory → Invitations** lists them all: **Pending**, **Used**, **Expired** or
+  **Revoked**. Select and choose **Send a new invitation** (the old link stops working) or
+  **Revoke**. "Email: failed" means the mail server refused it: send it again.
+- "Email is off" means the app can't send email here: see [email testing](../runbooks/email-testing.md).
+- An invitation also stops working when you deactivate the person or change their email address.
 
 ## Employee pay (admins only)
 

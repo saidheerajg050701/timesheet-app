@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}Account locked — Timesheets{% endblock %}
+{% block title %}Login locked — Timesheets{% endblock %}
 
 {% block content %}
 <div class="auth-wrap">
   <div class="card auth-card">
     <div class="card-body">
       {% include "includes/auth_brand.html" %}
-      <h1 class="h4">Account locked</h1>
-      <div class="alert alert-warning mt-3" role="alert">Too many failed attempts. Try again in 15 minutes, or ask HR to reset your password.</div>
+      <h1 class="h4">Login locked</h1>
+      <div class="alert alert-warning mt-3" role="alert">Too many failed attempts from here. Try again in 15 minutes.</div>
+      <p>You can also <a href="{% url 'forgot_password' %}">reset your password by email</a>, or ask HR to clear the lockout.</p>
       <a class="btn btn-outline-secondary" href="{% url 'login' %}">Back to log in</a>
     </div>
   </div>

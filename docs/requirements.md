@@ -36,7 +36,8 @@ How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD
 | 16 | Overtime (payroll) | Per week: worked minutes up to that week's expected minutes are **regular**, the rest **overtime**; PTO, Sick, Holiday are separate and never overtime; Break never counts ([D-64](decisions/D-064-overtime-rule.md)) | Default — confirm with payroll |
 | 17 | Hours granularity | 15-minute steps; at most 24 h a day; stored as whole minutes | Default |
 | 18 | Expected hours | 40 h a week, can differ per employee; partial weeks (hire / end date) prorated by active weekdays ([D-19](decisions/D-019-add-employee-end-date-nullable-set-on.md)) | Default |
-| 19 | Email verification at sign-up | Off (directory check only) | Default |
+| 19 | Sign-up | Only through an invitation HR emails to the employee's company address; it works once, for **7 days** — `.env` → `INVITATION_DAYS` ([D-198](decisions/D-198-change-16-sign-up-by-invitation.md)) | Decided |
+| 19a | End of a login | After **30 minutes** without activity, at most **12 hours** — `.env` → `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` ([D-200](decisions/D-200-change-16-a-login-ends-by-itself.md)) | Default |
 | 20 | Project codes | **I-001, I-002, …** assigned by the app, never edited or reused ([D-155](decisions/D-155-project-i-codes.md)) | Decided |
 | 21 | Tasks | Project work is booked to a project **and** one of its allowed tasks; charge code = project + task, e.g. `I-001-DEV` ([D-148](decisions/D-148-tasks.md)–[D-151](decisions/D-151-the-entry-rule-for-tasks.md)) | Decided |
 | 22 | Budget status | At risk from **80 %** used, Over budget above **100 %** — `.env` → `BUDGET_AT_RISK_PERCENT`, `BUDGET_OVER_PERCENT` ([D-169](decisions/D-169-cost-rules.md)) | Default |
@@ -47,7 +48,8 @@ All `.env` settings: [architecture → Settings and configuration](architecture.
 
 | Capability | Employee | Manager | Payroll | Admin (HR) |
 |---|---|---|---|---|
-| Sign up / log in with company email; own profile | ✅ | ✅ | ✅ | ✅ |
+| Sign up with an invitation, log in, reset one's password by email; own profile | ✅ | ✅ | ✅ | ✅ |
+| Send, send again and revoke invitations; clear a login lockout | — | — | — | ✅ |
 | Enter and submit own weekly timesheet; raise a change request on own week | ✅ | ✅ | ✅ | ✅ |
 | Own Dashboard | ✅ | ✅ | ✅ | ✅ |
 | Team pages (analytics and read-only weeks) | — | ✅ own tree | — | ✅ everyone |
@@ -74,16 +76,25 @@ All `.env` settings: [architecture → Settings and configuration](architecture.
 ## Features
 
 ### FR-1 Login
-Company email + password. Inactive employees cannot log in. **5 wrong passwords lock the account
-for 15 minutes** (django-axes, per account, [D-28](decisions/D-028-django-axes-locks-by-account-email.md)). One login page for the app and the Admin ([D-29](decisions/D-029-there-is-one-login-page-login-admin.md)). No
-self-service password reset: HR sets a temporary password and the person must choose a new one
-at their next login ([D-91](decisions/D-091-password-reset-by-hr.md)).
+Company email + password. Inactive employees cannot log in. One login page for the app and the
+Admin ([D-29](decisions/D-029-there-is-one-login-page-login-admin.md)).
+- **Wrong passwords** ([D-201](decisions/D-201-change-16-lockout-by-place-and-known-browsers.md)): 5 for one account from one place lock it there for 15 minutes.
+  Many wrong passwords from one network address (50), or for one account from everywhere (50),
+  lock that address, or that account for unknown browsers. A browser that has logged in to the
+  account before is judged by its own 5 only. HR can clear a lockout.
+- **Forgot your password?** ([D-199](decisions/D-199-change-16-forgot-password-by-email.md)): a link by email, good once, for an hour. The page answers the same
+  whoever asks for whatever address. HR can still set a temporary password, which the person
+  must change at their next login ([D-91](decisions/D-091-password-reset-by-hr.md)).
+- **The end of a login** ([D-200](decisions/D-200-change-16-a-login-ends-by-itself.md)): after 30 minutes without activity and after 12 hours. A warning comes
+  two minutes before; the open week saves itself; hours that can't be saved are offered back
+  after the same person logs in again in the same browser tab.
 
-### FR-2 Sign-up with directory check and secure password storage
-1. The email is trimmed and lower-cased; it must end with `COMPANY_EMAIL_DOMAIN`.
-2. It must belong to an **ACTIVE** employee in the directory who has no account yet.
-3. Otherwise: *"This email is not in the company employee directory. Contact HR."* or
-   *"An account already exists — please log in."*
+### FR-2 Sign-up by invitation and secure password storage
+1. **Only with an invitation** ([D-198](decisions/D-198-change-16-sign-up-by-invitation.md)): an HR admin sends it to one employee or to everyone without an
+   account; HR can send it again (the old one ends) and revoke it.
+2. The employee must be **ACTIVE**, have an address ending in `COMPANY_EMAIL_DOMAIN`, and have no
+   account yet — checked when it is sent and when it is used.
+3. The link works once, for 7 days, for that person only. Without one, sign-up says to ask HR.
 4. Passwords: at least 12 characters plus Django's standard checks (not common, not all
    numbers, not too similar to the email).
 5. **The password is never stored as typed**: only its Argon2 hash (one-way, salted) is saved.
@@ -302,7 +313,7 @@ admins (everyone).
 
 ### FR-14 Email notifications
 Rules: [D-175](decisions/D-175-change-13-email-notifications-local-only.md). Off until `NOTIFICATIONS_ENABLED=True`.
-1. **Nine emails**, plain text + HTML, first-name greeting, week dates, company-time times, a
+1. **Eleven emails**, plain text + HTML, first-name greeting, week dates, company-time times, a
    link to the page, an "automated message" footer, **no pay or cost data**:
    - **Friday reminder** to each active employee with a login who must submit the current week
      (employed on a weekday of it) and hasn't (Not started, Draft, Reopened): the Saturday
@@ -319,6 +330,8 @@ Rules: [D-175](decisions/D-175-change-13-email-notifications-local-only.md). Off
      open until when), **Unlocked** (open until when, the note), **Change request raised** (to
      the approver) and **Edited by your manager** (Edit directly or the edit from Approvals,
      hours before → after).
+   - **Invitation** to sign up and **Password reset** (Change 16): a one-time link and until when
+     it works ([D-197](decisions/D-197-change-16-one-time-links-by-email.md)). The email log never holds the link.
 2. **Only after the action is saved, at most once:** emails are queued until the action's
    transaction commits; an action that fails or rolls back sends nothing; every email per
    recipient is logged with a fixed key and never sent twice (a failed one may be retried); a

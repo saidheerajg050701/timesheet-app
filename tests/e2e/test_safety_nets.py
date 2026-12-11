@@ -133,7 +133,7 @@ def test_expired_login_while_working_on_a_week(e2e_org, open_as):
     page.route("**/totals/", lambda route: route.abort())
     expire_login()
     fill(page, PORTAL, TUESDAY, "09:00", "10:00")
-    expect(note).to_contain_text("Could not save: your login has expired.")
+    expect(note).to_contain_text("Could not save: your login has ended.")
     expect(page.locator("#toasts .app-toast")).to_have_text(EXPIRED)
     assert login_fields.count() == 0 and page.locator("#entries").count() == 1
     expect(page).to_have_url(login_page_for(week))

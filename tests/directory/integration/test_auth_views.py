@@ -4,11 +4,13 @@ import pytest
 import time_machine
 from django.db import connections
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.directory.models import Employee, User
-from apps.directory.services.signup import check_signup_eligibility, create_account
-from tests.factories import TEST_PASSWORD, EmployeeFactory, UserFactory
+from apps.directory.models import AccountLink, Employee, User
+from apps.directory.services import links, signup
+from apps.directory.services.signup import create_account
+from tests.factories import TEST_PASSWORD, EmployeeFactory
 
 NEW_PASSWORD = "Long-Enough-Pass-1"
 
@@ -17,8 +19,18 @@ def log_in(client, email, password, **extra):
     return client.post(reverse("login"), {"username": email, "password": password, **extra})
 
 
-def sign_up(client, email, password=NEW_PASSWORD, confirm=None):
-    data = {"email": email, "password1": password, "password2": confirm or password}
+def invited(client, employee):
+    """The client has opened a valid invitation of the employee."""
+    _, token = links.issue(
+        AccountLink.Kind.INVITATION, employee, lifetime=timedelta(days=7), now=timezone.now(),
+        system_actor="test",
+    )  # fmt: skip
+    answer = client.get(reverse("signup_link", args=[token]))
+    assert answer.status_code == 302 and answer.url == reverse("signup")
+
+
+def sign_up(client, password=NEW_PASSWORD, confirm=None):
+    data = {"password1": password, "password2": confirm or password}
     return client.post(reverse("signup"), data)
 
 
@@ -31,9 +43,11 @@ def logged_in_user_id(client):
 
 @pytest.mark.django_db
 def test_signup_creates_account_with_lowercase_email(client):
-    """T-05: valid directory email, mixed case + spaces → account created, stored lower-case."""
-    employee = EmployeeFactory(email="ravi.kumar@yourcompany.com", first_name="Ravi")
-    response = sign_up(client, "  Ravi.Kumar@YourCompany.COM ")
+    """T-05: an invitation opened and a password chosen → account created for that employee,
+    address stored lower-case, logged in, audited (D-198)."""
+    employee = EmployeeFactory(email=" Ravi.Kumar@YourCompany.COM ", first_name="Ravi")
+    invited(client, employee)
+    response = sign_up(client)
     assert response.status_code == 302 and response.url == reverse("home")
 
     user = User.objects.get(employee=employee)
@@ -43,56 +57,40 @@ def test_signup_creates_account_with_lowercase_email(client):
     assert "Welcome, Ravi! Your account is ready." in client.get("/").content.decode()
     audit = AuditLog.objects.get(entity_type="User", action=AuditLog.Action.CREATE)
     assert audit.actor == employee and audit.entity_id == user.email
+    assert audit.after["via"] == "invitation"
 
 
 @pytest.mark.django_db
-def test_signup_page_uses_the_agreed_labels(client):
-    """Helper check: labels and button match the Phase 12 browser tests (B.11)."""
+def test_signup_page_uses_the_agreed_labels(client, employee):
+    """Helper check: the page names the invited person's address; labels and button as agreed."""
+    invited(client, employee)
     html = client.get(reverse("signup")).content.decode()
-    assert '<label for="id_email" class="form-label">Email</label>' in html
+    assert f'id="signup-email">{employee.email}<' in html
     assert '<label for="id_password1" class="form-label">Password</label>' in html
     assert '<label for="id_password2" class="form-label">Confirm password</label>' in html
     assert '<button type="submit" class="btn btn-primary w-100">Sign up</button>' in html
 
 
 @pytest.mark.django_db
-def test_signup_refusals_are_shown_and_create_nothing(client):
-    """Helper check: refusal messages reach the page; no account is created."""
-    EmployeeFactory(email="former@yourcompany.com", status=Employee.Status.INACTIVE)
-    existing = UserFactory()
-    cases = {
-        "nobody@yourcompany.com": "not in the company employee directory",
-        "former@yourcompany.com": "not in the company employee directory",
-        "dev1@gmail.com": "Use your company email address",
-        existing.email: "An account already exists — please log in.",
-    }
-    for email, text in cases.items():
-        response = sign_up(client, email)
-        assert response.status_code == 200
-        assert text in response.content.decode()
-    assert User.objects.count() == 1
-    assert logged_in_user_id(client) is None
-
-
-@pytest.mark.django_db
 def test_signup_rejects_mismatched_or_weak_passwords(client, employee):
-    """Helper check: passwords must match and pass the validators (FR-2 step 5)."""
-    response = sign_up(client, employee.email, NEW_PASSWORD, "Different-Pass-2")
+    """Helper check: passwords must match and pass the validators (FR-2 step 5); the
+    invitation still works afterwards."""
+    invited(client, employee)
+    response = sign_up(client, NEW_PASSWORD, "Different-Pass-2")
     assert "The two passwords don&#x27;t match." in response.content.decode()
-    response = sign_up(client, employee.email, "short")
-    assert "at least 12 characters" in response.content.decode()
-    response = sign_up(client, employee.email, employee.email)
-    assert "too similar" in response.content.decode()
+    assert "at least 12 characters" in sign_up(client, "short").content.decode()
+    assert "too similar" in sign_up(client, employee.email).content.decode()
     assert not User.objects.exists()
+    assert sign_up(client).status_code == 302 and User.objects.count() == 1
 
 
 @pytest.mark.django_db
-def test_create_account_race_reports_existing_account(employee):
+def test_create_account_race_reports_existing_account(employee, monkeypatch):
     """Helper check: if the account appears between check and create, report "already exists"."""
-    eligibility = check_signup_eligibility(employee.email)
-    user, refused = create_account(eligibility, NEW_PASSWORD)
+    user, refused = create_account(employee, NEW_PASSWORD)
     assert user and refused is None
-    user, refused = create_account(eligibility, NEW_PASSWORD)
+    monkeypatch.setattr(signup, "check_eligibility", lambda e: signup.Eligibility(e))
+    user, refused = create_account(employee, NEW_PASSWORD)
     assert user is None and "already exists" in refused.message
     assert User.objects.count() == 1
 
@@ -123,7 +121,7 @@ def test_wrong_password_shows_one_generic_error(client, user):
 
 @pytest.mark.django_db
 def test_five_wrong_attempts_lock_the_account_for_15_minutes(client, user, fixed_now):
-    """T-10: 5 wrong attempts lock the account for 15 minutes."""
+    """T-10: 5 wrong attempts from one place lock the account there for 15 minutes."""
     with time_machine.travel(fixed_now, tick=False) as clock:
         for attempt in range(4):  # any capitalisation counts against the same account (D-28)
             email = user.email.upper() if attempt % 2 else user.email

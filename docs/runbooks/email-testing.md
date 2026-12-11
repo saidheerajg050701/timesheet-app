@@ -97,7 +97,14 @@ step, look at http://localhost:8025. Each email has a plain-text and an HTML ver
    until when each week is open. If they resubmit, Priya gets "edited and resubmitted",
    answering the rejection.
 
-That is all nine. Repeat any step: an action that is refused or fails sends nothing; refreshing
+9. **Invitation.** As `hr@` → **Admin** → Employees → Ravi Kumar (`qa1@`) → **Send invitation**.
+   ✅ "Your invitation to Timesheets" to him. Open its link in a private window, choose a password:
+   ✅ "Welcome, Ravi!". Open the link again: ✅ "This link no longer works".
+10. **Password reset.** Log out → **Forgot your password?** → `dev2@yourcompany.com`. ✅ "Reset your
+    Timesheets password" to Sara; its link works once, for an hour. Try `nobody@yourcompany.com`:
+    ✅ the same answer on the page, and no email.
+
+That is all eleven. Repeat any step: an action that is refused or fails sends nothing; refreshing
 a page never sends anything.
 
 ## 4. See the log, send reminders, preview

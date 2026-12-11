@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 4.11 | [Refactor R4c – First day and docs (Part B)](#411--refactor-r4c--first-day-and-docs-part-b) | commit pending | 2026-12-10 |
+| 5.0 | [Change 16 – Ready for real data, Part A: login safety](#50--change-16--ready-for-real-data-part-a-login-safety) | commit pending | 2026-12-10 |
+| 4.11 | [Refactor R4c – First day and docs (Part B)](#411--refactor-r4c--first-day-and-docs-part-b) | `449163c` | 2026-12-10 |
 | 4.10 | [Refactor R4c – Pre-handover fixes (Part A)](#410--refactor-r4c--pre-handover-fixes-part-a) | `745b34e` | 2026-12-10 |
 | 4.9 | [Refactor R4b – Docker, any OS, handover (Part B)](#49--refactor-r4b--docker-any-os-handover-part-b) | `58557d8` | 2026-12-09 |
 | 4.8 | [Refactor R4b – PostgreSQL support (Part A)](#48--refactor-r4b--postgresql-support-part-a) | `e3d3884` | 2026-12-09 |
@@ -36,6 +37,33 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.0 – Change 16 – Ready for real data, Part A: login safety
+
+Nobody can take an account by knowing an email address, logins end by themselves, and wrong
+passwords lock the place they come from, not a colleague ([D-197](docs/decisions/D-197-change-16-one-time-links-by-email.md) …
+[D-201](docs/decisions/D-201-change-16-lockout-by-place-and-known-browsers.md), T-375 … T-400).
+**Migrations:** `directory/0005_account_links` (two new tables), `notifications/0002_link_kinds`
+(no table change). Nothing stored is changed.
+- **Sign-up by invitation only.** HR admins invite one person, several, or everyone without an
+  account; the email holds a link that works once, for 7 days. Admin → Invitations shows
+  pending, used, expired and revoked ones, with Send again and Revoke. The open sign-up is gone;
+  existing accounts are untouched.
+- **Forgot your password?** A link by email, good once, for an hour; the same answer for every
+  address; limits per address and per network address; a new password ends that person's other
+  logins. HR's own reset stays.
+- **A login ends** after 30 minutes without activity and after 12 hours (before: 14 days). A
+  warning comes two minutes before, also in the Admin; the open week saves itself; hours that
+  can't be saved are offered back after logging in again.
+- **Lockout:** 5 wrong passwords lock an account where they were typed; 50 from one network
+  address lock that address; a browser that logged in before is judged by its own mistakes only.
+  HR can clear a lockout (audited). `TRUSTED_PROXY_COUNT` must be set behind a proxy.
+- The package's "Clean up expired attempts" in the Admin, which deleted without an audit row, is
+  gone. One-time links never appear in a log.
+- **New settings** (safe defaults): `INVITATION_DAYS`, `PASSWORD_RESET_MINUTES`,
+  `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS`, `LOCKOUT_ADDRESS_LIMIT`, `LOCKOUT_ACCOUNT_LIMIT`,
+  `TRUSTED_PROXY_COUNT`.
+- **Tests:** 485 (434 + 50 browser on each database, 1 skipped on each).
 
 ## 4.11 – Refactor R4c – First day and docs (Part B)
 

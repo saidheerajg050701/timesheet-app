@@ -10,7 +10,6 @@ import io
 from datetime import date
 from decimal import Decimal
 
-from axes.utils import reset as reset_lockout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -19,6 +18,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.directory.models import Employee, User
+from apps.directory.services import lockout
 from apps.directory.services.importer import OPTIONAL_COLUMNS, REQUIRED_COLUMNS, employee_snapshot
 from apps.directory.services.permissions import manager_map
 from apps.directory.services.rules import creates_loop, domain_error, in_company_domain
@@ -212,7 +212,7 @@ def reset_password(actor, employee, password):
     """
     user = User.objects.filter(employee=employee).first()
     if user is None:
-        raise ValidationError(f"{employee} has no account yet; they can sign up themselves.")
+        raise ValidationError(f"{employee} has no account yet; send them an invitation.")
     if employee.pk == actor.pk:
         raise ValidationError("Change your own password on your Profile page.")
     validate_password(password, user)
@@ -220,7 +220,7 @@ def reset_password(actor, employee, password):
         user.set_password(password)
         user.must_change_password = True
         user.save(update_fields=["password", "must_change_password"])
-        cleared = reset_lockout(username=user.email)
+        cleared = lockout.forget_failures(user.email)
         record(
             AuditLog.Action.UPDATE,
             "User",

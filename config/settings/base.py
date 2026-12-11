@@ -82,6 +82,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "apps.directory.middleware.NoNulCharactersMiddleware",  # PostgreSQL can't store NUL (D-188)
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.directory.middleware.SessionTimeoutMiddleware",  # idle and longest login (D-200)
     "apps.directory.middleware.NoStoreMiddleware",  # browsers keep no copy of a page (D-192)
     # Login required everywhere except views marked @login_not_required (login, sign-up).
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
@@ -127,15 +128,32 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "login"
 
-# django-axes (FR-1): 5 failed logins lock the account for 15 minutes (D-28).
+# Failed logins (FR-1, django-axes): the rules are apps/directory/services/lockout.py (D-201).
+# 5 wrong passwords for one account from one network address lock it from there for 15 minutes.
+AXES_HANDLER = "apps.directory.services.lockout.LockoutHandler"
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
-AXES_LOCKOUT_PARAMETERS = ["username"]
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False  # trying while locked doesn't prolong it
+AXES_CLIENT_IP_CALLABLE = "apps.directory.services.client_address.client_address"
+# One address, all accounts; and one account from all addresses (browsers that never logged in).
+LOCKOUT_ADDRESS_LIMIT = env.int("LOCKOUT_ADDRESS_LIMIT", default=50)
+LOCKOUT_ACCOUNT_LIMIT = env.int("LOCKOUT_ACCOUNT_LIMIT", default=50)
+# How many proxies of ours stand in front of the app (0: none, X-Forwarded-For is ignored).
+TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 AXES_USERNAME_CALLABLE = "apps.directory.services.login.lockout_username"
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = "registration/locked.html"
-# axes.W006 recommends adding ip_address to the lockout key; we lock the account itself (D-28).
-SILENCED_SYSTEM_CHECKS = ["axes.W006"]
+
+# Links sent by email (Change 16): an invitation to sign up (D-198), a password reset (D-199).
+INVITATION_DAYS = env.int("INVITATION_DAYS", default=7)
+PASSWORD_RESET_MINUTES = env.int("PASSWORD_RESET_MINUTES", default=60)
+PASSWORD_RESET_MIN_SECONDS = 1.0  # every answer takes at least this long (D-199)
+
+# A login ends after this long without activity, and this long after logging in (D-200).
+SESSION_IDLE_MINUTES = env.int("SESSION_IDLE_MINUTES", default=30)
+SESSION_MAX_HOURS = env.int("SESSION_MAX_HOURS", default=12)
+SESSION_COOKIE_AGE = SESSION_MAX_HOURS * 3600
 
 # Argon2 first: new and changed passwords are stored as Argon2 hashes (B.10).
 PASSWORD_HASHERS = [
@@ -171,13 +189,28 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {"traceback": {"()": "apps.directory.logs.TracebackFormatter"}},
+    "filters": {"without_links": {"()": "apps.directory.logs.WithoutLinks"}},
+    "formatters": {
+        "traceback": {"()": "apps.directory.logs.TracebackFormatter"},
+        "server": {
+            "()": "django.utils.log.ServerFormatter",
+            "format": "[{server_time}] {message}",
+            "style": "{",
+        },
+    },
     "handlers": {
         "errors": {"class": "logging.StreamHandler", "formatter": "traceback", "level": "ERROR"},
+        # runserver's line per request, as Django writes it, without a one-time link's secret
+        "server": {
+            "class": "logging.StreamHandler",
+            "formatter": "server",
+            "filters": ["without_links"],
+        },
     },
     "loggers": {
         "django.request": {"handlers": ["errors"]},
         "django.security": {"handlers": ["errors"]},
         "apps": {"handlers": ["errors"]},
+        "django.server": {"handlers": ["server"], "level": "INFO", "propagate": False},
     },
 }

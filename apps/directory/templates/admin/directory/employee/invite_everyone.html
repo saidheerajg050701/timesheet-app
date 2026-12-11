@@ -1,0 +1,16 @@
+{% extends "admin/directory/employee/_page.html" %}
+{% block content %}
+{% if problem %}<p class="errornote" id="invite-refused">{{ problem }}</p>{% endif %}
+<p id="invite-count"><strong>{{ everyone.to_invite|length }}</strong> active employee(s) have no account and no open invitation. Each gets an email with a personal link that works once, for {{ days }} days. At most {{ batch }} are sent per click.</p>
+{% if everyone.to_invite %}
+  <ul id="to-invite">{% for person in everyone.to_invite|slice:batch %}<li>{{ person }} · {{ person.email }}</li>{% endfor %}</ul>
+  {% if not problem %}<form method="post">{% csrf_token %}
+    <div class="submit-row"><input type="submit" value="Send the invitations" class="default"></div>
+  </form>{% endif %}
+{% endif %}
+{% if everyone.waiting %}<h2>Already invited, not signed up yet ({{ everyone.waiting|length }})</h2>
+  <p>Send one again from <a href="{% url 'admin:directory_invitation_changelist' %}">Invitations</a>.</p>
+  <ul id="waiting">{% for person in everyone.waiting %}<li>{{ person }}</li>{% endfor %}</ul>{% endif %}
+{% if everyone.refused %}<h2>Can't be invited ({{ everyone.refused|length }})</h2>
+  <ul id="refused">{% for person, why in everyone.refused %}<li>{{ person }}: {{ why }}</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

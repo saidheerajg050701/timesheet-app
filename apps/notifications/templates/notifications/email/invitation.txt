@@ -1,0 +1,4 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}You are invited to Timesheets, where you enter your hours each week. Choose a password and your account is ready; you log in with {{ address }}.
+
+The link works once, until {{ until }}. It is for you alone: please don't forward it. If it has expired, ask HR for a new one.
+{% endblock %}

@@ -20,9 +20,12 @@
 
 | Problem | Fix |
 |---|---|
-| "Account locked" after wrong passwords | Wait 15 minutes, or ask HR to reset the password (Admin → the employee → Reset password); a reset also clears the lockout |
+| "Login locked" after wrong passwords | Wait 15 minutes, use "Forgot your password?", or ask HR (Admin → the employee → **Clear lockout**) |
+| Many people are locked at once | Behind a proxy `TRUSTED_PROXY_COUNT` isn't set, so everyone seems to have one address (the console says so once). Set it, restart, and clear the records in Admin → Access attempts |
+| "You were logged out after 30 minutes without activity" | On purpose ([D-200](../decisions/D-200-change-16-a-login-ends-by-itself.md)); `SESSION_IDLE_MINUTES` in `.env` changes the time |
 | Forgot the demo password | It is the `DEMO_PASSWORD` line in your `.env` |
-| Sign-up refused | The email must be an ACTIVE employee in the directory, with the company domain and no account yet |
+| Can't sign up | Sign-up needs an invitation from HR; an old link says "no longer works": HR sends a new one |
+| "Email is off, and an invitation is an email" | Set `NOTIFICATIONS_ENABLED=True` and where mail goes: [email testing](email-testing.md) |
 
 ## Data
 

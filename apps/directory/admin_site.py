@@ -46,6 +46,28 @@ class CompanyAdminSite(admin.AdminSite):
         return redirect("profile")
 
 
+class LoginRecordAdmin(ViewOnlyAdmin):
+    """django-axes' records: view only (D-87). Its own clean-up action, which deletes without an
+    audit row, is taken away; failed attempts get "Clear selected lockouts" instead (D-201)."""
+
+    actions = ("clear_lockouts",)
+
+    def get_actions(self, request):
+        mine = self.model._meta.model_name == "accessattempt"
+        return {
+            name: action
+            for name, action in super().get_actions(request).items()
+            if mine and name == "clear_lockouts"
+        }
+
+    @admin.action(description="Clear selected lockouts (these attempts are forgotten)")
+    def clear_lockouts(self, request, queryset):
+        from apps.directory.services.lockout import clear_records  # models load first
+
+        count = clear_records(request.user.employee, queryset)
+        self.message_user(request, f"Cleared {count} record(s); logging in works again.")
+
+
 class CompanyAdminConfig(AdminConfig):
     default_site = "apps.directory.admin_site.CompanyAdminSite"
 
@@ -61,5 +83,5 @@ class CompanyAdminConfig(AdminConfig):
                 original = type(site.get_model_admin(model))
                 site.unregister(model)
                 site.register(
-                    model, type(f"ViewOnly{original.__name__}", (ViewOnlyAdmin, original), {})
+                    model, type(f"ViewOnly{original.__name__}", (LoginRecordAdmin, original), {})
                 )
