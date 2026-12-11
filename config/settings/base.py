@@ -35,6 +35,7 @@ APPROVAL_DEADLINE_TIME = time.fromisoformat(env("APPROVAL_DEADLINE_TIME", defaul
 BUDGET_AT_RISK_PERCENT = env.int("BUDGET_AT_RISK_PERCENT", default=80)
 BUDGET_OVER_PERCENT = env.int("BUDGET_OVER_PERCENT", default=100)
 DEMO_PASSWORD = env("DEMO_PASSWORD", default="")
+DEMO_ALLOWED = True  # production.py turns it off: no demo company next to real data (D-204)
 
 # Email notifications (Change 13, D-175): off unless NOTIFICATIONS_ENABLED=True. By default an
 # email is only printed in the Terminal (console); Mailpit on this Mac is EMAIL_BACKEND=smtp with

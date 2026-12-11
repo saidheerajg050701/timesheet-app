@@ -34,6 +34,8 @@ ALLOWED_VALUES = {
     "Correct-Horse-42!",  # docs/testing.md: the example tests
     "Same-Password-123",
     "local-development-only",  # docker.env.example: the local PostgreSQL container (D-189)
+    "local-development-only-admin",  # … its administrator
+    "local-development-only-payroll",  # … and the payroll database's own login (D-205)
 }
 # The tests log in with made-up passwords on throwaway test databases: not scanned.
 SKIPPED_FOLDERS = ("tests/",)

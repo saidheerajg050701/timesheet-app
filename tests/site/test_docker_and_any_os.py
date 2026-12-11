@@ -84,8 +84,8 @@ def test_docker_files_hold_nothing_private(tmp_path, settings):
     assert "pg_isready" in " ".join(db["healthcheck"]["test"]) and "ports" not in db
     assert db["environment"]["POSTGRES_INITDB_ARGS"] == "--locale=C --encoding=UTF8"
     assert "pgdata:/var/lib/postgresql" in db["volumes"] and "pgdata" in COMPOSE["volumes"]
-    init = (ROOT / "docker/postgres/10-create-payroll-database.sql").read_text()
-    assert "CREATE DATABASE timesheet_payroll;" in init
+    init = (ROOT / "docker/postgres/10-create-databases.sql").read_text()
+    assert "CREATE DATABASE timesheet_payroll OWNER" in init  # more: T-418
     assert PINNED.search(mailpit["image"]) and mailpit["image"].startswith("axllent/mailpit@")
     assert mailpit["network_mode"] == "service:web" and "ports" not in mailpit  # mail = localhost
     assert services["tests"]["profiles"] == ["tools"]  # never started by `up`
@@ -97,9 +97,11 @@ def test_docker_files_hold_nothing_private(tmp_path, settings):
     assert example["POSTGRES_PASSWORD"] in guard.ALLOWED_VALUES
     assert guard.problems(ROOT / "docker.env.example") == []
     assert guard.problems(ROOT / "compose.yaml") == [] and guard.problems(ROOT / "Dockerfile") == []
-    password = example["POSTGRES_PASSWORD"]
-    assert example["DATABASE_URL"] == f"postgres://timesheet:{password}@db:5432/timesheet"
-    assert example["PAYROLL_DATABASE_URL"] == example["DATABASE_URL"] + "_payroll"
+    for name, database in (("MAIN", "timesheet"), ("PAYROLL", "timesheet_payroll")):
+        user, password = example[f"{name}_DB_USER"], example[f"{name}_DB_PASSWORD"]
+        assert password in guard.ALLOWED_VALUES
+        key = "DATABASE_URL" if name == "MAIN" else "PAYROLL_DATABASE_URL"
+        assert example[key] == f"postgres://{user}:{password}@db:5432/{database}"
     assert example["DJANGO_SECRET_KEY"] == EXAMPLE_SECRET_KEY  # refused by the app (D-145)
     assert secret_key_problem(example["DJANGO_SECRET_KEY"])
     assert example["DEMO_PASSWORD"] == EXAMPLE_DEMO_PASSWORD  # refused by seed_demo (D-146)

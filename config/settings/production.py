@@ -15,6 +15,15 @@ DEBUG = False
 if "sqlite" in DATABASES["default"]["ENGINE"]:  # noqa: F405
     raise ImproperlyConfigured("Set DATABASE_URL and PAYROLL_DATABASE_URL for production.")
 
+# The payroll database has a login of its own, which the main login can't replace (D-205).
+if DATABASES["default"]["USER"] == DATABASES["payroll"]["USER"]:  # noqa: F405
+    raise ImproperlyConfigured(
+        "DATABASE_URL and PAYROLL_DATABASE_URL use the same database user. Give the payroll "
+        "database its own user and password (docs/handover.md)."
+    )
+
+DEMO_ALLOWED = False  # the demo company is never built next to real data (D-204)
+
 # HTTPS only (manage.py check --deploy, D-96)
 SECURE_SSL_REDIRECT = True
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365

@@ -1,7 +1,10 @@
 """The app behaves the same on SQLite and on PostgreSQL (Refactor R4b, D-188): which databases
 the settings choose, and the places where PostgreSQL is stricter or freer than SQLite."""
 
+import os
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 from contextlib import closing
@@ -327,3 +330,52 @@ def test_backup_db_is_for_sqlite_only(tmp_path, monkeypatch):
     with pytest.raises(CommandError, match="SQLite database files only.*pg_dump"):
         call_command("backup_db", "--dir", str(tmp_path / "none"), stdout=StringIO())
     assert not (tmp_path / "none").exists()
+
+
+def test_the_payroll_database_has_a_login_of_its_own(monkeypatch):
+    """T-417: when both PostgreSQL databases are opened with one user the app warns
+    (directory.W003), and the production settings refuse to start; two users and SQLite are
+    fine; salaries are said to be in the main database (D-205)."""
+
+    def warnings(main, payroll):
+        both = SimpleNamespace(DATABASES={"default": main, "payroll": payroll})
+        monkeypatch.setattr(checks, "settings", both)
+        return [w.id for w in checks.payroll_database_has_its_own_login(None)]
+
+    server = {"ENGINE": "django.db.backends.postgresql", "USER": "timesheet"}
+    assert warnings(server, server) == ["directory.W003"]
+    assert warnings(server, {**server, "USER": "timesheet_payroll"}) == []
+    files = {"ENGINE": "django.db.backends.sqlite3"}
+    assert warnings(files, files) == []
+
+    def start(main, payroll):
+        env = {
+            **os.environ,
+            "DJANGO_SETTINGS_MODULE": "config.settings.production",
+            "DATABASE_URL": f"postgres://{main}@db.example:5432/timesheet",
+            "PAYROLL_DATABASE_URL": f"postgres://{payroll}@db.example:5432/timesheet_payroll",
+        }
+        code = "from django.conf import settings; print(settings.DEMO_ALLOWED)"
+        command = [sys.executable, "-c", code]
+        return subprocess.run(
+            command, cwd=settings.BASE_DIR, env=env, capture_output=True, text=True
+        )
+
+    same, two = start("one:made-up", "one:made-up"), start("one:made-up", "two:made-up")
+    assert same.returncode != 0 and "use the same database user" in same.stderr
+    assert two.returncode == 0 and two.stdout.strip() == "False", two.stderr
+    handover = " ".join((Path(settings.BASE_DIR) / "docs/handover.md").read_text().split())
+    assert "Salaries and hourly rates are in the main database" in handover
+
+
+def test_docker_makes_a_login_for_each_database():
+    """T-418: the script the PostgreSQL container and GitHub run makes two databases, each owned by
+    its own login, and takes everyone else's right to open them; neither login is a
+    superuser; with a docker.env from before, it still makes both databases (D-205)."""
+    script = (Path(settings.BASE_DIR) / "docker/postgres/10-create-databases.sql").read_text()
+    new, old = script.split("\\if :{?payroll_user}")[1].split("\\else")
+    for name, database in (("main", "timesheet"), ("payroll", "timesheet_payroll")):
+        assert f"""CREATE ROLE :"{name}_user" LOGIN CREATEDB PASSWORD :'{name}_password';""" in new
+        assert f'CREATE DATABASE {database} OWNER :"{name}_user";' in new
+        assert f"REVOKE CONNECT ON DATABASE {database} FROM PUBLIC;" in new
+    assert "SUPERUSER" not in script and "CREATE DATABASE timesheet_payroll;" in old

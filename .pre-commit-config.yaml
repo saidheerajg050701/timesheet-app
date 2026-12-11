@@ -10,13 +10,14 @@ repos:
   - repo: local
     hooks:
       - id: private-files
-        name: No private files (.env, databases, backups)
+        name: No private files (.env, databases, backups, data files)
         language: fail
         entry: >-
-          This file must never be committed: .env files, *.sqlite3 databases and backups/ hold
-          private data. Take it out of the commit with: git restore --staged <file>
-        # .env, .env.local, prod.env … but not .env.example; any SQLite database; backups/
-        files: '(^|/)\.env(\.(?!example$)[^/]*)?$|(^|/)[^/]+\.env$|\.sqlite3(-journal|-wal|-shm)?$|(^|/)backups/'
+          This file must never be committed: .env files, *.sqlite3 databases, backups/ and CSV or
+          Excel files outside data/ hold private data. Take it out of the commit with: git restore --staged <file>
+        # .env, .env.local, prod.env … but not .env.example; any SQLite database; backups/;
+        # a CSV or Excel file anywhere but in data/ (the made-up ones)
+        files: '(^|/)\.env(\.(?!example$)[^/]*)?$|(^|/)[^/]+\.env$|\.sqlite3(-journal|-wal|-shm)?$|(^|/)backups/|^(?!data/).*\.(csv|xlsx?)$'
       - id: no-secrets
         name: Nothing that looks like a secret key or password
         language: system

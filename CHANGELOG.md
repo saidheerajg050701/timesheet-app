@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.1 | [Change 16 – Ready for real data, Part B: who viewed pay](#51--change-16--ready-for-real-data-part-b-who-viewed-pay) | commit pending | 2026-12-10 |
+| 5.2 | [Change 16 – Ready for real data, Part C: imports and guards](#52--change-16--ready-for-real-data-part-c-imports-and-guards) | commit pending | 2026-12-10 |
+| 5.1 | [Change 16 – Ready for real data, Part B: who viewed pay](#51--change-16--ready-for-real-data-part-b-who-viewed-pay) | `388d9ef` | 2026-12-10 |
 | 5.0 | [Change 16 – Ready for real data, Part A: login safety](#50--change-16--ready-for-real-data-part-a-login-safety) | `50cbb00` | 2026-12-10 |
 | 4.11 | [Refactor R4c – First day and docs (Part B)](#411--refactor-r4c--first-day-and-docs-part-b) | `449163c` | 2026-12-10 |
 | 4.10 | [Refactor R4c – Pre-handover fixes (Part A)](#410--refactor-r4c--pre-handover-fixes-part-a) | `745b34e` | 2026-12-10 |
@@ -38,6 +39,28 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.2 – Change 16 – Ready for real data, Part C: imports and guards
+
+The company's own data can be loaded from files, and can't be mixed with the demo company
+([D-203](docs/decisions/D-203-change-16-real-data-import.md), [D-204](docs/decisions/D-204-change-16-no-demo-company-next-to-real-data.md), [D-205](docs/decisions/D-205-change-16-a-login-for-each-database.md), T-407 … T-419). No migration.
+- **Admin → Employees → Import data:** teams, employees, projects (with budget and allowed tasks)
+  and pay, from CSV or Excel, in that order. Upload, check, confirm: every problem with its line,
+  a preview that changes nothing, all or nothing per file, safe to repeat, audited. No email,
+  no login accounts. "Import CSV" and "Import pay CSV" are replaced by this page.
+- **Columns by their names, in any order;** unknown ones are ignored and named. Only what can't be
+  left out is required (employees: ID, email, names, job title; before: 13 columns); a missing
+  optional column changes nothing. New: `expected_weekly_hours`.
+- **Templates with made-up rows** and the runbook `docs/runbooks/real-data-import.md`.
+- **Demo guard:** `seed_demo` refuses when either database holds anything, and always with
+  production settings.
+- **A login for each PostgreSQL database** in Docker and GitHub's tests; the app warns when one
+  user opens both, production settings refuse. Salaries stay in the main database, and the docs
+  say so.
+- **Files with real data can't be committed:** CSV and Excel files outside `data/` are ignored by
+  Git and refused by the commit check.
+- The Cancel button of the Admin's own pages is readable again in both themes.
+- **Tests:** 505 (452 + 52 browser on each database, 1 skipped on each).
 
 ## 5.1 – Change 16 – Ready for real data, Part B: who viewed pay
 

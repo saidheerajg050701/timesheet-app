@@ -80,6 +80,7 @@ body { background: var(--ts-surface); color: var(--ts-text); }
 /* Quiet buttons (Close, Cancel): readable text on the soft background in both themes */
 .submit-row a.closelink, .submit-row a.cancel-link, .button.cancel-link, a.button.cancel-link {
   border: 1px solid var(--ts-border-strong);
+  background: var(--close-button-bg);
   color: var(--ts-text);
 }
 .button, input[type=submit], input[type=button], .submit-row input, a.button, .object-tools a { border-radius: var(--ts-radius-sm); }
@@ -94,3 +95,6 @@ a:focus-visible, .button:focus-visible, input:focus-visible, select:focus-visibl
 .session-dialog h2 { margin: 0 0 var(--ts-space-3); font-size: var(--ts-text-md); color: var(--ts-text-strong); }
 .session-dialog form { margin-top: var(--ts-space-4); text-align: right; }
 .session-dialog [hidden] { display: none; }
+
+/* Import pages: a wide table scrolls in its own box, the page never does (D-203) */
+.import-changes { overflow-x: auto; margin-bottom: var(--ts-space-4); }

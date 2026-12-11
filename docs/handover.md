@@ -32,7 +32,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-202).
+[decisions](decisions/README.md) (D-01 … D-205).
 
 ## Start it
 
@@ -60,14 +60,14 @@ or, without Docker, `make test` (= `bash scripts/test_all.sh` = `uv run python t
 on SQLite. Either runs, in order: Ruff, "no forgotten migration", Django's system check, the
 unit and integration tests with coverage, and the browser tests (Playwright, Chromium).
 
-- **491 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
+- **505 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
   on **SQLite and PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)).
 - **GitHub Actions** runs the same script on both databases on every push and pull request,
   plus the pre-commit checks, a secrets scan of the history, a vulnerability check of the
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-406).
+  catalogue of every rule's test (T-01 … T-419).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -148,6 +148,19 @@ quietly; the notes say what is there today and what to watch for.
    secrets are stored, who has access. The Dockerfile's `app` image is a reasonable starting
    point (non-root, locked packages), not a production image. Create PostgreSQL databases in
    "C" sort order (D-188; `migrate` warns otherwise).
+   Give **each database its own user** (D-205); the production settings refuse one user for both.
+   For example, as the server's administrator:
+   ```sql
+   CREATE ROLE timesheet LOGIN PASSWORD '…';
+   CREATE ROLE timesheet_payroll LOGIN PASSWORD '…';          -- another password
+   CREATE DATABASE timesheet         OWNER timesheet         TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C';
+   CREATE DATABASE timesheet_payroll OWNER timesheet_payroll TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C';
+   REVOKE CONNECT ON DATABASE timesheet, timesheet_payroll FROM PUBLIC;
+   ```
+   **What this protects, and what not:** the payroll login keeps the registers and approved hours
+   apart. **Salaries and hourly rates are in the main database**, next to the employees, and so
+   are the audit rows of pay changes: whoever has the main login can read them. The app itself
+   needs both logins.
 8. **Moving real data.** No tool moves data from the SQLite files to PostgreSQL, on purpose:
    it needs a rehearsed plan (both databases at one moment, sequences reset with
    `sqlsequencereset`, counts and payroll totals compared before and after). Until then
@@ -194,8 +207,11 @@ DONE" above.
 6. ✅ **Partly done (Change 16):** logins end after 30 idle minutes and 12 hours (D-200), and the
    lockout counts by network address without letting anyone lock a colleague out (D-201). Still
    open: **MFA or SSO**, and setting `TRUSTED_PROXY_COUNT` behind your proxy.
-7. Encrypt the databases and the backups (pay is stored in plain form and every backup holds
-   it), give the payroll database its own credentials, and rehearse a restore.
+7. Encrypt the databases and the backups (pay is stored in plain form, in the **main** database,
+   and every backup holds it), and rehearse a restore. ✅ **Done in the code (Change 16, D-205):**
+   the payroll database has its own login in Docker and in GitHub's tests, and production
+   settings insist on it (NOT DONE, 7 shows the commands). Still open: salaries stay behind the
+   main login; moving them behind the payroll login would be a change of its own.
 8. Add monitoring and an error tracker; keep amounts and form data out of every log.
 9. Write retention and privacy rules (nothing can be deleted today). ✅ **Done in the code
    (Change 16, D-202):** who looked at pay, costs or payroll hours is recorded (Admin → Pay
@@ -205,7 +221,12 @@ DONE" above.
 11. Move the repository to a company account, decide public or private, and turn on branch
     protection, secret scanning and Dependabot.
 12. Run a load test and an independent security test.
-13. Never build the demo company where real data lives.
+13. ✅ **Done in the code (Change 16, D-204):** `seed_demo` refuses to build the demo company when
+    either database holds any data, and always with production settings. Never turn
+    `DEMO_ALLOWED` on there.
+
+**Loading the company's own data** is prepared: [real data import](runbooks/real-data-import.md) says which files,
+which columns, in which order, and how to check the result (D-203).
 
 ## Keeping it healthy
 

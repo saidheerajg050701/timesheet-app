@@ -100,17 +100,11 @@ class ProfilePasswordForm(BootstrapFormMixin, PasswordChangeForm):
         self.fields["old_password"].widget.attrs.pop("autofocus", None)
 
 
-IMPORT_MAX_BYTES = 1024 * 1024  # 1 MB (D-92)
-
-
 class ImportForm(forms.Form):
-    file = forms.FileField(label="CSV file", help_text="Same columns as Export CSV. Max 1 MB.")
+    """A file of real data; services/uploads.py reads it (1 MB at most, D-92, D-203)."""
 
-    def clean_file(self):
-        upload = self.cleaned_data["file"]
-        if upload.size > IMPORT_MAX_BYTES:
-            raise ValidationError("The file is larger than 1 MB.")
-        try:
-            return upload.read().decode("utf-8-sig")
-        except UnicodeDecodeError:
-            raise ValidationError("Save the file as CSV UTF-8 and try again.") from None
+    file = forms.FileField(
+        label="File",
+        help_text="CSV (UTF-8) or Excel (.xlsx), at most 1 MB.",
+        widget=forms.ClearableFileInput(attrs={"accept": ".csv,.xlsx"}),
+    )

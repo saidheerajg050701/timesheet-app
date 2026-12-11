@@ -47,6 +47,12 @@ Log in at http://127.0.0.1:8000 as `dev2@yourcompany.com` (employee), `eng.manag
 | **start over** with empty databases | `docker compose down --volumes`, then *First start*'s last two commands |
 | remove everything Docker made here | `docker compose down --volumes --rmi local` |
 
+**Two database logins** ([D-205](../decisions/D-205-change-16-a-login-for-each-database.md)). The main and the payroll database each have their own user, and
+neither can open the other's. Is your `docker.env` from before Change 16? It keeps working with one
+login, and the app shows the warning `directory.W003`. To get the two logins: replace the lines
+from `POSTGRES_USER` to `PAYROLL_DATABASE_URL` in `docker.env` with those of `docker.env.example`,
+then *start over* (this empties the databases: demo data only).
+
 **The tests** run on PostgreSQL inside Docker. pytest creates and removes its own
 `test_timesheet` and `test_timesheet_payroll` databases; your demo data is not touched. The
 first run builds the test image (it downloads Chromium), which takes a few minutes.

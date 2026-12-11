@@ -1,4 +1,4 @@
-"""The admin-only Pay CSV (Change 12, D-167): export every pay record, import new ones.
+"""The admin-only Pay file (Change 12, D-167; D-203): export every pay record, import new ones.
 
 Checked like the employee import (D-92): the whole file is read first; any problem is listed
 with its line number and nothing is imported; otherwise the admin sees a summary before
@@ -21,16 +21,23 @@ from apps.audit.services.log import record
 from apps.compensation.models import PayRecord
 from apps.compensation.services.pay import build_pay, check_pay, current_pay, money, save_audit
 from apps.directory.models import Employee
-from apps.directory.services.importer import FIRST_DATA_LINE
+from apps.directory.services.uploads import Cells, ImportRefused, missing_columns
 from apps.payroll.services.export import safe_cell
 
+REQUIRED = {
+    "employee_code": "The employee's ID; they must be in the app already.",
+    "pay_type": "SALARIED or HOURLY.",
+    "effective_from": "The first day this pay applies, like 2026-10-01; not before the hire date.",
+}
+OPTIONAL = {
+    "annual_salary": "In USD, like 85000. Needed for SALARIED, empty for HOURLY.",
+    "hourly_rate": "In USD, like 41.25. Needed for HOURLY; for SALARIED empty = salary ÷ 2,080.",
+}
 PAY_COLUMNS = ("employee_code", "pay_type", "annual_salary", "hourly_rate", "effective_from")
 
 
-class PayImportError(Exception):
-    def __init__(self, errors):
-        self.errors = errors
-        super().__init__(f"{len(errors)} error(s) in pay import")
+class PayImportError(ImportRefused):
+    pass
 
 
 @dataclass
@@ -77,19 +84,18 @@ def _same(pay, existing):
 def import_pay(rows, *, columns, actor, dry_run=False):
     """Check every row, then add the new pay records (all or nothing). `dry_run` gives the
     preview: everything is done, audit rows included, and rolled back. Raises PayImportError."""
-    missing = [c for c in PAY_COLUMNS if c not in columns]
-    if missing:
-        raise PayImportError([f"Missing column(s): {', '.join(missing)}"])
+    if missing := missing_columns(REQUIRED, columns):
+        raise PayImportError(missing)
     employees = {e.employee_code: e for e in Employee.objects.all()}
     errors, parsed, seen = [], [], {}
     for index, raw in enumerate(rows):
-        line = index + FIRST_DATA_LINE
-        code = (raw.get("employee_code") or "").strip().upper()
+        cells = Cells(raw, index, errors)
+        line, code = cells.line, cells.text("employee_code").upper()
         employee = employees.get(code)
         problems = []
         if employee is None:
             problems.append(f"unknown employee_code {code or '(empty)'}")
-        pay_type = (raw.get("pay_type") or "").strip().upper()
+        pay_type = cells.text("pay_type").upper()
         amounts = {}
         for name in ("annual_salary", "hourly_rate"):
             try:

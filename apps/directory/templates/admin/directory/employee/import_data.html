@@ -1,0 +1,13 @@
+{% extends "admin/directory/employee/_page.html" %}
+{% block content %}
+{% if demo %}<p class="errornote" id="demo-warning">This app holds the <strong>demo company</strong>. Real people, projects and pay don't belong next to it: use an app with empty databases. Made-up files are fine here.</p>{% endif %}
+<p>Load the company's own data from CSV or Excel files, in this order: each file builds on the one before. You always see what a file would change before anything does.</p>
+<div class="import-changes"><table id="import-steps">
+  <thead><tr><th scope="col">Step</th><th scope="col">File</th><th scope="col">In the app now</th><th scope="col">Template</th></tr></thead>
+  <tbody>
+    {% for kind, count in steps %}<tr><td>{{ forloop.counter }}</td><td><a href="{{ kind.url }}" id="import-{{ kind.key }}">{{ kind.title }}</a></td><td>{{ count }}{% if kind.key == "pay" %} employee(s) with pay{% endif %}</td><td><a href="{% url 'admin:directory_employee_import_template' kind.key 'xlsx' %}">Excel</a> · <a href="{% url 'admin:directory_employee_import_template' kind.key 'csv' %}">CSV</a></td></tr>{% endfor %}
+    <tr><td>5</td><td><a href="{% url 'admin:directory_employee_invite_all' %}">Invite everyone without an account</a></td><td></td><td></td></tr>
+  </tbody>
+</table></div>
+<p class="help">No import sends email or makes a login account. Each one is written to the audit log with your name. The full guide is docs/runbooks/real-data-import.md.</p>
+{% endblock %}

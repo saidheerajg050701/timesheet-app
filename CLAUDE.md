@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-202, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-205, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -148,9 +148,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-407 and get a row in the
+  tests in the same change. New catalogued tests continue at T-420 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-203 …) as a new file
+- Decisions: a new decision takes the next number (D-206 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -231,6 +231,18 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   before anything is sent (no row, no page); never an amount in it. PayView is append-only and
   read only in Admin → Pay views. T-402 fails for a page that shows pay without a row, and for a
   new payroll, pay or budget address that isn't classified there.
+- Real data import (D-203): every file is read by apps/directory/services/uploads.py (CSV and
+  .xlsx, columns by name) and run by data_import.py on the one page of
+  apps/directory/import_pages.py (KINDS: teams, employees, projects, pay). The rules of a file
+  are its own service's only: team_import, importer, apps/projects/services/project_import,
+  apps/compensation/services/pay_import. A new column goes into that service's REQUIRED or
+  OPTIONAL, its template in data/import-templates/ and the runbook's table in the same change
+  (T-415). Imports never email and never make accounts. Only made-up files in the repository.
+- Demo guard (D-204): seed_demo starts with demo/guard.check_demo_allowed; a new app with tables
+  is added to OUR_APPS there; never read DEMO_ALLOWED from the environment.
+- Database logins (D-205): each PostgreSQL database has its own user
+  (docker/postgres/10-create-databases.sql, also used by ci.yml). Salaries are in the MAIN
+  database: never write that the payroll login protects them.
 - Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).

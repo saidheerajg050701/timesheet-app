@@ -19,7 +19,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.directory.models import Employee, User
 from apps.directory.services import lockout
-from apps.directory.services.importer import OPTIONAL_COLUMNS, REQUIRED_COLUMNS, employee_snapshot
+from apps.directory.services.importer import employee_snapshot
 from apps.directory.services.permissions import manager_map
 from apps.directory.services.rules import creates_loop, domain_error, in_company_domain
 from apps.payroll.services.export import safe_cell
@@ -27,14 +27,6 @@ from apps.timesheets.models import TimeEntry
 
 ACTIVE = Employee.Status.ACTIVE
 INACTIVE = Employee.Status.INACTIVE
-
-
-def snapshot(employee):
-    """Everything HR can change on an employee, as plain values for the audit row."""
-    return {
-        **employee_snapshot(employee),
-        "expected_weekly_minutes": employee.expected_weekly_minutes,
-    }
 
 
 def diff(before, after):
@@ -114,9 +106,9 @@ def save_employee(actor, employee):
         raise ValidationError(errors)
     with transaction.atomic():
         old = Employee.objects.select_related("team", "manager").filter(pk=employee.pk).first()
-        before = snapshot(old) if old else None
+        before = employee_snapshot(old) if old else None
         employee.save()
-        after = snapshot(employee)
+        after = employee_snapshot(employee)
         if before is None:
             record(
                 AuditLog.Action.CREATE,
@@ -276,7 +268,10 @@ def save_team(actor, team):
 
 # --- CSV export ---------------------------------------------------------------------------
 
-EXPORT_COLUMNS = REQUIRED_COLUMNS + OPTIONAL_COLUMNS
+EXPORT_COLUMNS = (
+    "employee_code", "email", "first_name", "last_name", "job_title", "team", "department",
+    "manager_code", "location", "hire_date", "is_admin", "is_payroll", "status", "end_date",
+)  # fmt: skip
 
 
 def export_row(employee):

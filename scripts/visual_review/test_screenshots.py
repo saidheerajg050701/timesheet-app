@@ -36,6 +36,7 @@ THEMES = ("light", "dark")  # the browser's system setting; the app follows it (
 # Pictures show things where they end up, never half-way through a transition (D-180): a
 # full-page picture resizes the window, which would catch the sidebar mid-glide.
 DONE = "disabled"
+TEMPLATE = Path(__file__).parents[2] / "data/import-templates/employees.csv"  # made-up people
 OUT = os.environ.get("SCREENSHOTS_DIR")
 ONLY = {name for name in os.environ.get("SCREENSHOT_ONLY", "").split(",") if name}
 # Can the page itself be scrolled sideways? Wide tables must scroll inside their own box.
@@ -97,6 +98,9 @@ def pages():
         ("hr", "styleguide", reverse("styleguide")),
         ("hr", "admin", reverse("admin:index")),
         ("hr", "admin-invite-everyone", reverse("admin:directory_employee_invite_all")),
+        ("hr", "admin-import-data", reverse("admin:directory_employee_import_data")),
+        ("hr", "admin-import-employees", reverse("admin:directory_employee_import")),
+        ("hr", "admin-import-preview", reverse("admin:directory_employee_import")),
         ("hr", "admin-pay-views", reverse("admin:audit_payview_changelist")),
         ("hr", "admin-invitations", reverse("admin:directory_invitation_changelist")),
         ("hr", "admin-employees", reverse("admin:directory_employee_changelist")),
@@ -225,6 +229,10 @@ def shoot(browser, live_server, out, theme, size, viewport):
             continue
         if name.endswith("-kept"):
             page.evaluate("document.querySelector('[data-role=kept-hours]').hidden = false")
+        if name.endswith("-import-preview"):
+            page.get_by_label("File:").set_input_files(TEMPLATE)
+            page.get_by_role("button", name="Check file").click()
+            page.locator("#import-preview").wait_for()
         if name.endswith("-menu"):
             page.locator("#sidebar-open").click()
             page.locator("#sidebar.show").wait_for()

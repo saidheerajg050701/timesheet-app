@@ -9,7 +9,7 @@ screenshots are repeatable. The code is in `apps/directory/services/demo/`.
 ```bash
 uv run python manage.py seed_demo            # ~50 employees, 12 weeks of history
 uv run python manage.py seed_demo --large    # ~500 employees, 52 weeks (performance testing)
-uv run python manage.py import_employees data/your_file.csv   # create/update employees by employee_code
+uv run python manage.py import_employees your_file.csv   # create/update employees (CSV or Excel); more: real-data-import.md
 uv run python manage.py createsuperuser      # an admin login for an existing directory admin (asks for the employee code)
 ```
 - `seed_demo` **refuses** when the database already has data — it never overwrites anything.

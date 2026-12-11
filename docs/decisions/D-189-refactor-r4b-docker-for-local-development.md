@@ -25,7 +25,8 @@ and `.git/` out of every build; `scripts/check_image.py` checks an image for the
 - `web`: the `app` image; on start it migrates both databases, then runs Django's own server on
   port 8000. A production web server is not chosen here.
 - `db`: PostgreSQL 18 with a health check and the named volume `timesheet_pgdata`; created in
-  "C" sort order; `docker/postgres/10-create-payroll-database.sql` adds the second database.
+  "C" sort order; `docker/postgres/10-create-databases.sql` makes the two databases
+  (with a login for each since [D-205](D-205-change-16-a-login-for-each-database.md)).
   No port is published.
 - `mailpit`: the only place mail can go. It runs with `network_mode: "service:web"`, so the app
   sends to `localhost:1025` and the local-only mail rule of [D-175](D-175-change-13-email-notifications-local-only.md)
@@ -56,5 +57,5 @@ scheduler, real email, backups, monitoring, hosting, moving real data.
 ## Consequences
 
 - **Checked by:** [T-353](../testing.md#t-353), [T-339](../testing.md#t-339)
-- **Cited in code:** [`Dockerfile`](../../Dockerfile), [`compose.yaml`](../../compose.yaml), [`docker.env.example`](../../docker.env.example), [`.dockerignore`](../../.dockerignore), [`docker/postgres/10-create-payroll-database.sql`](../../docker/postgres/10-create-payroll-database.sql), [`scripts/check_image.py`](../../scripts/check_image.py), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
+- **Cited in code:** [`Dockerfile`](../../Dockerfile), [`compose.yaml`](../../compose.yaml), [`docker.env.example`](../../docker.env.example), [`.dockerignore`](../../.dockerignore), [`docker/postgres/10-create-databases.sql`](../../docker/postgres/10-create-databases.sql), [`scripts/check_image.py`](../../scripts/check_image.py), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 - **Related decisions:** [D-175](D-175-change-13-email-notifications-local-only.md), [D-187](D-187-refactor-r4a-package-updates-pre-commit-and-ci.md), [D-188](D-188-refactor-r4b-postgresql-support.md), [D-190](D-190-refactor-r4b-any-os-task-runner.md)

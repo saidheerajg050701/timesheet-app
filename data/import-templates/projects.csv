@@ -1,0 +1,5 @@
+name,code,active,budget,costs_from,allowed_tasks
+P-4711 Example Website,,true,"25,000.00",2026-01-01,PLN;DES;DEV;TST
+P-4712 Example Machine Upgrade,,true,60000,,DEV;SUP;DOC
+Example Internal Work,,true,,,
+P-3900 Example Finished Project,,false,12000,2025-01-01,DEV

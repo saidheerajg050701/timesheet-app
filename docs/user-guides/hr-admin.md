@@ -20,10 +20,11 @@ written to the audit log with your name. Nothing can be deleted: deactivate inst
 - **Clear lockout** (on the employee's page, shown after wrong passwords): the person can try
   again at once. For a whole network address: **Admin → Axes → Access attempts**, filter by the
   address, select, **Clear selected lockouts**. Both are audited.
-- **Import CSV / Export CSV** (on the employee list): export uses the same columns as import, so
-  you can edit the file and import it again. You always see a summary — or the errors with line
-  numbers — before anything changes. (From Terminal:
-  `uv run python manage.py import_employees data/your_file.csv`.)
+- **Import data** (on the employee list): teams, employees, projects and pay from CSV or Excel
+  files, each with a template. You always see a summary — or the errors with line numbers — before
+  anything changes. Step by step: [real data import](../runbooks/real-data-import.md).
+- **Export CSV** (on the employee list): the employees in the current filter. You can edit the file
+  and import it again.
 - To give an existing directory admin their first login from Terminal:
   `uv run python manage.py createsuperuser` (asks for the employee code, e.g. EMP-0007).
 
@@ -51,7 +52,7 @@ On an employee's page, **Pay** shows the current pay and the history.
 - A change is always a **new record**, so earlier project costs keep their rate. A date in the
   past re-prices work from that day; the same date again corrects the earlier record. Every
   change is audited.
-- **Import pay CSV / Export pay CSV** on the employee list (columns `employee_code`, `pay_type`,
+- **Import data → Import pay** and **Export pay CSV** on the employee list (columns `employee_code`, `pay_type`,
   `annual_salary`, `hourly_rate`, `effective_from`): checked first with a summary; any error
   means nothing is imported; it only ever adds records.
 - Pay is never in the normal employee CSV, on anyone's Profile, or visible to managers and

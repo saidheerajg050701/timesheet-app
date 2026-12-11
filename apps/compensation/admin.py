@@ -5,7 +5,6 @@ the Employee admin uses PayAdminMixin, so the pages keep their addresses and URL
 
 from django import forms
 from django.contrib import admin, messages
-from django.core import signing
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
@@ -23,19 +22,10 @@ from apps.compensation.services.pay import (
     history,
     money,
 )
-from apps.compensation.services.pay_import import (
-    PAY_COLUMNS,
-    PayImportError,
-    export_pay,
-    import_pay,
-)
-from apps.directory.forms import ImportForm
+from apps.compensation.services.pay_import import export_pay
+from apps.directory.import_pages import import_page
 from apps.directory.models import Employee
-from apps.directory.services.importer import read_csv
 from apps.directory.services.permissions import ensure
-
-PAY_IMPORT_SALT = "pay-csv-import"
-IMPORT_MAX_AGE = 60 * 60  # a preview can be confirmed for an hour (as the employee import)
 
 
 class PayForm(forms.Form):
@@ -80,10 +70,6 @@ class PayForm(forms.Form):
             for field_name, messages_ in found.items():
                 self.add_error(field_name, messages_)
         return data
-
-
-class PayImportForm(ImportForm):
-    pass
 
 
 class PayAdminMixin:
@@ -161,42 +147,12 @@ class PayAdminMixin:
 
     def pay_import_view(self, request):
         ensure(can_manage_pay(request.user.employee))
-        actor = request.user.employee
-        title = "Import pay"
-        if "confirm" in request.POST:
-            try:
-                text = signing.loads(
-                    request.POST["payload"], salt=PAY_IMPORT_SALT, max_age=IMPORT_MAX_AGE
-                )
-            except signing.BadSignature:
-                self.message_user(
-                    request, "The preview expired; upload the file again.", messages.ERROR
-                )
-                return redirect("admin:directory_employee_pay_import")
-            columns, rows = read_csv(text)
-            try:
-                result = import_pay(rows, columns=columns, actor=actor)
-            except PayImportError as exc:
-                context = {"form": PayImportForm(), "errors": exc.errors, "columns": PAY_COLUMNS}
-                return self.pay_page(request, "pay_import.html", title, **context)
-            self.message_user(
-                request,
-                f"Pay imported: {result.added} added ({result.corrections} correction(s)), "
-                f"{result.unchanged} unchanged.",
-                messages.SUCCESS,
-            )
-            return redirect("admin:directory_employee_changelist")
-        form = PayImportForm(request.POST or None, request.FILES or None)
-        context = {"form": form, "columns": PAY_COLUMNS}
-        if request.method == "POST" and form.is_valid():
-            text = form.cleaned_data["file"]
-            columns, rows = read_csv(text)
-            try:
-                context["preview"] = import_pay(rows, columns=columns, actor=actor, dry_run=True)
-            except PayImportError as exc:
-                context["errors"] = exc.errors
-            else:
-                context["payload"] = signing.dumps(text, salt=PAY_IMPORT_SALT, compress=True)
-                people = f"{len(rows)} row(s) of an uploaded file"  # D-202
-                record_view(request.user.employee, What.PAY_IMPORT, people=people)
-        return self.pay_page(request, "pay_import.html", title, **context)
+
+        def page(template, title, **context):
+            return self.page(request, template, title, **context)  # EmployeeAdmin's
+
+        def previewed(upload):  # the file's amounts are on the uploader's screen (D-202)
+            people = f"{len(upload.rows)} row(s) of an uploaded file"
+            record_view(request.user.employee, What.PAY_IMPORT, people=people)
+
+        return import_page(request, "pay", page, previewed=previewed)

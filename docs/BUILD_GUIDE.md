@@ -99,7 +99,8 @@
 | Refactor R4c, Part A | Pre-handover fixes from the readiness review: browser tests wait until a page is ready, no saved copies of logged-in pages, payroll acts only on a real pay period, weeks start on Sunday in every service, the untested rules tested, errors logged without data (post-release) | `745b34e` | Done |
 | Refactor R4c, Part B | First day in Docker (tasks that need the test tools say where to run, an unedited docker.env is named in the first log line, one address), stale docs corrected, two new handover sections: Tell the team on day one, Before real data (post-release) | `449163c` | Done |
 | Change 16, Part A | Login safety: sign-up by invitation, forgot password by email, idle time-out and longest login, lockout by place with known browsers (post-release) | `50cbb00` | Done |
-| Change 16, Part B | Who viewed pay, costs and payroll hours is recorded; Admin → Pay views (post-release) | commit pending | Done |
+| Change 16, Part B | Who viewed pay, costs and payroll hours is recorded; Admin → Pay views (post-release) | `388d9ef` | Done |
+| Change 16, Part C | Real data from CSV and Excel files (teams, employees, projects, pay), demo guard, a login for each database (post-release) | commit pending | Done |
 
 ---
 

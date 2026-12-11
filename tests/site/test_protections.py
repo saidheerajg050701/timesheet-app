@@ -12,17 +12,16 @@ import pytest
 from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.test import Client, RequestFactory
 from django.urls import get_resolver, reverse
 from django.urls.resolvers import URLResolver
 
-from apps.directory.forms import IMPORT_MAX_BYTES, ImportForm
 from apps.directory.logs import HIDDEN, TracebackFormatter
 from apps.directory.models import User
 from apps.directory.services import palette
 from apps.directory.services.permissions import approvers_for
+from apps.directory.services.uploads import MAX_BYTES, ImportRefused, read_file
 from apps.reports.services.project_report.scope import report_people
 from apps.timesheets.models import Timesheet
 from tests.factories import UserFactory
@@ -227,14 +226,17 @@ def test_someone_who_manages_nobody_is_alone_in_their_report(org):
 
 
 def test_the_employee_import_refuses_a_big_or_unreadable_file():
-    """T-372: the employee CSV import refuses a file over 1 MB and one that is not UTF-8, each
-    with a plain message; a small UTF-8 file is read (D-92)."""
+    """T-372: an import refuses a file over 1 MB and one that is not UTF-8, each with a plain
+    message; a small UTF-8 file is read (D-92)."""
 
     def problems(content):
-        form = ImportForm({}, {"file": SimpleUploadedFile("people.csv", content)})
-        return form.errors.get("file", [])
+        try:
+            read_file("people.csv", content, ("employee_code", "email"))
+        except ImportRefused as refused:
+            return refused.errors
+        return []
 
-    assert problems(b"x" * (IMPORT_MAX_BYTES + 1)) == ["The file is larger than 1 MB."]
+    assert problems(b"x" * (MAX_BYTES + 1)) == ["The file is larger than 1 MB."]
     assert problems("née".encode("latin-1")) == ["Save the file as CSV UTF-8 and try again."]
     assert problems(b"employee_code,email\n") == []
 

@@ -1,15 +1,17 @@
-"""Load employees into the directory from CSV-style rows (Phase 2, B.7).
+"""Load employees into the directory from the rows of a file (Phase 2, B.7; D-203).
 
 Upsert by employee_code, create teams, link managers in a second pass, and write one audit
 row per created or changed employee or team. The whole file is validated first; any error
 means nothing is imported. Admin uploads run it twice: a dry run for the preview, then the
 real import with the admin as actor and the D-89 rules for that admin (D-92).
+
+A column the file doesn't have is left as it is for someone who exists, and gets the usual
+start value for someone new. An empty cell empties the value.
 """
 
-import csv
-import io
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -19,33 +21,34 @@ from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.directory.models import Employee, Team
 from apps.directory.services.rules import cycle_members, domain_error, in_company_domain
-from apps.payroll.services.export import FORMULA_STARTS
+from apps.directory.services.team_import import team_problems, upsert_team
+from apps.directory.services.uploads import Cells, ImportRefused, missing_columns
 
-REQUIRED_COLUMNS = (
-    "employee_code",
-    "email",
-    "first_name",
-    "last_name",
-    "job_title",
-    "team",
-    "department",
-    "manager_code",
-    "location",
-    "hire_date",
-    "is_admin",
-    "is_payroll",
-    "status",
-)
-OPTIONAL_COLUMNS = ("end_date",)  # D-19
-TRUE_VALUES = {"true", "yes", "y", "1"}
-FALSE_VALUES = {"false", "no", "n", "0", ""}
-FIRST_DATA_LINE = 2  # line 1 is the header
+REQUIRED = {
+    "employee_code": "The employee's ID. Someone with this ID is updated, a new ID is added.",
+    "email": "The company address they log in with. Nobody else may have it.",
+    "first_name": "",
+    "last_name": "",
+    "job_title": "",
+}
+OPTIONAL = {
+    "team": "The team's name; empty = no team.",
+    "department": "The team's department. Needed only for a team the app doesn't have yet.",
+    "manager_code": "The manager's employee_code, in this file or in the app; empty = none.",
+    "location": "",
+    "hire_date": "Like 2024-01-31. Weeks before it aren't expected.",
+    "end_date": "The last working day, like 2026-06-30; empty = none.",
+    "expected_weekly_hours": "0.25 to 80 in quarter hours; empty = 40 for someone new, "
+    "unchanged for someone who exists.",
+    "status": "ACTIVE or INACTIVE; empty = ACTIVE.",
+    "is_admin": "true for an HR admin, who sees and changes everything, pay included.",
+    "is_payroll": "true for payroll staff.",
+}
+COLUMNS = (*REQUIRED, *OPTIONAL)
 
 
-class EmployeeImportError(Exception):
-    def __init__(self, errors):
-        self.errors = errors
-        super().__init__(f"{len(errors)} error(s) in employee import")
+class EmployeeImportError(ImportRefused):
+    pass
 
 
 @dataclass
@@ -74,14 +77,7 @@ class _Row:
     is_admin: bool
     is_payroll: bool
     status: str
-
-
-def read_csv(text):
-    """(columns, rows) from CSV text; a leading BOM (Excel) is ignored."""
-    reader = csv.DictReader(io.StringIO(text.removeprefix("\ufeff")))
-    columns = [c.strip() for c in reader.fieldnames or []]
-    reader.fieldnames = columns
-    return columns, list(reader)
+    expected_minutes: int | None
 
 
 def import_employees(rows, *, columns, actor=None, system_actor="", dry_run=False):
@@ -91,7 +87,7 @@ def import_employees(rows, *, columns, actor=None, system_actor="", dry_run=Fals
     audit rows included, and then rolls it all back — the result is the preview.
     """
     who = {"actor": actor, "system_actor": system_actor}
-    has_end_date = "end_date" in columns
+    given = set(columns)  # a column the file doesn't have changes nothing for who exists
     parsed = _validate(list(rows), columns)
     result = ImportResult()
     with transaction.atomic():
@@ -102,23 +98,18 @@ def import_employees(rows, *, columns, actor=None, system_actor="", dry_run=Fals
         )
         employees = {}
         for row in parsed:  # pass 1: people and teams
-            team = _upsert_team(row, result, who) if row.team else None
             employee = existing.get(row.code) or Employee(employee_code=row.code)
-            employee.email = row.email
-            employee.first_name = row.first_name
-            employee.last_name = row.last_name
-            employee.job_title = row.job_title
-            employee.team = team
-            employee.location = row.location
-            employee.hire_date = row.hire_date
-            if has_end_date:
-                employee.end_date = row.end_date
-            employee.status = row.status
-            employee.is_admin = row.is_admin
-            employee.is_payroll = row.is_payroll
+            for name in _PLAIN_FIELDS:
+                if name in given:
+                    setattr(employee, name, getattr(row, name))
+            if "team" in given:
+                employee.team = _team(row, result, who)
+            if row.expected_minutes is not None:
+                employee.expected_weekly_minutes = row.expected_minutes
             employee.save()
             employees[row.code] = employee
-        for row in parsed:  # pass 2: managers (may be listed after their reports)
+        for row in parsed if "manager_code" in given else ():
+            # pass 2: managers (may be listed after their reports)
             employee = employees[row.code]
             manager = _find_employee(row.manager_code, employees) if row.manager_code else None
             if employee.manager_id != (manager.pk if manager else None):
@@ -163,24 +154,25 @@ def _rule_errors(parsed, before, employees, actor, had_admin):
     for row in parsed:
         employee = employees[row.code]
         old = before.get(row.code)
+        manager_code = employee.manager.employee_code if employee.manager else ""
         if employee.pk in looping:
-            errors.append(
-                f"Line {row.line}: manager_code {row.manager_code} makes a reporting loop."
-            )
+            errors.append(f"Line {row.line}: manager_code {manager_code} makes a reporting loop.")
+        if employee.hire_date and employee.end_date and employee.end_date < employee.hire_date:
+            errors.append(f"Line {row.line}: end_date is before hire_date.")
         if actor is None:
             continue
         if old is None or row.email != old["email"]:
             if not in_company_domain(row.email):
                 errors.append(f"Line {row.line}: {domain_error(row.email)}")
-        if row.manager_code and (old is None or row.manager_code != old["manager_code"]):
+        if manager_code and (old is None or manager_code != old["manager_code"]):
             if employee.manager.status != active:
-                errors.append(f"Line {row.line}: manager {row.manager_code} is inactive.")
+                errors.append(f"Line {row.line}: manager {manager_code} is inactive.")
         if row.code == actor.employee_code and old is not None:
-            if old["is_admin"] and not row.is_admin:
+            if old["is_admin"] and not employee.is_admin:
                 errors.append(f"Line {row.line}: you cannot remove your own admin flag.")
-            if row.status != active:
+            if employee.status != active:
                 errors.append(f"Line {row.line}: you cannot deactivate yourself.")
-        if old is not None and old["status"] == active and row.status != active:
+        if old is not None and old["status"] == active and employee.status != active:
             if employee.reports.filter(status=active).exists():
                 errors.append(
                     f"Line {row.line}: {row.code} still manages active people; "
@@ -191,31 +183,11 @@ def _rule_errors(parsed, before, employees, actor, had_admin):
     return errors
 
 
-def _upsert_team(row, result, who):
-    team, created = Team.objects.get_or_create(
-        name=row.team, defaults={"department": row.department}
-    )
-    if created:
-        result.teams_created += 1
-        record(
-            AuditLog.Action.CREATE,
-            "Team",
-            team.name,
-            after={"department": team.department},
-            **who,
-        )
-    elif team.department != row.department:
-        old = team.department
-        team.department = row.department
-        team.save()
-        record(
-            AuditLog.Action.UPDATE,
-            "Team",
-            team.name,
-            before={"department": old},
-            after={"department": team.department},
-            **who,
-        )
+def _team(row, result, who):
+    if not row.team:
+        return None
+    team, change, _ = upsert_team(row.team, row.department, who)
+    result.teams_created += change == "created"
     return team
 
 
@@ -237,21 +209,27 @@ def employee_snapshot(employee):
         "status": employee.status,
         "is_admin": employee.is_admin,
         "is_payroll": employee.is_payroll,
+        "expected_weekly_minutes": employee.expected_weekly_minutes,
     }
 
 
 # --- validation -------------------------------------------------------------------------
 
 
+# The fields that are simply copied from the file (the others need more than that).
+_PLAIN_FIELDS = (
+    "email", "first_name", "last_name", "job_title", "location", "hire_date", "end_date",
+    "status", "is_admin", "is_payroll",
+)  # fmt: skip
+
+
 def _validate(rows, columns):
-    missing = [c for c in REQUIRED_COLUMNS if c not in columns]
-    if missing:
-        raise EmployeeImportError([f"Missing column(s): {', '.join(missing)}"])
+    if errors := missing_columns(REQUIRED, columns):
+        raise EmployeeImportError(errors)
     errors, parsed = [], []
     for index, raw in enumerate(rows):
-        line = index + FIRST_DATA_LINE
         row_errors = []
-        row = _parse(raw, line, row_errors)
+        row = _parse(Cells(raw, index, row_errors))
         errors.extend(row_errors)
         if not row_errors:
             parsed.append(row)
@@ -262,89 +240,61 @@ def _validate(rows, columns):
     return parsed
 
 
-def _parse(raw, line, errors):
-    def text(column):
-        value = (raw.get(column) or "").strip()
-        if value[:1] == "'" and value[1:2] in FORMULA_STARTS:  # a formula-safe export (D-92)
-            value = value[1:]
-        return value
+def _expected_minutes(cells):
+    """37.5 → 2250: the rule of the employee page (D-87). None when the cell is empty."""
+    value = cells.text("expected_weekly_hours")
+    if not value:
+        return None
+    try:
+        minutes = Decimal(value) * 60
+    except InvalidOperation:
+        minutes = Decimal("NaN")
+    if not minutes.is_finite() or not 15 <= minutes <= 80 * 60 or minutes % 15:
+        cells.refuse(f"expected_weekly_hours must be 0.25 to 80 in quarter hours, not {value!r}.")
+        return None
+    return int(minutes)
 
-    def required(column):
-        value = text(column)
-        if not value:
-            errors.append(f"Line {line}: {column} is required.")
-        return value
 
-    def flag(column):
-        value = text(column).lower()
-        if value in TRUE_VALUES:
-            return True
-        if value not in FALSE_VALUES:
-            errors.append(f"Line {line}: {column} must be true or false, not {text(column)!r}.")
-        return False
-
-    def iso_date(column):
-        value = text(column)
-        if not value:
-            return None
-        try:
-            return date.fromisoformat(value)
-        except ValueError:
-            errors.append(f"Line {line}: {column} must be a date like 2024-01-31, not {value!r}.")
-            return None
-
-    email = required("email").lower()
+def _parse(cells):
+    email = cells.required("email").lower()
     if email:
         try:
             validate_email(email)
         except ValidationError:
-            errors.append(f"Line {line}: {email!r} is not a valid email address.")
-    status = text("status").upper() or Employee.Status.ACTIVE
+            cells.refuse(f"{email!r} is not a valid email address.")
+    status = cells.text("status").upper() or Employee.Status.ACTIVE
     if status not in Employee.Status.values:
-        errors.append(f"Line {line}: status must be ACTIVE or INACTIVE, not {text('status')!r}.")
-    team, department = text("team"), text("department")
-    if team and not department:
-        errors.append(f"Line {line}: department is required when team is set.")
+        cells.refuse(f"status must be ACTIVE or INACTIVE, not {cells.text('status')!r}.")
     row = _Row(
-        line=line,
-        code=required("employee_code").upper(),
+        line=cells.line,
+        code=cells.required("employee_code").upper(),
         email=email,
-        first_name=required("first_name"),
-        last_name=required("last_name"),
-        job_title=required("job_title"),
-        team=team,
-        department=department,
-        manager_code=text("manager_code").upper(),
-        location=text("location"),
-        hire_date=iso_date("hire_date"),
-        end_date=iso_date("end_date"),
-        is_admin=flag("is_admin"),
-        is_payroll=flag("is_payroll"),
+        first_name=cells.required("first_name"),
+        last_name=cells.required("last_name"),
+        job_title=cells.required("job_title"),
+        team=cells.text("team"),
+        department=cells.text("department"),
+        manager_code=cells.text("manager_code").upper(),
+        location=cells.text("location"),
+        hire_date=cells.date("hire_date"),
+        end_date=cells.date("end_date"),
+        is_admin=cells.flag("is_admin"),
+        is_payroll=cells.flag("is_payroll"),
         status=status,
+        expected_minutes=_expected_minutes(cells),
     )
-    # A value longer than its column is a line error here, on every database: PostgreSQL
-    # refuses it when saving, where SQLite kept it (D-188).
-    for column, value, limit in (
-        ("employee_code", row.code, _limit(Employee, "employee_code")),
-        ("email", row.email, _limit(Employee, "email")),
-        ("first_name", row.first_name, _limit(Employee, "first_name")),
-        ("last_name", row.last_name, _limit(Employee, "last_name")),
-        ("job_title", row.job_title, _limit(Employee, "job_title")),
-        ("location", row.location, _limit(Employee, "location")),
-        ("team", row.team, _limit(Team, "name")),
-        ("department", row.department, _limit(Team, "department")),
-    ):
-        if len(value) > limit:
-            errors.append(f"Line {line}: {column} is longer than {limit} characters.")
-    if row.hire_date and row.end_date and row.end_date < row.hire_date:
-        errors.append(f"Line {line}: end_date is before hire_date.")
+    for name in ("email", "first_name", "last_name", "job_title", "location"):
+        cells.limit(name, getattr(row, name), Employee, name)
+    cells.limit("employee_code", row.code, Employee, "employee_code")
+    cells.limit("team", row.team, Team, "name")
+    cells.limit("department", row.department, Team, "department")
     if row.manager_code and row.manager_code == row.code:
-        errors.append(f"Line {line}: an employee cannot be their own manager.")
+        cells.refuse("an employee cannot be their own manager.")
     return row
 
 
 def _cross_check(parsed):
-    errors = []
+    errors = team_problems([(row.line, row.team, row.department) for row in parsed])
     first_line_for_code, first_line_for_email = {}, {}
     for row in parsed:
         if row.code in first_line_for_code:
@@ -378,7 +328,3 @@ def _cross_check(parsed):
             if row.manager_code not in known:
                 errors.append(f"Line {row.line}: manager_code {row.manager_code} does not exist.")
     return errors
-
-
-def _limit(model, field):
-    return model._meta.get_field(field).max_length

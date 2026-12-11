@@ -41,6 +41,24 @@ def secret_key_is_not_the_example(app_configs, **kwargs):
     return [Error(problem, hint=HINT, id="directory.E001")]
 
 
+@register()
+def payroll_database_has_its_own_login(app_configs, **kwargs):
+    """A warning when both PostgreSQL databases are opened with one user: whoever gets that
+    password then reads the payroll registers, too (D-205). Production settings refuse it.
+    SQLite files have no users."""
+    main, payroll = settings.DATABASES["default"], settings.DATABASES["payroll"]
+    if "postgresql" not in payroll["ENGINE"] or main.get("USER") != payroll.get("USER"):
+        return []
+    return [
+        Warning(
+            "The main and the payroll database are opened with the same database user.",
+            hint="Give the payroll database its own user and password: docker.env.example and "
+            "docs/handover.md show how. In Docker: docs/runbooks/docker.md.",
+            id="directory.W003",
+        )
+    ]
+
+
 def sorts_like_sqlite(connection):
     """True when the database orders text by its characters' codes ("C" order), as SQLite and
     Python's sorted() do: capitals before small letters. Always true on SQLite."""

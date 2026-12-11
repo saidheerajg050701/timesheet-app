@@ -1,0 +1,7 @@
+employee_code,email,first_name,last_name,job_title,team,department,manager_code,location,hire_date,end_date,expected_weekly_hours,status,is_admin,is_payroll
+EX-100,ada.example@yourcompany.com,Ada,Example,Managing Director,Example Leadership,Management,,Springfield,2019-04-01,,40,ACTIVE,false,false
+EX-110,bo.sample@yourcompany.com,Bo,Sample,Workshop Lead,Example Workshop,Production,EX-100,Springfield,2020-09-14,,40,ACTIVE,false,false
+EX-111,cleo.madeup@yourcompany.com,Cleo,Madeup,Technician,Example Workshop,Production,EX-110,Springfield,2022-02-07,,40,ACTIVE,false,false
+EX-112,dan.placeholder@yourcompany.com,Dan,Placeholder,Technician,Example Workshop,Production,EX-110,Remote,2023-06-01,,30,ACTIVE,false,false
+EX-120,eve.invented@yourcompany.com,Eve,Invented,Payroll Clerk,Example Office,Administration,EX-100,Springfield,2021-11-15,,37.5,ACTIVE,false,true
+EX-090,finn.former@yourcompany.com,Finn,Former,Technician,Example Workshop,Production,EX-110,Springfield,2018-01-08,2025-03-31,40,INACTIVE,false,false

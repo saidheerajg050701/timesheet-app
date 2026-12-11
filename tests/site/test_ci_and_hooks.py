@@ -44,10 +44,12 @@ def test_pre_commit_blocks_private_files_and_secrets(tmp_path):
     blocked = re.compile(private["files"])
     for path in (".env", ".env.local", "config/.env", "prod.env", "db.sqlite3", "payroll.sqlite3",
                  "db.sqlite3-journal", "old/db-old.sqlite3", "backups/2026-12-08/db.sqlite3",
-                 "backups/notes.txt"):  # fmt: skip
+                 "backups/notes.txt", "employees.csv", "pay-2026-12-10.csv", "imports/real.xlsx",
+                 "docs/pay.xls"):  # fmt: skip
         assert blocked.search(path), path
     for path in (".env.example", "docs/runbooks/backup-restore.md", "apps/environment.py",
-                 "tests/site/test_env.py", "static/css/theme.css"):  # fmt: skip
+                 "tests/site/test_env.py", "static/css/theme.css", "data/employees_core.csv",
+                 "data/import-templates/pay.csv"):  # fmt: skip
         assert not blocked.search(path), path
 
     guard = no_secrets()
@@ -132,14 +134,16 @@ def test_ci_needs_no_secrets_and_leaks_nothing():
     use_postgres = next(
         s for s in tests["steps"] if s.get("if") == "matrix.database == 'postgresql'"
     )
-    assert (
-        f'DATABASE_URL=postgres://timesheet:{throwaway}@localhost:5432/timesheet"'
-        in (use_postgres["run"])
-    )
-    assert (
-        f"PAYROLL_DATABASE_URL=postgres://timesheet:{throwaway}@localhost:5432/timesheet_payroll"
-        in (use_postgres["run"])
-    )
+    run, own = use_postgres["run"], use_postgres["env"]
+    assert own["PGPASSWORD"] == throwaway
+    assert "--username postgres" in run and "docker/postgres/10-create-databases.sql" in run
+    for prefix, name, database in (
+        ("", "MAIN", "timesheet"),
+        ("PAYROLL_", "PAYROLL", "timesheet_payroll"),
+    ):  # a login for each database (D-205)
+        login = f"{own[f'{name}_DB_USER']}:{own[f'{name}_DB_PASSWORD']}"
+        assert f'"{prefix}DATABASE_URL=postgres://{login}@localhost:5432/{database}"' in run
+    assert own["MAIN_DB_USER"] != own["PAYROLL_DB_USER"]
     assert tests["steps"].index(use_postgres) < next(
         i for i, s in enumerate(tests["steps"]) if s.get("run") == "bash scripts/test_all.sh"
     )

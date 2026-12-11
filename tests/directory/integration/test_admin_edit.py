@@ -164,7 +164,7 @@ def test_add_and_edit_teams_projects_and_employees(org, login_as):
     assert 'name="status"' not in page and 'name="end_date"' not in page  # actions only
     assert 'name="expected_weekly_hours" value="40"' in page  # minutes shown as hours
     listing = client.get(url(Employee, "changelist")).content.decode()
-    assert 'id="import-csv"' in listing and 'id="export-csv"' in listing
+    assert 'id="import-data"' in listing and 'id="export-csv"' in listing
     assert "Check file" in client.get(reverse("admin:directory_employee_import")).content.decode()
 
 

@@ -41,14 +41,14 @@ jobs:
       postgres:
         image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
         env:
-          POSTGRES_USER: timesheet
+          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-throwaway
-          POSTGRES_DB: timesheet
+          POSTGRES_DB: postgres
           POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready --username timesheet --dbname timesheet"
+          --health-cmd "pg_isready --username postgres --dbname postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -95,14 +95,18 @@ jobs:
       - name: Install the test browser (Chromium)
         run: uv run playwright install --with-deps chromium
 
-      - name: Use the PostgreSQL container for this run (two databases, as the app has)
+      - name: Use the PostgreSQL container for this run (two databases, a login for each, D-205)
         if: matrix.database == 'postgresql'
         env:
           PGPASSWORD: ci-throwaway
+          MAIN_DB_USER: timesheet
+          MAIN_DB_PASSWORD: ci-throwaway
+          PAYROLL_DB_USER: timesheet_payroll
+          PAYROLL_DB_PASSWORD: ci-throwaway-payroll
         run: |
-          psql --host localhost --username timesheet --dbname timesheet --command "CREATE DATABASE timesheet_payroll"
+          psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file docker/postgres/10-create-databases.sql
           echo "DATABASE_URL=postgres://timesheet:ci-throwaway@localhost:5432/timesheet" >> "$GITHUB_ENV"
-          echo "PAYROLL_DATABASE_URL=postgres://timesheet:ci-throwaway@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
+          echo "PAYROLL_DATABASE_URL=postgres://timesheet_payroll:ci-throwaway-payroll@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
 
       - name: Lint, Django checks, tests with coverage, browser tests
         run: bash scripts/test_all.sh

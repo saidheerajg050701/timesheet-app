@@ -23,5 +23,12 @@ playwright-report/
 # macOS
 .DS_Store
 
+# Files with real people, projects or pay: imports and downloads (Change 16, D-203). Only the
+# made-up ones in data/ belong here.
+*.csv
+*.xlsx
+!data/*.csv
+!data/import-templates/*.csv
+
 # Docker settings (copied from docker.env.example; private)
 docker.env

@@ -247,7 +247,8 @@ Rules: [D-87](decisions/D-087-d-26-ends-for-directory-data-only.md)–[D-93](dec
 admins only; every change is audited; nothing is deleted.
 - **Employees:** add, edit, set the Payroll / Admin flags; **Deactivate / Reactivate** (asks for
   the end date, logs the person out; history stays and their weeks can still be approved and
-  paid); **Reset password**; **Import CSV / Export CSV** (same columns; a summary or the errors
+  paid); **Reset password**; **Export CSV** and **Import data** (teams, employees,
+  projects and pay from CSV or Excel, [D-203](decisions/D-203-change-16-real-data-import.md); a summary or the errors
   before anything changes).
 - **Teams**; **Projects** (the app assigns the next I-code; **Allowed tasks**; **Budget** and
   **Costs count from**); **Tasks** (code fixed once added; deactivate instead of delete).

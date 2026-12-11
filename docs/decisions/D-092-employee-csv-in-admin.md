@@ -1,6 +1,6 @@
 # D-92: Employee CSV in Admin
 
-- **Status:** Accepted
+- **Status:** Accepted — later updated by [D-203](D-203-change-16-real-data-import.md)
 - **Area:** Admin
 - **From:** Version 1 (Phases 1–12)
 - **Recorded:** 2026-10-24

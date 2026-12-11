@@ -7,7 +7,6 @@ from django.contrib.admin import RelatedOnlyFieldListFilter
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.hashers import identify_hasher
-from django.core import signing
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -19,14 +18,11 @@ from django.utils.html import format_html_join
 from apps.audit.services.pay_views import What, record_view
 from apps.compensation.admin import PayAdminMixin
 from apps.directory.admin_base import AuditedAdmin, ViewOnlyAdmin
-from apps.directory.forms import ImportForm
+from apps.directory.import_pages import KINDS, import_page, template_file
 from apps.directory.models import Employee, Invitation, Team, User
-from apps.directory.services import directory_admin, invitations, links, lockout
-from apps.directory.services.importer import EmployeeImportError, import_employees, read_csv
+from apps.directory.services import data_import, directory_admin, invitations, links, lockout
 from apps.directory.services.signup import check_eligibility
-
-IMPORT_SALT = "employee-csv-import"
-IMPORT_MAX_AGE = 60 * 60  # a preview can be confirmed for an hour
+from apps.projects.models import Project
 
 
 @admin.register(Team)
@@ -141,6 +137,19 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
         view = self.admin_site.admin_view
         return [
             path("import/", view(self.import_view), name="directory_employee_import"),
+            path(
+                "import-data/", view(self.import_data_view), name="directory_employee_import_data"
+            ),
+            path(
+                "import-data/<str:key>/",
+                view(self.import_view),
+                name="directory_employee_import_kind",
+            ),
+            path(
+                "import-data/<str:key>/template.<str:extension>",
+                view(self.import_template_view),
+                name="directory_employee_import_template",
+            ),
             path("export/", view(self.export_view), name="directory_employee_export"),
             path(
                 "<int:pk>/reset-password/",
@@ -332,47 +341,36 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
             own=employee.pk == request.user.employee.pk,
         )
 
-    # --- CSV import / export (D-92) -------------------------------------------------------
+    # --- import and export (D-92, D-203) --------------------------------------------------
 
-    def import_view(self, request):
-        actor = request.user.employee
-        if "confirm" in request.POST:
-            try:
-                text = signing.loads(
-                    request.POST["payload"], salt=IMPORT_SALT, max_age=IMPORT_MAX_AGE
-                )
-            except signing.BadSignature:
-                self.message_user(
-                    request, "The preview expired; upload the file again.", messages.ERROR
-                )
-                return redirect("admin:directory_employee_import")
-            columns, rows = read_csv(text)
-            try:
-                result = import_employees(rows, columns=columns, actor=actor)
-            except EmployeeImportError as exc:
-                return self.page(
-                    request, "import.html", "Import employees", form=ImportForm(), errors=exc.errors
-                )
-            self.message_user(
-                request,
-                f"Imported: {result.created} created, {result.updated} updated, "
-                f"{result.unchanged} unchanged, {result.teams_created} new team(s).",
-                messages.SUCCESS,
-            )
-            return redirect("admin:directory_employee_changelist")
-        form = ImportForm(request.POST or None, request.FILES or None)
-        context = {"form": form}
-        if request.method == "POST" and form.is_valid():
-            text = form.cleaned_data["file"]
-            columns, rows = read_csv(text)
-            try:
-                preview = import_employees(rows, columns=columns, actor=actor, dry_run=True)
-            except EmployeeImportError as exc:
-                context["errors"] = exc.errors
-            else:
-                context["preview"] = preview
-                context["payload"] = signing.dumps(text, salt=IMPORT_SALT, compress=True)
-        return self.page(request, "import.html", "Import employees", **context)
+    def import_data_view(self, request):
+        """The four files of real data, in their order, with templates to fill in."""
+        counts = {
+            "teams": Team.objects.count(),
+            "employees": Employee.objects.count(),
+            "projects": Project.objects.count(),
+            "pay": Employee.objects.filter(pay_records__isnull=False).distinct().count(),
+        }
+        steps = [(kind, counts[key]) for key, kind in KINDS.items()]
+        return self.page(
+            request,
+            "import_data.html",
+            "Import data",
+            steps=steps,
+            demo=data_import.holds_demo_company(),
+        )
+
+    def import_view(self, request, key="employees"):
+        if key in ("employees", "pay") and "import-data" in request.path:
+            return redirect(KINDS[key].url)  # their pages keep the addresses they had
+
+        def page(template, title, **context):
+            return self.page(request, template, title, **context)
+
+        return import_page(request, key, page)
+
+    def import_template_view(self, request, key, extension):
+        return template_file(key, extension)
 
     def export_view(self, request):
         """The employees in the current list filters, as CSV."""

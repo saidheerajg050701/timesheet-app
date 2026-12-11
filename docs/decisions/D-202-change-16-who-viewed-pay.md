@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Audit
-- **From:** Change 16 – ready for real data, Part B (commit pending)
+- **From:** Change 16 – ready for real data, Part B (`388d9ef`)
 - **Recorded:** 2026-12-10
 
 ## Context

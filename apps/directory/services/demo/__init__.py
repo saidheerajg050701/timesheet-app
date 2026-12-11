@@ -6,8 +6,8 @@ dates are relative to `now`. History covers the 6 completed pay periods before t
 
 The package (D-173): constants.py (the tables), people.py, projects.py, history.py, pay.py,
 approvals.py and writing.py (the parts of the seeder), payroll.py (the payroll database),
-calendar.py (holidays) and records.py (small shared records). seed_demo, DemoDataExists and
-us_holidays are importable from here.
+calendar.py (holidays), records.py (small shared records) and guard.py (when it may be
+built). seed_demo, DemoRefused, DemoDataExists and us_holidays are importable from here.
 """
 
 import logging
@@ -21,34 +21,25 @@ from faker import Faker
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import build, bulk_record
-from apps.directory.models import Employee
 from apps.directory.services.demo.approvals import ApprovalsMixin
 from apps.directory.services.demo.calendar import us_holidays
 from apps.directory.services.demo.constants import LARGE_PERIODS, NORMAL_PERIODS, SEED, SYSTEM_ACTOR
+from apps.directory.services.demo.guard import DemoDataExists, DemoRefused, check_demo_allowed
 from apps.directory.services.demo.history import HistoryMixin
 from apps.directory.services.demo.pay import PayMixin
 from apps.directory.services.demo.payroll import approve_the_rest, seed_payroll
 from apps.directory.services.demo.people import PeopleMixin
 from apps.directory.services.demo.projects import ProjectsMixin
 from apps.directory.services.demo.writing import WritingMixin
-from apps.projects.models import Project
-from apps.timesheets.models import Timesheet
 from apps.timesheets.services.calendar import pay_period_for, week_start_for
 
 logger = logging.getLogger(__name__)
 
 
-class DemoDataExists(Exception):
-    pass
-
-
 def seed_demo(*, now, password, large=False):
-    """Build the demo company. Refuses (DemoDataExists) if the database already has data."""
-    if Employee.objects.exists() or Project.objects.exists() or Timesheet.objects.exists():
-        raise DemoDataExists(
-            "The database already has data, so seed_demo did nothing. "
-            "To start over, see docs/runbooks/demo-data.md."
-        )
+    """Build the demo company. Refuses (DemoRefused) where it may not be built: either database
+    has data already, or these are production settings (guard.py, D-204)."""
+    check_demo_allowed()
     with transaction.atomic():
         summary = _Seeder(now, password, large).run()
     # The payroll database is a separate file: it is filled only after the main seed has
@@ -113,4 +104,11 @@ class _Seeder(PeopleMixin, ProjectsMixin, HistoryMixin, PayMixin, ApprovalsMixin
         return summary
 
 
-__all__ = ["DemoDataExists", "approve_the_rest", "seed_demo", "seed_payroll", "us_holidays"]
+__all__ = [
+    "DemoDataExists",
+    "DemoRefused",
+    "approve_the_rest",
+    "seed_demo",
+    "seed_payroll",
+    "us_holidays",
+]

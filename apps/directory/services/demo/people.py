@@ -18,7 +18,7 @@ from apps.directory.services.demo.constants import (
     STAFF,
     SYSTEM_ACTOR,
 )
-from apps.directory.services.importer import REQUIRED_COLUMNS, import_employees
+from apps.directory.services.importer import COLUMNS, import_employees
 
 
 class PeopleMixin:
@@ -28,7 +28,7 @@ class PeopleMixin:
         with CORE_CSV.open(newline="", encoding="utf-8-sig") as handle:
             core_rows = list(csv.DictReader(handle))
         generated = self._generated_rows(core_rows)
-        import_employees(core_rows + generated, columns=REQUIRED_COLUMNS, system_actor=SYSTEM_ACTOR)
+        import_employees(core_rows + generated, columns=COLUMNS, system_actor=SYSTEM_ACTOR)
         for code, minutes in self.part_time.items():
             Employee.objects.filter(employee_code=code).update(expected_weekly_minutes=minutes)
         return {e.employee_code: e for e in Employee.objects.select_related("team", "manager")}

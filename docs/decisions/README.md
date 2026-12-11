@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-203, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-206, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-202).
+and the guide write it (D-01 … D-205).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ and the guide write it (D-01 … D-202).
 | [D-89](D-089-directory-safety-rules-check-employee-and-the.md) | Directory safety rules (check_employee, and the same checks in the CSV import) | Admin | Version 1 (Phases 1–12) | Accepted |
 | [D-90](D-090-deactivate.md) | Deactivate | Admin | Version 1 (Phases 1–12) | Accepted |
 | [D-91](D-091-password-reset-by-hr.md) | Password reset by HR | Admin | Version 1 (Phases 1–12) | Accepted |
-| [D-92](D-092-employee-csv-in-admin.md) | Employee CSV in Admin | Admin | Version 1 (Phases 1–12) | Accepted |
+| [D-92](D-092-employee-csv-in-admin.md) | Employee CSV in Admin | Admin | Version 1 (Phases 1–12) | Accepted — later updated by D-203 |
 | [D-93](D-093-admin-access.md) | Admin access | Admin | Version 1 (Phases 1–12) | Accepted |
 | [D-94](D-094-e2e-tests.md) | E2E tests | Tests | Version 1 (Phases 1–12) | Accepted |
 | [D-95](D-095-e2e-is-mandatory.md) | E2E is mandatory | Tests | Version 1 (Phases 1–12) | Accepted |
@@ -213,3 +213,6 @@ and the guide write it (D-01 … D-202).
 | [D-200](D-200-change-16-a-login-ends-by-itself.md) | Change 16 – a login ends by itself | Login | Change 16 – ready for real data | Accepted |
 | [D-201](D-201-change-16-lockout-by-place-and-known-browsers.md) | Change 16 – lockout by place, and known browsers | Login | Change 16 – ready for real data | Accepted |
 | [D-202](D-202-change-16-who-viewed-pay.md) | Change 16 – who viewed pay is recorded | Audit | Change 16 – ready for real data | Accepted |
+| [D-203](D-203-change-16-real-data-import.md) | Change 16 – loading real data from files | Data | Change 16 – ready for real data | Accepted |
+| [D-204](D-204-change-16-no-demo-company-next-to-real-data.md) | Change 16 – no demo company next to real data | Data | Change 16 – ready for real data | Accepted |
+| [D-205](D-205-change-16-a-login-for-each-database.md) | Change 16 – a login for each database | Architecture | Change 16 – ready for real data | Accepted |

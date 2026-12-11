@@ -1,6 +1,6 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-406)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-419)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
 **Latest full run** (`bash scripts/test_all.sh`, December 9, 2026, after Refactor R4b),
@@ -8,12 +8,12 @@ on both databases ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)):
 
 | Database | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| SQLite (the default) | 439 passed, 1 skipped | 51 passed | **98.75 %** |
-| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 439 passed, 1 skipped | 51 passed | **98.72 %** |
+| SQLite (the default) | 452 passed, 1 skipped | 52 passed | **98.82 %** |
+| PostgreSQL 18 (in Docker: `docker compose run --rm tests`) | 452 passed, 1 skipped | 52 passed | **98.80 %** |
 
-491 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
+505 tests in all; one runs on PostgreSQL only (T-350) and one on SQLite only (T-113), so each
 run shows 1 skipped. Parametrised cases are counted separately. The script fails below 80 %
-coverage. The 406 catalogued tests are the ones with an ID; the rest are small helper checks
+coverage. The 419 catalogued tests are the ones with an ID; the rest are small helper checks
 without one (D-17).
 
 ## How to run
@@ -137,6 +137,7 @@ tests/
       test_account_links.py # Change 16: invitations, forgot password, one-time links (T-375 – T-383, T-397 – T-400)
       test_login_safety.py # Change 16: idle time-out, longest login, lockout, proxy address (T-384 – T-391)
       test_import_employees.py
+      test_data_import.py # Change 16: teams, employees, projects, pay from CSV and Excel (T-407 – T-415)
       test_palette.py     # Change 15: the command palette finds only what a person may open; every result opens (T-331, T-332)
       test_seed_demo.py
   timesheets/
@@ -214,6 +215,7 @@ tests/
     conftest.py            # live test server, fixed clock, a small company, one browser context per person
     helpers.py             # shared helpers: addresses, grid cells and dialogs, project search, row menus, downloads, forget_toasts
     test_auth.py           # sign-up by invitation, forgot password, pages people may not open (T-146, T-155, T-392)
+    test_import.py         # Change 16: HR loads made-up files (T-419)
     test_login_end.py      # Change 16: the warning before a login ends, hours kept and restored, known browsers (T-393 – T-395)
     test_setup.py          # Refactor R4b: browser tests never share a database connection with the test server (T-343)
     test_admin.py          # HR: deactivate, password reset, who viewed costs (T-153, T-154, T-406)
@@ -252,8 +254,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-407**, …): its docstring starts with the ID, e.g.
-  `"""T-407: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-420**, …): its docstring starts with the ID, e.g.
+  `"""T-420: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -671,6 +673,19 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-404"></a>T-404 | Audit | The record is append-only and for HR | No change or deletion, single or in bulk; Admin → Pay views for HR admins only, with filters and search; looking at it leaves no row (D-202) | `tests/audit/integration/test_pay_views.py` | ✅ Pass |
 | <a id="t-405"></a>T-405 | Audit | The scope says whose costs were seen | Own team, direct reports, one manager's group, everyone; projects, dates, a register's filters; one payroll week record; an ordinary audit row leaves none (D-202) | `tests/audit/integration/test_pay_views.py` | ✅ Pass |
 | <a id="t-406"></a>T-406 | E2E | HR reads who viewed costs | Project budget opened from the sidebar and again with Back: one row each; HR finds them by the manager in Admin → Pay views (D-202) | `tests/e2e/test_admin.py` | ✅ Pass |
+| <a id="t-407"></a>T-407 | Import | Columns are found by their names | Any order, capitals, spaces, hyphens; unknown ones left out and named; blank lines skipped, line numbers kept; ";" files; doubled heading, no headings, too many values refused (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-408"></a>T-408 | Import | Excel files are read like CSV | Dates, numbers, yes/no cells; first sheet only, said so; Excel errors named; old, broken, protected or huge files refused (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-409"></a>T-409 | Import | The templates fill an empty app | The four templates, as CSV and as Excel, imported in order into an app with only its first admin; importing them again changes nothing (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-410"></a>T-410 | Import | Teams file | Added, updated, audited; other capitals, repeats, no department, too long refused; the same rule as in the employees file (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-411"></a>T-411 | Import | Employees file with only some columns | Five columns are required; a missing one changes nothing for who exists; expected hours in quarter hours; departments of new and known teams (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-412"></a>T-412 | Import | Projects file | New ones get the next I-code; existing ones found by name or code; budget, dates and tasks checked; audited (D-155, D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-413"></a>T-413 | Import | Checked, then all or nothing | HR admins only; a preview changes nothing; one audit row per file; no email, no account; a stale, altered or other kind's preview imports nothing (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-414"></a>T-414 | Import | The pages say what they do | Order, counts, templates, every column; ignored and missing columns named; an ignored column's values go nowhere; warning next to the demo company (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-415"></a>T-415 | Docs | The runbook lists exactly the columns | Each file's table has the import's columns, required or optional as it has them; templates complete and made up (D-203) | `tests/directory/integration/test_data_import.py` | ✅ Pass |
+| <a id="t-416"></a>T-416 | Seed | The demo company never joins other data | Refused when anything is stored in either database, naming it, and always with production settings (D-204) | `tests/directory/integration/test_seed_demo.py` | ✅ Pass |
+| <a id="t-417"></a>T-417 | Architecture | The payroll database has a login of its own | One user for both: a warning, and production settings refuse to start (D-205) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-418"></a>T-418 | Tooling | Docker makes a login for each database | Each database owned by its own login and closed to the other; no superuser; an old docker.env still works (D-205) | `tests/site/test_databases.py` | ✅ Pass |
+| <a id="t-419"></a>T-419 | E2E | HR imports a file with a mistake, then the right one | Template download, the mistake with its line, the corrected Excel file, the preview, confirm; a project gets its code from the app (D-203) | `tests/e2e/test_import.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

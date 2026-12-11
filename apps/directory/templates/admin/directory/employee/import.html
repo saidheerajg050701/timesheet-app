@@ -1,35 +1,40 @@
 {% extends "admin/directory/employee/_page.html" %}
 {% block content %}
+{% if demo %}<p class="errornote" id="demo-warning">This app holds the <strong>demo company</strong>. Real people, projects and pay don't belong next to it: use an app with empty databases. Made-up files are fine here.</p>{% endif %}
 {% if errors %}
   <div class="errornote" id="import-errors">
     <p>Nothing was imported. Fix {{ errors|length }} problem{{ errors|length|pluralize }} and upload the file again:</p>
     <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
   </div>
 {% endif %}
+{% if ignored %}<p class="help" id="ignored-columns"><strong>Ignored columns:</strong> {{ ignored|join:", " }}. Their values are not used. Misspelled? The names this import knows are listed below.</p>{% endif %}
+{% if preview and absent %}<p class="help" id="absent-columns"><strong>Not in the file:</strong> {{ absent|join:", " }}. Nothing changes there for what already exists.</p>{% endif %}
+{% for note in notes %}<p class="help">{{ note }}</p>{% endfor %}
 {% if preview %}
   <div id="import-preview">
-    <p><strong>Nothing has changed yet.</strong> This file will create {{ preview.created }}, update {{ preview.updated }} and leave {{ preview.unchanged }} unchanged; {{ preview.teams_created }} new team{{ preview.teams_created|pluralize }}.</p>
+    <p><strong>Nothing has changed yet.</strong> This file will {{ will }}.</p>
     {% if preview.changes %}
-      <table>
-        <thead><tr><th scope="col">Employee</th><th scope="col">Change</th><th scope="col">Fields</th></tr></thead>
+      <div class="import-changes"><table>
+        <thead><tr><th scope="col">{{ kind.key|capfirst }}</th><th scope="col">Change</th><th scope="col">Details</th></tr></thead>
         <tbody>
-          {% for code, kind, fields in preview.changes %}
-            <tr><td>{{ code }}</td><td>{{ kind }}</td><td>{% for name, values in fields.items %}{{ name }}: {{ values.0|default:"—" }} → {{ values.1|default:"—" }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>
+          {% for item in preview.changes %}
+            {% if kind.key == "pay" %}<tr><td>{{ item.0 }}</td><td>{% if item.2 == "correction" %}Correction (newer wins){% else %}New pay record{% endif %}</td><td>from {{ item.1|date:"Y-m-d" }}</td></tr>
+            {% else %}<tr><td>{{ item.0 }}</td><td>{{ item.1 }}</td><td>{% for name, values in item.2.items %}{{ name }}: {{ values.0|default_if_none:"—"|default:"—" }} → {{ values.1|default_if_none:"—"|default:"—" }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
     {% endif %}
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="payload" value="{{ payload }}">
       <div class="submit-row">
         <input type="submit" name="confirm" value="Confirm import" class="default"{% if not preview.changes %} disabled{% endif %}>
-        <a href="{% url 'admin:directory_employee_import' %}" class="button cancel-link">Cancel</a>
+        <a href="{{ kind.url }}" class="button cancel-link">Cancel</a>
       </div>
     </form>
   </div>
 {% else %}
-  <p>Upload a CSV with the same columns as <strong>Export CSV</strong> (employee_code, email, first_name, last_name, job_title, team, department, manager_code, location, hire_date, is_admin, is_payroll, status, end_date). Employees are matched by employee_code. The whole file is checked first and you see a summary before anything changes; any error means nothing is imported.</p>
+  <p>{{ kind.about }} The whole file is checked first and you see what would change before anything does; one problem means nothing is imported. The same file can be imported again: it updates and never adds twice.</p>
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     <fieldset class="module aligned">
@@ -37,10 +42,20 @@
         {{ form.file.errors }}
         <label for="{{ form.file.id_for_label }}" class="required">{{ form.file.label }}:</label>
         {{ form.file }}
-        <div class="help">{{ form.file.help_text }}</div>
+        <div class="help">{{ form.file.help_text }} Template with made-up rows: <a href="{% url 'admin:directory_employee_import_template' kind.key 'xlsx' %}">Excel</a> · <a href="{% url 'admin:directory_employee_import_template' kind.key 'csv' %}">CSV</a></div>
       </div>
     </fieldset>
     <div class="submit-row"><input type="submit" value="Check file" class="default"></div>
   </form>
 {% endif %}
+<h2>Columns</h2>
+<p>In any order, found by the name in the first line. Other columns are ignored.</p>
+<div class="import-changes"><table id="import-columns">
+  <thead><tr><th scope="col">Column</th><th scope="col">Needed</th><th scope="col">Meaning</th></tr></thead>
+  <tbody>
+    {% for name, meaning in kind.required.items %}<tr><td><code>{{ name }}</code></td><td><strong>required</strong></td><td>{{ meaning }}</td></tr>{% endfor %}
+    {% for name, meaning in kind.optional.items %}<tr><td><code>{{ name }}</code></td><td>optional</td><td>{{ meaning }}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<p><a href="{% url 'admin:directory_employee_import_data' %}">All imports</a></p>
 {% endblock %}

@@ -1,6 +1,7 @@
 from collections import Counter, defaultdict
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
@@ -9,11 +10,12 @@ from django.core.management.base import CommandError
 from apps.audit.models import AuditLog
 from apps.directory.models import Employee, Team, User
 from apps.directory.services.demo import us_holidays
+from apps.directory.services.demo.guard import tables_with_data
 from apps.payroll.models import PayrollAdjustment, PayrollRegister, PayrollWeek
 from apps.payroll.services.export import corrections
 from apps.payroll.services.publish import out_of_sync
 from apps.payroll.services.register import READY, period_state, preview, unregistered_periods
-from apps.projects.models import Project
+from apps.projects.models import Project, Task
 from apps.timesheets.models import ChangeRequest, PeriodApproval, TimeEntry, Timesheet
 from apps.timesheets.services.validation import validate_entries
 
@@ -332,3 +334,41 @@ def test_seed_still_refuses_when_payroll_has_data(seeded):
     with pytest.raises(CommandError, match="already has data"):
         call_command("seed_demo", stdout=StringIO())
     assert PayrollWeek.objects.count() == before
+
+
+def test_the_demo_company_never_joins_other_data(demo_password, settings, org, project):
+    """T-416: seed_demo refuses when anything is stored in either database — people, a team alone,
+    an audit row, a payroll record in an otherwise empty app — naming what it found and
+    changing nothing; the default tasks of a new app are not data; with DEMO_ALLOWED off, as
+    in the production settings, it refuses whatever the database holds (D-204)."""
+
+    def refusal():
+        with pytest.raises(CommandError) as refused:
+            call_command("seed_demo", stdout=StringIO())
+        return str(refused.value)
+
+    assert "already has data" in refusal() and "employees" in refusal()
+    Employee.objects.update(manager=None)
+    Employee.objects.all().delete()
+    Project.objects.all().delete()
+    assert "already has data (teams)" in refusal()
+    Team.objects.all().delete()
+    assert tables_with_data() == [] and Task.objects.exists()
+
+    row = AuditLog.objects.create(
+        action="IMPORT", entity_type="Import", entity_id="teams", system_actor="test"
+    )
+    assert "already has data (audit logs)" in refusal()
+    row.delete()
+    PayrollRegister.objects.create(
+        period_start=date(2026, 9, 27), period_end=date(2026, 10, 10), export_batch="EXP-0001",
+        ready_reason="ALL_APPROVED", required_count=1, approved_count=1,
+        finalized_at=datetime(2026, 10, 12, tzinfo=UTC),
+    )  # fmt: skip
+    assert "already has data (payroll registers)" in refusal()
+
+    settings.DEMO_ALLOWED = False
+    assert "never built with production settings" in refusal()
+    assert not Employee.objects.exists()
+    production = (Path(settings.BASE_DIR) / "config/settings/production.py").read_text()
+    assert "\nDEMO_ALLOWED = False" in production

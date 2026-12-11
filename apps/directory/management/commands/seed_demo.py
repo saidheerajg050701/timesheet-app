@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from apps.directory.services.demo import DemoDataExists, seed_demo
+from apps.directory.services.demo import DemoRefused, seed_demo
 from apps.notifications.services.switch import suppressed
 
 EXAMPLE_DEMO_PASSWORD = "choose-a-strong-demo-password"  # the value in .env.example (D-146)
@@ -38,7 +38,7 @@ class Command(BaseCommand):
         try:
             with suppressed():  # building the demo company never emails anyone (D-175)
                 summary = seed_demo(now=timezone.now(), password=password, large=options["large"])
-        except DemoDataExists as exc:
+        except DemoRefused as exc:
             raise CommandError(str(exc)) from None
         self.stdout.write(self.style.SUCCESS("Demo company created:"))
         for key, value in summary.items():
