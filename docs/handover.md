@@ -172,6 +172,32 @@ Smaller known gaps are listed in [requirements → out of scope](requirements.md
 
 ## Tell the team on day one
 
+Before the first command, everyone goes through this checklist for Docker (the same as
+[Before you start](../README.md#before-you-start) in the README; measured in December 2026):
+
+- [ ] **System:** Windows 10/11 with WSL 2 (`wsl --version` ✅ 2.1.5 or higher), macOS 13 or newer, or
+  Linux. Docker Desktop itself needs Windows 10 22H2 / 11 23H2, or one of the three newest macOS
+  versions (now 15 or newer). Nobody has tried Windows yet. On an older Mac use [quick start B](../README.md#b-macos-or-linux-without-docker-about-10-minutes).
+- [ ] **Git** ([download](https://git-scm.com/downloads)): `git --version` ✅ `git version 2.47` or higher.
+- [ ] **Docker with Compose v2 or newer** ([Docker Desktop](https://docs.docker.com/get-started/get-docker/) for Windows and macOS, [Docker Engine](https://docs.docker.com/engine/install/) for Linux): `docker --version` ✅ `27.5` or higher,
+  `docker compose version` ✅ `v2.33` or higher (tested from these up to Git 2.56, Docker 29.10, Compose `v5.8`).
+- [ ] **Docker Desktop is open and running** before any command: `docker info` ✅ shows `Total Memory`
+  (the three checks above answer even when Docker is not running).
+- [ ] **Rights and licence:** installing Docker or WSL 2 may need administrator rights. Docker Desktop needs
+  a paid licence in companies with more than 250 employees or $10 million yearly revenue. Free
+  alternatives, not tested with this app: Rancher Desktop, Podman Desktop, Colima (macOS).
+- [ ] **Internet** for the first start: about 220 MB, 1–2 minutes at 100 Mbit/s. The first test run loads
+  another 520 MB and takes about 9 minutes. Docker Desktop's own installer is about 600 MB.
+- [ ] **Memory and disk:** a computer with 8 GB, 4 GB of it for Docker so the browser tests run reliably
+  (Mac: Settings → Resources; Windows gives half by itself). Least tested: 2 GB. Disk: 10 GB free
+  besides Docker Desktop; the app takes 1.7 GB, with the tests 4.9 GB, and rebuilds add more.
+- [ ] **Ports 8000 and 8025 are free:** ✅ http://127.0.0.1:8000 and http://127.0.0.1:8025 show nothing yet.
+  Others: `TIMESHEET_PORT=8001 TIMESHEET_MAILPIT_PORT=8026 docker compose up -d` (PowerShell: first
+  `$env:TIMESHEET_PORT=8001; $env:TIMESHEET_MAILPIT_PORT=8026`), and the same port in `SITE_URL` in `docker.env`.
+- [ ] **A plain-text editor** for `docker.env`: Notepad, TextEdit or VS Code, not Word.
+
+Then:
+
 1. Start with this page and README quick start A; the demo logins are in the README under
    "After you log in".
 2. Run the tests with `docker compose run --rm tests` (lint or one kind of test:

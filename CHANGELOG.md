@@ -66,6 +66,8 @@ The company's own data can be loaded from files, and can't be mixed with the dem
   in a browser test now goes through one step that waits for the new page to be ready (T-357
   checks it). Four more tests that depended on a quick machine no longer do: T-167, T-324, T-334
   and T-336 ([D-191](docs/decisions/D-191-refactor-r4c-browser-tests-wait-until-a-page-is-ready.md)).
+- **Afterwards, docs only:** "Before you start" in the README and the handover: what a computer needs
+  before the first Docker command, with a check for each point and measured sizes and versions.
 
 ## 5.1 – Change 16 – Ready for real data, Part B: who viewed pay
 

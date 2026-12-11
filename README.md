@@ -9,6 +9,31 @@ projects, pay and budgets. Built with Python 3.13 and Django 5.2; it runs on SQL
 nothing to install) or PostgreSQL, on Windows, macOS and Linux, with or without Docker. No
 cloud services. **New to the project? Start with the [handover](docs/handover.md).**
 
+## Before you start
+
+For Docker (quick starts A and C); measured in December 2026.
+
+- [ ] **System:** Windows 10/11 with WSL 2 (`wsl --version` ✅ 2.1.5 or higher), macOS 13 or newer, or
+  Linux. Docker Desktop itself needs Windows 10 22H2 / 11 23H2, or one of the three newest macOS
+  versions (now 15 or newer). Nobody has tried Windows yet. On an older Mac use [quick start B](#b-macos-or-linux-without-docker-about-10-minutes).
+- [ ] **Git** ([download](https://git-scm.com/downloads)): `git --version` ✅ `git version 2.47` or higher.
+- [ ] **Docker with Compose v2 or newer** ([Docker Desktop](https://docs.docker.com/get-started/get-docker/) for Windows and macOS, [Docker Engine](https://docs.docker.com/engine/install/) for Linux): `docker --version` ✅ `27.5` or higher,
+  `docker compose version` ✅ `v2.33` or higher (tested from these up to Git 2.56, Docker 29.10, Compose `v5.8`).
+- [ ] **Docker Desktop is open and running** before any command: `docker info` ✅ shows `Total Memory`
+  (the three checks above answer even when Docker is not running).
+- [ ] **Rights and licence:** installing Docker or WSL 2 may need administrator rights. Docker Desktop needs
+  a paid licence in companies with more than 250 employees or $10 million yearly revenue. Free
+  alternatives, not tested with this app: Rancher Desktop, Podman Desktop, Colima (macOS).
+- [ ] **Internet** for the first start: about 220 MB, 1–2 minutes at 100 Mbit/s. The first test run loads
+  another 520 MB and takes about 9 minutes. Docker Desktop's own installer is about 600 MB.
+- [ ] **Memory and disk:** a computer with 8 GB, 4 GB of it for Docker so the browser tests run reliably
+  (Mac: Settings → Resources; Windows gives half by itself). Least tested: 2 GB. Disk: 10 GB free
+  besides Docker Desktop; the app takes 1.7 GB, with the tests 4.9 GB, and rebuilds add more.
+- [ ] **Ports 8000 and 8025 are free:** ✅ http://127.0.0.1:8000 and http://127.0.0.1:8025 show nothing yet.
+  Others: `TIMESHEET_PORT=8001 TIMESHEET_MAILPIT_PORT=8026 docker compose up -d` (PowerShell: first
+  `$env:TIMESHEET_PORT=8001; $env:TIMESHEET_MAILPIT_PORT=8026`), and the same port in `SITE_URL` in `docker.env`.
+- [ ] **A plain-text editor** for `docker.env`: Notepad, TextEdit or VS Code, not Word.
+
 ## Quick start
 
 Three ways in. All three end at the same app and the same demo logins.
@@ -21,8 +46,8 @@ Three ways in. All three end at the same app and the same demo logins.
 
 ### A. Docker, on any system (about 10 minutes)
 
-You need **Git** and **Docker** (Docker Desktop on Windows and macOS; Docker Engine with the
-Compose plugin on Linux). Nothing else: Python, PostgreSQL and the test browser are inside the
+First go through [Before you start](#before-you-start). You need **Git** and **Docker** (Docker
+Desktop on Windows and macOS; Docker Engine with the Compose plugin on Linux). Nothing else: Python, PostgreSQL and the test browser are inside the
 containers. More detail and troubleshooting: [Docker](docs/runbooks/docker.md).
 
 ```bash
@@ -92,7 +117,7 @@ demo logins: [After you log in](#after-you-log-in). Stop the app with Control + 
 
 ### C. Windows notes
 
-- **Use quick start A.** With Docker Desktop (WSL 2 backend, the default) everything runs in
+- **Use quick start A,** after [Before you start](#before-you-start). With Docker Desktop (WSL 2 backend, the default) everything runs in
   Linux containers; Git and Docker are all you install. The commands in A work in PowerShell,
   Command Prompt and Git Bash (only `cp` differs: `copy` in Command Prompt).
 - **Line endings:** the repository's `.gitattributes` makes Git check every text file out with
