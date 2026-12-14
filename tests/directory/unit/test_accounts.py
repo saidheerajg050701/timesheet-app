@@ -59,9 +59,10 @@ def test_create_user_refuses_an_email_that_differs_from_the_directory(employee):
 
 
 @pytest.mark.django_db
-def test_create_superuser_refuses_non_admin_employee(employee):
-    """Helper check: the manager itself refuses a non-admin employee (D-23)."""
-    with pytest.raises(ValidationError, match="not a directory admin"):
+def test_create_superuser_refuses_non_admin_employee(employee, admin_employee):
+    """Helper check: the manager itself refuses a non-admin employee once the app has an HR
+    admin (D-23, D-211)."""
+    with pytest.raises(ValidationError, match="is not an HR admin"):
         User.objects.create_superuser(password=PASSWORD, employee=employee)
     assert not User.objects.exists()
 
@@ -78,7 +79,7 @@ def test_createsuperuser_refuses_ineligible_employees(superuser_password):
     refusals = {
         "EMP-9999": "No employee with code EMP-9999",
         "EMP-0101": "not ACTIVE",
-        "EMP-0102": "not a directory admin",
+        "EMP-0102": "is not an HR admin",  # EMP-0103 is an active admin already
         "EMP-0103": "already has an account",
     }
     for code, message in refusals.items():
@@ -127,7 +128,7 @@ def test_createsuperuser_interactive_reprompts_until_valid(monkeypatch, employee
     call_command("createsuperuser", stdout=StringIO(), stderr=err)
     user = User.objects.get()
     assert user.employee == admin_employee and user.is_superuser
-    assert "not a directory admin" in err.getvalue()
+    assert "is not an HR admin" in err.getvalue()
     assert "didn't match" in err.getvalue()
     assert "too short" in err.getvalue()
     assert PASSWORD not in err.getvalue()

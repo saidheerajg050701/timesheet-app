@@ -53,6 +53,11 @@ class Cell:
     slots: list = field(default_factory=list)  # EntryRow, in time order
     errors: list = field(default_factory=list)
     label: str = ""  # "I-001 Customer Portal, Mon Oct 19"
+    after_last_day: bool = False  # kept, read-only, counted nowhere (D-213)
+
+    @property
+    def counted_minutes(self):
+        return 0 if self.after_last_day else self.minutes
 
     @property
     def minutes(self):
@@ -118,7 +123,7 @@ class GridRow:
 
     @property
     def minutes(self):
-        return sum(c.minutes for c in self.cells)
+        return sum(c.counted_minutes for c in self.cells)
 
     @property
     def dom_id(self):
@@ -144,14 +149,24 @@ class Grid:
     errors: list = field(default_factory=list)  # (message, cell id or None) for the summary
     day_errors: dict = field(default_factory=dict)  # day → messages (the 24-hour rule)
     next_index: int = 0
+    last_day: date | None = None  # the employee's end date: later days don't count (D-213)
+
+    def after_last_day(self, day):
+        return bool(self.last_day and day > self.last_day)
+
+    @property
+    def uncounted_days(self):
+        """Indexes of the columns after the last working day."""
+        return [i for i, day in enumerate(self.days) if self.after_last_day(day)]
 
     @property
     def footer(self):
-        """(day, worked minutes, errors) per day: work rows only, never Break or leave (D-41)."""
+        """(day, worked minutes, errors) per day: work rows only, never Break or leave (D-41),
+        nothing after the last working day (D-213)."""
         return [
             (
                 day,
-                sum(r.cells[i].minutes for r in self.rows if r.kind == "work"),
+                sum(r.cells[i].counted_minutes for r in self.rows if r.kind == "work"),
                 self.day_errors.get(day, []),
             )
             for i, day in enumerate(self.days)
@@ -247,8 +262,11 @@ def row_notice(action, source, result):
     return f"Moved {slots} to {label(target)}{merged}. Save to keep this change."
 
 
-def build_grid(rows, week_start, *, editable, entries=(), problems=(), messages=(), keys=()):
-    """The grid for `rows` (EntryRow: saved, or as posted after a failed save).
+def build_grid(
+    rows, week_start, *, editable, entries=(), problems=(), messages=(), keys=(), last_day=None
+):
+    """The grid for `rows` (EntryRow: saved, or as posted after a failed save). `last_day` is
+    the employee's end date: the days after it are shown marked and read-only (D-213).
 
     `keys` are extra (category, project, task) rows to show even without slots. `problems` are
     (EntryRow, problem) pairs from parse_entries; `messages` are rule messages from
@@ -275,6 +293,7 @@ def build_grid(rows, week_start, *, editable, entries=(), problems=(), messages=
         for day in days:
             the_id = cell_id(category, project, day, task)
             cell = Cell(the_id, day, label=f"{label}, {day:%a %b %-d}")
+            cell.after_last_day = bool(last_day and day > last_day)
             row.cells.append(cell)
             cells[(category, project, task, day.isoformat())] = cell
         grid_rows.append(row)
@@ -283,7 +302,7 @@ def build_grid(rows, week_start, *, editable, entries=(), problems=(), messages=
         if cell is not None:
             cell.slots.append(slot)
 
-    grid = Grid(week_start, days, grid_rows, editable)
+    grid = Grid(week_start, days, grid_rows, editable, last_day=last_day)
     grid.next_index = max((r.index for r in rows), default=-1) + 1
     for row, problem in problems:
         cell = cells.get((row.category, row.project, row.task, row.work_date))

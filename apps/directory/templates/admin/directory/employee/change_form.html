@@ -3,6 +3,7 @@
   {% if original.pk %}<li><a href="{% url 'admin:directory_employee_pay' original.pk %}" id="pay-link">Pay</a></li><li><a href="{% url 'admin:directory_employee_reset_password' original.pk %}" id="reset-password">Reset password</a></li>{% if no_account %}<li><a href="{% url 'admin:directory_employee_invite' original.pk %}" id="invite">Send invitation</a></li>{% endif %}{% endif %}
   {{ block.super }}
 {% endblock %}
-{% block form_top %}{{ block.super }}
+{% block form_top %}{{ block.super }}{% load timesheet_tags %}
+{% for person, days, minutes in after_last_day %}<p class="help" id="after-last-day-note">{{ minutes|hours2 }} hours on {{ days|length }} day{{ days|length|pluralize }} after the last working day ({{ person.end_date|date:"Y-m-d" }}) are kept but count nowhere. <a href="{% url 'admin:directory_employee_after_last_day' %}">Hours after last working day</a></p>{% endfor %}
 {% if wrong_passwords %}<p class="help" id="wrong-passwords">Someone typed a wrong password for this login in the last 15 minutes; after 5 it is locked where they tried. <button type="submit" class="button" formaction="{% url 'admin:directory_employee_clear_lockout' original.pk %}" formnovalidate id="clear-lockout">Clear lockout</button></p>{% endif %}
 {% endblock %}

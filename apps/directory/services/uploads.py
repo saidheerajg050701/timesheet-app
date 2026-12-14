@@ -52,6 +52,49 @@ def column_name(heading):
 def read_file(name, data, known):
     """The Table of an uploaded file. `known`: the columns this import understands. Raises
     ImportRefused when the file can't be read as a table at all."""
+    lines, notes = _lines(name, data)
+    return _table(lines, known, notes)
+
+
+@dataclass
+class Sheet:
+    """Every column of a file, as it is, for matching its columns by hand (Change 18, D-210)."""
+
+    name: str
+    headings: list  # the first line, as written
+    rows: list  # [[line number, [cell text, …]]], blank lines left out
+    notes: list = field(default_factory=list)
+
+
+def read_sheet(name, data):
+    """The whole file, every column kept, for the column-matching step. Raises ImportRefused
+    when it can't be read as a table, holds an Excel error, or is too large."""
+    lines, notes = _lines(name, data)
+    headings = [str(h).strip() for h in lines[0]] if lines else []
+    if not any(headings):
+        raise ImportRefused(["The first line must hold the column names."])
+    if len(lines) - 1 > MAX_ROWS:
+        raise ImportRefused([f"The file has more than {MAX_ROWS:,} lines. Split it."])
+    rows, errors = [], []
+    for number, cells in enumerate(lines[1:], start=FIRST_DATA_LINE):
+        cells = [str(cell) for cell in cells]
+        if not any(cell.strip() for cell in cells):
+            continue
+        if any(cell.strip() for cell in cells[len(headings) :]):
+            errors.append(
+                f"Line {number}: more values than columns. Put a value with a comma in quotes."
+            )
+        for heading, cell in zip(headings, cells, strict=False):
+            if cell.strip() in EXCEL_ERRORS:
+                errors.append(f"Line {number}: {heading} holds the Excel error {cell.strip()}.")
+        rows.append([number, cells[: len(headings)] + [""] * (len(headings) - len(cells))])
+    if errors:
+        raise ImportRefused(errors)
+    return Sheet(name, headings, rows, notes)
+
+
+def _lines(name, data):
+    """(lines, notes) of a CSV or .xlsx file; ImportRefused when it can't be read."""
     if len(data) > MAX_BYTES:
         raise ImportRefused(["The file is larger than 1 MB."])
     kind = PurePath(name or "").suffix.lower()
@@ -66,7 +109,7 @@ def read_file(name, data, known):
             lines, notes = _csv_lines(data.decode("utf-8-sig")), []
         except UnicodeDecodeError:
             raise ImportRefused(["Save the file as CSV UTF-8 and try again."]) from None
-    return _table(lines, known, notes)
+    return lines, notes
 
 
 def read_csv(text, known):

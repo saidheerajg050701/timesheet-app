@@ -139,7 +139,7 @@ class SaveAttempt:
     def rule_errors(self, messages):
         self.errors = self.messages = list(messages)
 
-    def grid(self):
+    def grid(self, last_day=None):
         return build_grid(
             self.parsed.rows,
             self.week_start,
@@ -148,14 +148,18 @@ class SaveAttempt:
             problems=self.parsed.problems,
             messages=self.messages,
             keys=self.keys,
+            last_day=last_day,
         )
 
 
-def week_grid(sheet, week_start, attempt=None, *, editable):
-    """The grid for a saved week, or for a failed save (D-109)."""
+def week_grid(sheet, week_start, attempt=None, *, editable, employee=None):
+    """The grid for a saved week, or for a failed save (D-109). Days after the employee's last
+    working day are marked and read-only (D-213)."""
+    person = employee or (sheet.employee if sheet else None)
+    last_day = person.end_date if person else None
     if attempt is not None:
-        return attempt.grid()
-    return build_grid(entry_rows(sheet), week_start, editable=editable)
+        return attempt.grid(last_day)
+    return build_grid(entry_rows(sheet), week_start, editable=editable, last_day=last_day)
 
 
 def today_column(week_start, now):
@@ -168,7 +172,7 @@ def today_column(week_start, now):
 def _week_context(me, state, attempt, now):
     sheet = state.timesheet
     entries = attempt.entries if attempt else list(sheet.entries.all()) if sheet else []
-    grid = week_grid(sheet, state.week_start, attempt, editable=state.editable)
+    grid = week_grid(sheet, state.week_start, attempt, editable=state.editable, employee=me)
     open_until = None
     if state.editable:
         reopened = sheet and sheet.status == Timesheet.Status.REOPENED
@@ -264,7 +268,9 @@ def row_action(request, week_start, urls, *, employee, own=False, **extra):
             raise ValidationError("Choose Change or Delete.")
     except ValidationError as exc:
         return HttpResponseBadRequest(" ".join(exc.messages))
-    grid = build_grid(result.rows, week_start, editable=True, keys=result.keys)
+    grid = build_grid(
+        result.rows, week_start, editable=True, keys=result.keys, last_day=employee.end_date
+    )
     context = {
         "grid": grid,
         "notice": row_notice(action, source, result),
@@ -315,12 +321,12 @@ def timesheet_totals(request, week):
 def timesheet_row(request, week):
     """HTMX: one empty grid row for "+ Add row" (D-107): an active project and one of its
     allowed, active tasks for project work (D-18, D-152)."""
-    _, week_start = _own_week(request, week)
+    me, week_start = _own_week(request, week)
     key = normalized(*(request.GET.get(n, "") for n in ("category", "project", "task")))
     problem = target_problem(*key)
     if problem:
         return HttpResponseBadRequest(problem)
-    grid = build_grid([], week_start, editable=True, keys=[key])
+    grid = build_grid([], week_start, editable=True, keys=[key], last_day=me.end_date)
     context = {"row": grid.rows[0], "grid": grid}
     return render(request, "timesheets/_grid_row.html", context)
 

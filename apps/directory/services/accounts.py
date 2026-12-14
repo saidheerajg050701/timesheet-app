@@ -22,14 +22,23 @@ def sync_account(employee):
     return get_user_model().objects.filter(employee=employee).update(**account_fields_for(employee))
 
 
+def no_active_admin():
+    """True while the app has no active HR admin: an empty app's first start (D-211)."""
+    from apps.directory.models import Employee
+
+    return not Employee.objects.filter(is_admin=True, status=Employee.Status.ACTIVE).exists()
+
+
 def check_superuser_candidate(employee):
-    """Raise ValidationError unless the employee may get a superuser account (D-02, D-23)."""
+    """Raise ValidationError unless the employee may get a superuser account (D-02, D-23): an
+    active HR admin, or — only while the app has no active admin — anyone active, who then
+    becomes the first one (D-211). A file never sets the role."""
     if employee.status != employee.Status.ACTIVE:
         raise ValidationError(f"Employee {employee.employee_code} is not ACTIVE.")
-    if not employee.is_admin:
+    if not employee.is_admin and not no_active_admin():
         raise ValidationError(
-            f"Employee {employee.employee_code} is not a directory admin (is_admin is off). "
-            "Set is_admin on the employee first."
+            f"Employee {employee.employee_code} is not an HR admin. An admin gives the role on "
+            "the employee's page in Admin → Employees."
         )
     if get_user_model().objects.filter(employee=employee).exists():
         raise ValidationError(f"Employee {employee.employee_code} already has an account.")
@@ -65,4 +74,25 @@ def change_password(user, new_password):
         user.email,
         actor=user.employee,
         after={"changed": ["password"]},
+    )
+
+
+def make_first_admin(employee):
+    """The first HR admin of an app that has none, from createsuperuser; audited (D-211)."""
+    from apps.audit.models import AuditLog
+    from apps.audit.services.log import record
+
+    if employee.is_admin:
+        return
+    if not no_active_admin():
+        raise ValidationError("The app has an HR admin: roles are given on the employee's page.")
+    employee.is_admin = True
+    employee.save()
+    record(
+        AuditLog.Action.UPDATE,
+        "Employee",
+        employee.employee_code,
+        system_actor="createsuperuser",
+        before={"is_admin": False},
+        after={"is_admin": True},
     )

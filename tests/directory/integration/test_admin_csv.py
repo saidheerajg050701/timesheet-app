@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from apps.audit.models import AuditLog
 from apps.directory.models import Employee
+from tests.importing import choose
 
 IMPORT = "admin:directory_employee_import"
 EXPORT = "admin:directory_employee_export"
@@ -19,7 +20,7 @@ def company_domain(settings):
 
 def upload(client, text):
     file = SimpleUploadedFile("employees.csv", text.encode("utf-8"), content_type="text/csv")
-    return client.post(reverse(IMPORT), {"file": file})
+    return choose(client, reverse(IMPORT), client.post(reverse(IMPORT), {"file": file}))
 
 
 def exported(client, **params):
@@ -59,7 +60,7 @@ def test_csv_import_in_admin(org, login_as):
     page = upload(client, bad).content.decode()
     assert 'id="import-errors"' in page and "Nothing was imported" in page
     line = 1 + 1 + [r["employee_code"] for r in csv.DictReader(io.StringIO(original))].index("DEV1")
-    assert f"Line {line}: status must be ACTIVE or INACTIVE" in page
+    assert f"Line {line}: status must be active or inactive" in page
     assert "first_name is required" in page  # cross-file checks run once every row parses
 
     good = edit(original, "DEV1", job_title="Staff Engineer")
@@ -71,6 +72,7 @@ def test_csv_import_in_admin(org, login_as):
         last_name="New",
         job_title="Analyst",
         manager_code="MANAGER",
+        hire_date="2026-10-01",
         status="ACTIVE",
         is_admin="false",
         is_payroll="false",
@@ -106,8 +108,8 @@ def test_csv_import_in_admin(org, login_as):
     looping = edit(looping, "MANAGER", status="INACTIVE", end_date="2026-10-16")
     looping = edit(looping, "OPS1", email="ops1@gmail.com")
     page = upload(client, looping).content.decode()
-    assert "makes a reporting loop" in page and "you cannot remove your own admin flag" in page
-    assert "you cannot deactivate yourself" in page and "MANAGER still manages active" in page
+    assert "makes a reporting loop" in page  # HR's is_admin "false" is ignored: never from a file
+    assert "You cannot deactivate yourself" in page and "still manages 3 active people" in page
     assert "ops1@gmail.com is not a company email address" in page
     assert "<form" in page and 'name="confirm"' not in page
     assert snapshot() == current

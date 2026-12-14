@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-210, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-215, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-209).
+and the guide write it (D-01 … D-214).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -220,3 +220,8 @@ and the guide write it (D-01 … D-209).
 | [D-207](D-207-change-17-pay-in-the-payroll-database.md) | Change 17 – pay lives in the payroll database | Architecture | Change 17 – PostgreSQL only, secured | Accepted |
 | [D-208](D-208-change-17-owner-and-app-logins.md) | Change 17 – an owner and an app login for each database | Security | Change 17 – PostgreSQL only, secured | Accepted |
 | [D-209](D-209-change-17-backup-and-restore-of-both-databases.md) | Change 17 – backup and restore of both databases together | Operations | Change 17 – PostgreSQL only, secured | Accepted |
+| [D-210](D-210-change-18-the-company-file-as-it-is.md) | Change 18 – the company's employee file, imported as it is | Data | Change 18 – the company's file as it is | Accepted |
+| [D-211](D-211-change-18-roles-never-from-a-file.md) | Change 18 – roles never come from a file | Security | Change 18 – the company's file as it is | Accepted |
+| [D-212](D-212-change-18-leavers-from-a-file.md) | Change 18 – leavers from a file, and people missing from it | Data | Change 18 – the company's file as it is | Accepted |
+| [D-213](D-213-change-18-hours-after-the-last-working-day.md) | Change 18 – hours after the last working day count nowhere | Timesheets | Change 18 – the company's file as it is | Accepted |
+| [D-214](D-214-change-18-tasks-wait-for-the-start-up.md) | Change 18 – tasks wait for the start-up | Operations | Change 18 – the company's file as it is | Accepted |

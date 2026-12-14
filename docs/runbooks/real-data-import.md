@@ -31,8 +31,9 @@ safe: it updates and never adds twice.
 
 ## Mapping your export to the columns
 
-Download the template of each file on its page (Excel or CSV, with made-up rows), or take them from
-`data/import-templates/`. Then bring your export into that shape:
+The **employees** file may stay as your company exports it: you match its columns on the page
+(step 2). For the other files, download the template of each on its page (Excel or CSV, with
+made-up rows), or take them from `data/import-templates/`, and bring your export into that shape:
 
 - **The first line holds the column names.** The order doesn't matter, nor do capitals, spaces and
   hyphens: "Employee Code", "employee-code" and `employee_code` are the same.
@@ -40,8 +41,9 @@ Download the template of each file on its page (Excel or CSV, with made-up rows)
 - **A missing optional column changes nothing** for what already exists; new entries get the usual
   start value. The preview lists those, too. **An empty cell** empties the value, unless the
   table says otherwise.
-- **Dates** are written like `2026-01-31`. Real date cells in Excel are fine. `01/02/2026` is
-  refused, because it can mean two different days.
+- **Dates** are written like `2026-01-31`; real date cells in Excel are fine. In the teams,
+  projects and pay files `01/02/2026` is refused, because it can mean two different days; the
+  employees file accepts it and asks which (below).
 - **true / false** can also be yes / no or 1 / 0.
 - **CSV** must be saved as *CSV UTF-8*; `,` and `;` both work. **Excel** must be `.xlsx`; only the
   first sheet is read. In Excel, format IDs as *Text* before typing, or `0042` becomes `42`.
@@ -62,8 +64,39 @@ added from there.
 
 ### 2. Employees
 
-Someone is found by `employee_code`. Nobody is ever deleted: leavers have `status` INACTIVE and an
-`end_date`.
+**Your company's own file works as it is** ([D-210](../decisions/D-210-change-18-the-company-file-as-it-is.md)). After the upload the page shows every column of
+your file with its first values; choose for each which field it holds, or *Ignore*:
+
+| Field | Needed | From a column such as |
+|---|---|---|
+| Full name — or First name and Last name | **required** | "Name" ("Ada Example", "Example, Ada") |
+| User ID (employee code) | **required** | "User ID", "Employee ID" |
+| Email | **required** | "E-mail" |
+| Start date (working from) | **required** | "Working from", "Start date" |
+| Manager's user ID, Team, Department, Job title, End date, Status, Work location, Weekly hours | optional | "Reports to", "Dept", "Title", "Leaving date", "Employment status", "Office" |
+
+- The page proposes a choice from the usual names and from **your last import**: the matching
+  is saved when you confirm and offered next time; change it whenever a column moves.
+- A **full name** is split: "Last, First" by the comma; otherwise the last word is the last name,
+  with "van", "de", "von", "da", "del" … before it and "Jr.", "III" … after it. Check the split in
+  the preview (*How the full names were split*). One word alone is refused.
+- **Dates** may be Excel dates or written like 2026-04-03, 3/4/2026, 3.4.2026, 3 Apr 2026 or
+  April 3, 2026. When the file never shows whether the day or the month comes first (all like
+  03/04/2026) the page **asks** you once, and remembers.
+- **Roles are never taken from a file** ([D-211](../decisions/D-211-change-18-roles-never-from-a-file.md)): columns like "is admin" or "payroll" are ignored and
+  named. HR admin and payroll are set on each person's page in Admin → Employees.
+- **Leavers** ([D-212](../decisions/D-212-change-18-leavers-from-a-file.md)): an end date that has passed ends employment now (inactive, logged out), with
+  the checks of Admin → Deactivate; a future one keeps the person active until then ("leaving
+  later" in the preview). A status column may say active (employed, current) or inactive
+  (terminated, left, leaver, resigned, retired, former). Someone **in the app but not in the file**
+  is listed in the preview and left alone: decide in Admin → Employees.
+- Hours someone entered **after their last working day** are kept but stop counting; the preview
+  lists whose ([D-213](../decisions/D-213-change-18-hours-after-the-last-working-day.md)).
+- A made-up example with other column names is on the page (*An example with other column
+  names*: Excel, CSV) and in `data/import-examples/`.
+
+Someone is found by the user ID. Nobody is ever deleted. The template on the page and the
+terminal (`import_employees`) use these names:
 
 <!-- columns: employees -->
 | Column | Needed | Meaning |
@@ -72,22 +105,20 @@ Someone is found by `employee_code`. Nobody is ever deleted: leavers have `statu
 | `email` | **required** | The company address (it must end in `COMPANY_EMAIL_DOMAIN`); unique. They log in with it and get their invitation there. |
 | `first_name` | **required** | |
 | `last_name` | **required** | |
-| `job_title` | **required** | |
+| `hire_date` | **required** | The first working day. Weeks before it aren't expected, and pay can't start before it. |
+| `job_title` | optional | Empty for someone new: none yet. |
 | `team` | optional | The team's name, spelled the same everywhere; empty = no team. |
 | `department` | optional | The team's department. Needed only for a team the app doesn't have yet. |
 | `manager_code` | optional | The manager's `employee_code`, in this file (before or after) or in the app; empty = no manager: HR then approves their time. |
 | `location` | optional | |
-| `hire_date` | optional | Weeks before it aren't expected, and pay can't start before it. |
-| `end_date` | optional | The last working day; empty = none. |
+| `end_date` | optional | The last working day. Passed: employment ends now; future: active until then; empty = none. |
 | `expected_weekly_hours` | optional | 0.25 to 80 in quarter hours, e.g. 37.5; empty = 40 for someone new, unchanged for someone who exists. |
-| `status` | optional | ACTIVE or INACTIVE; empty = ACTIVE. |
-| `is_admin` | optional | true for an HR admin, who sees and changes everything, **pay included**. |
-| `is_payroll` | optional | true for payroll staff. |
+| `status` | optional | Active (employed, current) or inactive (terminated, left, leaver, resigned, retired, former); empty = active. |
 <!-- end -->
 
 The app refuses: an unknown manager, a manager who is inactive, a loop (A manages B manages A), an ID
-or address twice, an address of another domain, and a file that would leave no active HR admin or
-take your own admin right away.
+or address twice, an address of another domain, a start date after the person's first hours, and
+a file that would leave no active HR admin or end your own employment.
 
 ### 3. Projects
 
@@ -127,12 +158,12 @@ One line per change: for a raise, add a second line for the same person with a l
 
 ## Step 0: the first HR admin
 
-The import pages need an admin, and an empty app has none. Once, from the Terminal, with a file of
-one line:
+The import pages need an HR admin, and an empty app has none. Once, from the terminal, with a file
+of one line (no role in it: a file never sets one, [D-211](../decisions/D-211-change-18-roles-never-from-a-file.md)):
 
 ```
-employee_code,email,first_name,last_name,job_title,is_admin
-E-0001,first.admin@yourcompany.com,First,Admin,HR Manager,true
+employee_code,email,first_name,last_name,hire_date
+E-0001,first.admin@yourcompany.com,First,Admin,2026-01-05
 ```
 ```bash
 uv run python manage.py import_employees first-admin.csv
@@ -144,7 +175,9 @@ docker compose cp first-admin.csv web:/tmp/first-admin.csv
 docker compose exec web python manage.py import_employees /tmp/first-admin.csv
 docker compose exec web python manage.py createsuperuser
 ```
-Then log in with that address. Leave this person in the employees file, with `is_admin` true.
+While the app has no active HR admin, `createsuperuser` makes this person the first one (audited).
+Then log in with that address and give the other HR people their role on their page in
+Admin → Employees (for now every HR team member gets the HR admin role, so they can upload).
 
 ## Step 5: check the result
 
@@ -157,7 +190,8 @@ Before you invite anyone:
 3. **Managers.** Admin → Employees, filter by manager, for three managers you know: are these their
    people?
 4. **Who may see what.** Admin → Employees, filter **Is admin** and **Is payroll**: exactly the people
-   you expect? This is the most important check.
+   you expect? No file sets these: you gave each role on the person's page. This is the most
+   important check.
 5. **People without a manager** are approved by HR. In the manager filter choose "-": only the head
    of the company should be left.
 6. **Pay.** Open two people's Pay page and compare. Reports → Project budget lists anyone with

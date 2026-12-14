@@ -1,6 +1,11 @@
 from django.contrib.auth.base_user import BaseUserManager
+from django.db import transaction
 
-from apps.directory.services.accounts import account_fields_for, check_superuser_candidate
+from apps.directory.services.accounts import (
+    account_fields_for,
+    check_superuser_candidate,
+    make_first_admin,
+)
 
 
 class UserManager(BaseUserManager):
@@ -27,4 +32,6 @@ class UserManager(BaseUserManager):
         if employee is None:
             raise ValueError("An account must be linked to an employee.")
         check_superuser_candidate(employee)
-        return self.create_user(email, password, employee=employee, **extra_fields)
+        with transaction.atomic():  # the first admin's role and account together (D-211)
+            make_first_admin(employee)
+            return self.create_user(email, password, employee=employee, **extra_fields)

@@ -145,8 +145,7 @@ class PayAdminMixin:
         response["Content-Disposition"] = f'attachment; filename="pay-{stamp}.csv"'
         return response
 
-    def pay_import_view(self, request):
-        ensure(can_manage_pay(request.user.employee))
+    def pay_import_view(self, request):  # who may: permissions.can_import (D-211)
 
         def page(template, title, **context):
             return self.page(request, template, title, **context)  # EmployeeAdmin's

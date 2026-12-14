@@ -8,6 +8,7 @@ is logged, and `manage.py sync_payroll` repairs it.
 
 import logging
 from dataclasses import dataclass, field
+from datetime import timedelta
 from functools import partial
 
 from django.conf import settings
@@ -21,7 +22,11 @@ from apps.payroll.services.adjustments import settle
 from apps.payroll.services.hours import split_hours
 from apps.payroll.services.locks import one_writer
 from apps.timesheets.models import PeriodApproval, Timesheet
-from apps.timesheets.services.calendar import expected_minutes_for, pay_period_for
+from apps.timesheets.services.calendar import (
+    after_last_day,
+    expected_minutes_for,
+    pay_period_for,
+)
 
 logger = logging.getLogger(__name__)
 REPAIR_HINT = "run `uv run python manage.py sync_payroll` to repair"
@@ -44,7 +49,8 @@ def snapshot(approval, sheet):
     """The frozen fields of one week's record (D-15, D-71)."""
     employee = sheet.employee
     expected = expected_minutes_for(employee, sheet.week_start)
-    split = split_hours(list(sheet.entries.all()), expected)
+    counted = [e for e in sheet.entries.all() if not after_last_day(employee, e.work_date)]
+    split = split_hours(counted, expected)  # never the hours after the last working day (D-213)
     approver = approval.approver
     return {
         "employee_code": employee.employee_code,
@@ -72,13 +78,17 @@ def next_version(employee_code, week_start):
     return (found.aggregate(top=Max("version"))["top"] or 0) + 1
 
 
-def publish_period(approval, *, actor=None, system_actor="", at):
+def publish_period(approval, *, actor=None, system_actor="", at, recheck_from=None):
     """One record per approved week of an APPROVED period. Idempotent (T-35, D-66).
 
-    A week already published for this decision (same approved_at) is skipped. A live record
-    from an older decision is superseded and the next version written. If an earlier version of
-    the week was already exported, the new one is SETTLED and its difference becomes an
-    adjustment for the next pay run, in the same payroll transaction (D-118–D-121).
+    A week already published for this decision (same approved_at) is skipped — unless it holds
+    days after `recheck_from` (the earlier of an old and a new last working day, D-213) and its
+    hours differ now. A live record from an older decision, or such a week, is superseded and
+    the next version written. Nothing else is re-priced: a later change of someone's weekly
+    hours never touches published weeks.
+    If an earlier version of the week was already exported, the new one is SETTLED and its
+    difference becomes an adjustment for the next pay run, in the same payroll transaction
+    (D-118–D-121).
     """
     approval = PeriodApproval.objects.select_related("employee__team", "approver").get(
         pk=approval.pk
@@ -100,18 +110,47 @@ def publish_period(approval, *, actor=None, system_actor="", at):
         one_writer()
         for sheet in sheets:
             live = live_records(code, sheet.week_start).first()
+            data = snapshot(approval, sheet)
             if live and live.approved_at == approval.decided_at:
-                continue  # already published for this decision
+                last = sheet.week_start + timedelta(days=6)
+                if recheck_from is None or last <= recheck_from or _same_hours(live, data):
+                    continue  # already published for this decision
             if live:
                 result.superseded.append(_supersede(live, at))
             version = next_version(code, sheet.week_start)
-            record = PayrollWeek.objects.create(**snapshot(approval, sheet), version=version)
+            record = PayrollWeek.objects.create(**data, version=version)
             result.created.append(record)
             settled = settle(record, at=at)
             if settled and settled.adjustment:
                 result.adjustments.append(settled.adjustment)
     audit_result(result, actor=actor, system_actor=system_actor, at=at)
     return result
+
+
+HOURS = (
+    "regular_minutes", "overtime_minutes", "pto_minutes", "sick_minutes", "holiday_minutes",
+    "total_minutes", "expected_weekly_minutes",
+)  # fmt: skip
+
+
+def _same_hours(record, data):
+    return all(getattr(record, name) == data[name] for name in HOURS)
+
+
+def republish_person(employee, since, *, actor=None, system_actor="", at):
+    """Publish again every APPROVED period of `employee` that ends on or after `since`: what
+    changes when their last working day moves (D-213). Only weeks whose hours differ get a new
+    version; one already exported gets the usual adjustment in the next open register, never an
+    edit of an old one (D-118–D-121)."""
+    approvals = PeriodApproval.objects.filter(
+        employee=employee,
+        status=PeriodApproval.Status.APPROVED,
+        period_start__gte=since - timedelta(days=13),
+    ).order_by("period_start")
+    return [
+        publish_period(approval, actor=actor, system_actor=system_actor, at=at, recheck_from=since)
+        for approval in approvals
+    ]
 
 
 def supersede_week(employee_code, week_start, *, actor=None, system_actor="", at):
@@ -215,6 +254,19 @@ def supersede_after_commit(timesheet, *, actor, at):
         using="default",
         robust=True,
     )
+
+
+def republish_after_commit(employee, since, *, actor=None, system_actor="", at):
+    """The person's last working day moved (D-213): their approved periods are published again
+    once the main database has committed."""
+    transaction.on_commit(
+        partial(
+            _run_safely, "republish", republish_person, employee, since,
+            actor=actor, system_actor=system_actor, at=at,
+        ),
+        using="default",
+        robust=True,
+    )  # fmt: skip
 
 
 def _run_safely(what, func, *args, **kwargs):

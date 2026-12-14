@@ -21,9 +21,14 @@ from apps.directory.models import Employee, User
 from apps.directory.services import lockout
 from apps.directory.services.importer import employee_snapshot
 from apps.directory.services.permissions import manager_map
-from apps.directory.services.rules import creates_loop, domain_error, in_company_domain
+from apps.directory.services.rules import (
+    creates_loop,
+    domain_error,
+    ending_problems,
+    hire_date_problem,
+    in_company_domain,
+)
 from apps.payroll.services.export import safe_cell
-from apps.timesheets.models import TimeEntry
 
 ACTIVE = Employee.Status.ACTIVE
 INACTIVE = Employee.Status.INACTIVE
@@ -40,14 +45,6 @@ def other_active_admins(*excluded):
         .exclude(pk__in=[e.pk for e in excluded if e.pk])
         .exists()
     )
-
-
-def entry_dates(employee):
-    """(first, last) saved work date of the employee's entries, or (None, None)."""
-    dates = TimeEntry.objects.filter(timesheet__employee=employee).values_list(
-        "work_date", flat=True
-    )
-    return dates.order_by("work_date").first(), dates.order_by("-work_date").first()
 
 
 # --- employees ----------------------------------------------------------------------------
@@ -91,9 +88,8 @@ def check_employee(actor, employee):
             refuse("is_admin", "At least one active admin must remain.")
 
     if employee.hire_date and (before is None or employee.hire_date != before.hire_date):
-        first, _ = entry_dates(employee) if employee.pk else (None, None)
-        if first and employee.hire_date > first:
-            refuse("hire_date", f"This employee has time entries from {first:%b %-d, %Y}.")
+        if problem := hire_date_problem(employee, employee.hire_date):
+            refuse("hire_date", problem)
         if employee.end_date and employee.hire_date > employee.end_date:
             refuse("hire_date", "The hire date is after the end date.")
     return errors
@@ -141,23 +137,10 @@ def deactivate(actor, employees, end_date):
         problems.append("The end date cannot be in the future.")
     for employee in employees:
         name = f"{employee.first_name} {employee.last_name}"
-        if employee.pk == actor.pk:
-            problems.append("You cannot deactivate yourself.")
-            continue
         if employee.status != ACTIVE:
             problems.append(f"{name} is already inactive.")
             continue
-        reports = employee.reports.filter(status=ACTIVE).exclude(pk__in=selected)
-        if reports.exists():
-            problems.append(
-                f"{name} still manages {reports.count()} active people; "
-                "reassign their reports first."
-            )
-        if employee.hire_date and end_date < employee.hire_date:
-            problems.append(f"{name}: the end date is before their hire date.")
-        _, last = entry_dates(employee)
-        if last and end_date < last:
-            problems.append(f"{name} has time entries up to {last:%b %-d, %Y}; pick a later date.")
+        problems.extend(ending_problems(actor, employee, end_date, ending=selected))
     admins = [e for e in employees if e.is_admin and e.status == ACTIVE]
     if admins and not other_active_admins(*admins):
         problems.append("At least one active admin must remain.")
@@ -184,9 +167,13 @@ def reactivate(actor, employees):
 
 
 def _set_status(actor, employee, status, end_date):
+    from apps.timesheets.services import last_day
+
     before = {"status": employee.status, "end_date": employee.end_date}
     employee.status, employee.end_date = status, end_date
     employee.save()  # the User follows (D-13): an inactive account's session ends
+    # Hours after the new last working day stop counting, or count again (D-213).
+    last_day.moved(employee, before["end_date"], end_date, actor=actor, at=timezone.now())
     record(
         AuditLog.Action.UPDATE,
         "Employee",

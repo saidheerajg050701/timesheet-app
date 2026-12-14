@@ -1,7 +1,8 @@
 """createsuperuser that starts from the employee directory (D-02, D-23).
 
-Asks for an employee_code; the employee must exist, be ACTIVE, be a directory admin
-(is_admin) and have no account yet. Email and flags come from the directory record.
+Asks for an employee_code; the employee must exist, be ACTIVE, be an HR admin (is_admin) and
+have no account yet — or, while the app has no active admin at all, becomes the first one
+(audited, Change 18, D-211): files never set a role. Email and flags come from the directory.
 Non-interactive: --noinput --employee-code EMP-0007 with the password in
 DJANGO_SUPERUSER_PASSWORD (as in Django's own command).
 """

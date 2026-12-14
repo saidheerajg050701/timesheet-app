@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.3 | [Change 17 – PostgreSQL only, secured as in a company](#53--change-17--postgresql-only-secured-as-in-a-company) | commit pending | 2026-12-14 |
+| 5.4 | [Change 18 – The company's employee file as it is](#54--change-18--the-companys-employee-file-as-it-is) | commit pending | 2026-12-14 |
+| 5.3 | [Change 17 – PostgreSQL only, secured as in a company](#53--change-17--postgresql-only-secured-as-in-a-company) | `561facf` | 2026-12-14 |
 | 5.2 | [Change 16 – Ready for real data, Part C: imports and guards](#52--change-16--ready-for-real-data-part-c-imports-and-guards) | `5274f9e` | 2026-12-10 |
 | 5.1 | [Change 16 – Ready for real data, Part B: who viewed pay](#51--change-16--ready-for-real-data-part-b-who-viewed-pay) | `388d9ef` | 2026-12-10 |
 | 5.0 | [Change 16 – Ready for real data, Part A: login safety](#50--change-16--ready-for-real-data-part-a-login-safety) | `50cbb00` | 2026-12-10 |
@@ -40,6 +41,31 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.4 – Change 18 – The company's employee file as it is
+
+HR uploads the company's own employee file without editing it ([D-210](docs/decisions/D-210-change-18-the-company-file-as-it-is.md) – [D-214](docs/decisions/D-214-change-18-tasks-wait-for-the-start-up.md), T-430 … T-444).
+- **Column matching:** after the upload HR says which column holds what (full name or first + last
+  name, user ID, email, start date, and optional manager, team, department, job title, end date,
+  status, location, weekly hours); proposed from the usual names and the last import, saved with
+  the import (audited) and editable. Full names are split; Excel and the usual date formats are
+  read, and the page asks once when a date like 03/04/2026 could mean two days. Start date is now
+  required, job title optional. A made-up example with other column names, as CSV and Excel.
+- **Roles never from a file:** HR admin and payroll are set only on the employee's page; the first
+  HR admin by `createsuperuser` while the app has none. Who may import is one rule,
+  `permissions.can_import`, ready for a finer HR role later.
+- **Leavers:** a passed end date or a leaver status ends employment with Admin → Deactivate's
+  checks; a future end date keeps the person active until then; people in the app but not in the
+  file are listed, never changed.
+- **Hours after the last working day** are kept, marked, read-only and count nowhere — totals,
+  approvals, payroll, reports, analytics; listed for HR (Admin → Employees → Hours after last
+  working day) and audited; if they were approved or paid, payroll gets an adjustment in the next
+  register, never an edit of an old one; they count again if the end date moves. Deactivate now
+  accepts an end date before the last hours.
+- **Small fix:** `tasks.py demo` and the reminder tasks wait while the web container is still
+  starting, or say so in one line, instead of a traceback.
+- **Migration:** `directory 0007` (the saved column matching; job title may be empty).
+- **Tests:** 528 (474 + 54 browser, none skipped), coverage 98.80 %; T-430 … T-444.
 
 ## 5.3 – Change 17 – PostgreSQL only, secured as in a company
 

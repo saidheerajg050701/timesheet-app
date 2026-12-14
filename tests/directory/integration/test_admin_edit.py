@@ -241,7 +241,8 @@ def test_deactivate(org, make_week, login_as, django_capture_on_commit_callbacks
 
 
 def test_deactivate_and_reactivate_rules(org, make_week, login_as, fixed_now):
-    """T-138: refusals leave everyone unchanged; reactivate clears the end date (D-90)."""
+    """T-138: refusals leave everyone unchanged; reactivate clears the end date (D-90; since
+    Change 18 hours after the end date don't refuse it, D-213)."""
     make_week(org.dev2, date(2026, 10, 11))  # entries Mon 12 – Fri 16 Oct
     today = date(2026, 10, 21)
 
@@ -254,7 +255,7 @@ def test_deactivate_and_reactivate_rules(org, make_week, login_as, fixed_now):
     assert "still manages 2 active people" in refused(org.hr, [org.manager])
     assert "in the future" in refused(org.hr, [org.dev1], today + timedelta(days=1))
     assert "before their hire date" in refused(org.hr, [org.dev1], date(2023, 1, 2))
-    assert "time entries up to Oct 16, 2026" in refused(org.hr, [org.dev2], date(2026, 10, 14))
+    # Hours after the end date no longer refuse it: they stop counting (D-213, T-438).
     Employee.objects.filter(pk=org.ceo.pk).update(is_admin=False)
     assert "At least one active admin" in refused(org.ceo, [org.hr])
     assert not Employee.objects.exclude(status="ACTIVE").exists()

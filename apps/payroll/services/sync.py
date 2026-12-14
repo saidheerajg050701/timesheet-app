@@ -9,7 +9,12 @@ from apps.audit.services.log import bulk_record, record
 from apps.payroll.models import PayrollWeek
 from apps.payroll.services.adjustments import repair
 from apps.payroll.services.locks import one_writer
-from apps.payroll.services.publish import adjustment_audit, publish_period, supersede_week
+from apps.payroll.services.publish import (
+    adjustment_audit,
+    publish_period,
+    republish_person,
+    supersede_week,
+)
 from apps.payroll.services.register import build_registers
 from apps.timesheets.models import PeriodApproval, Timesheet
 
@@ -39,6 +44,22 @@ class SyncResult:
     registers: int  # registers built for periods exported before registers existed (D-137)
 
 
+def moved_last_days():
+    """[(employee, earliest day)] of everyone whose last working day was ever set or moved with
+    hours behind it: the audit rows of last_day.moved (D-213). Re-checking is idempotent."""
+    from datetime import date
+
+    from apps.directory.models import Employee
+
+    since = {}
+    rows = AuditLog.objects.filter(entity_type="HoursAfterLastDay")
+    for code, before, after in rows.values_list("entity_id", "before", "after"):
+        days = [date.fromisoformat(d) for d in (before["end_date"], after["end_date"]) if d]
+        since[code] = min([*days, since.get(code, max(days))])
+    people = Employee.objects.in_bulk(list(since), field_name="employee_code")
+    return [(people[code], day) for code, day in sorted(since.items()) if code in people]
+
+
 def sync_payroll_report(*, at):
     """The whole repair, idempotent: records, adjustments, then registers (D-125, D-137)."""
     published = superseded = 0
@@ -63,6 +84,11 @@ def sync_payroll_report(*, at):
     } - approved
     for code, week in sorted(stale):
         superseded += len(supersede_week(code, week, system_actor=SYSTEM_ACTOR, at=at).superseded)
+    for employee, since in moved_last_days():  # in case the after-commit step failed (D-213)
+        for result in republish_person(employee, since, system_actor=SYSTEM_ACTOR, at=at):
+            results.append(result)
+            published += len(result.created)
+            superseded += len(result.superseded)
     adjustments = sum(len(r.adjustments) for r in results)
     with transaction.atomic(using="payroll"):
         one_writer()

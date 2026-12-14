@@ -39,7 +39,7 @@ Log in at http://127.0.0.1:8000 as `dev2@yourcompany.com` (employee), `eng.manag
 | see the app's output | `docker compose logs -f web` |
 | the full test suite | `docker compose run --rm tests` |
 | the fast tests only | `docker compose run --rm tests python tasks.py test-fast` |
-| a task that needs no test tools (`check`, `migrate`, `demo`, `reminders-dry-run` …) | `docker compose exec web python tasks.py` lists them |
+| a task that needs no test tools (`check`, `migrate`, `demo`, `reminders-dry-run` …) | `docker compose exec web python tasks.py` lists them. Right after `up`, `demo` and the reminders wait until the web container has prepared the databases ("The app is still starting …"), up to two minutes ([D-214](../decisions/D-214-change-18-tasks-wait-for-the-start-up.md)) |
 | `lint`, `test-fast`, `e2e` | `docker compose run --rm tests python tasks.py <task>` (in `web` they answer with this command: the app image holds no test tools, [D-196](../decisions/D-196-refactor-r4c-first-day-in-docker.md)) |
 | a Django command | `docker compose exec web python manage.py <command>` |
 | after changing code | `docker compose up -d --build` — or keep `docker compose up --watch` running: saved files are copied in and the app reloads |

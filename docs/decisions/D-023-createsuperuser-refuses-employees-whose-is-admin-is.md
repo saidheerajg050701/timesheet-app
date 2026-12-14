@@ -18,3 +18,7 @@ A decision in the **Setup** area, recorded during Version 1 (Phases 1–12). It 
 - **Checked by:** [T-46](../testing.md#t-46)
 - **Cited in code:** [`apps/directory/management/commands/createsuperuser.py`](../../apps/directory/management/commands/createsuperuser.py), [`apps/directory/services/accounts.py`](../../apps/directory/services/accounts.py), [`tests/directory/unit/test_accounts.py`](../../tests/directory/unit/test_accounts.py)
 - **Related decisions:** [D-13](D-013-keep-user-is-staff-and-is-superuser.md)
+
+## Changed by Change 18
+
+[D-211](D-211-change-18-roles-never-from-a-file.md): while the app has no active admin, createsuperuser makes the first one (audited).

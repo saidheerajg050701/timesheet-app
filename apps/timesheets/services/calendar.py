@@ -95,6 +95,12 @@ def effective_status(timesheet, now: datetime) -> str:
     return status
 
 
+def after_last_day(employee, day: date) -> bool:
+    """A day after the employee's end date: hours there are kept but never count (D-213). The
+    one rule; TimeEntry.objects.counted() is the same in the database."""
+    return bool(employee.end_date and day > employee.end_date)
+
+
 def employed_on(employee, day: date) -> bool:
     """Within hire_date…end_date (either may be empty) (D-19)."""
     if employee.hire_date and day < employee.hire_date:
@@ -134,6 +140,7 @@ class WeekState:
     is_missed: bool
     expected_minutes: int
     timesheet: Timesheet | None
+    employed: bool = True  # employed on at least one day of the week (D-19, D-213)
 
 
 def week_state(employee, week_start: date, timesheet, now: datetime) -> WeekState:
@@ -155,6 +162,7 @@ def week_state(employee, week_start: date, timesheet, now: datetime) -> WeekStat
     weekdays = active_weekdays(employee, week_start)
     return WeekState(
         week_start=week_start,
+        employed=employed_any_day,
         status=status,
         deadline=deadline,
         editable=editable,

@@ -352,9 +352,8 @@ def load_many(employees, starts):
         projects = Project.objects.in_bulk()
         tasks = {None: None}
         entries = (
-            TimeEntry.objects.filter(
-                timesheet__employee_id__in=ids, timesheet__week_start__in=starts
-            )
+            TimeEntry.objects.counted()  # never hours after the last working day (D-213)
+            .filter(timesheet__employee_id__in=ids, timesheet__week_start__in=starts)
             .order_by("pk")
             .values_list("timesheet_id", "project_id", *TASK_FIELDS, *EntryFacts.FIELDS)
         )

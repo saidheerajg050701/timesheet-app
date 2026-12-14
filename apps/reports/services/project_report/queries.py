@@ -33,9 +33,8 @@ def project_report(viewer, params, now, *, everyone=None):
     projects = Project.objects.in_bulk()
     tasks = Task.objects.in_bulk()
     entries = (
-        TimeEntry.objects.filter(
-            timesheet__employee_id__in=ids, work_date__range=(filters.start, filters.end)
-        )
+        TimeEntry.objects.counted()  # never hours after the last working day (D-213)
+        .filter(timesheet__employee_id__in=ids, work_date__range=(filters.start, filters.end))
         .exclude(category=TimeEntry.Category.BREAK)
         .order_by(  # the Detail: by date, then person, then time
             "work_date",

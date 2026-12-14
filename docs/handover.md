@@ -33,7 +33,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-209).
+[decisions](decisions/README.md) (D-01 … D-214).
 
 ## Start it
 
@@ -62,7 +62,7 @@ tasks.py test`), which starts the Docker database first. Either runs, in order: 
 forgotten migration", Django's system check, the unit and integration tests with coverage, and
 the browser tests (Playwright, Chromium).
 
-- **513 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
+- **528 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
   ([D-206](decisions/D-206-change-17-postgresql-only.md)). The unit and integration tests run with the app login's rights
   ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)); one rehearses a full backup and restore.
 - **GitHub Actions** runs the same script on every push and pull request,
@@ -70,7 +70,7 @@ the browser tests (Playwright, Chromium).
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-429).
+  catalogue of every rule's test (T-01 … T-444).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -252,7 +252,12 @@ DONE" above.
     `DEMO_ALLOWED` on there.
 
 **Loading the company's own data** is prepared: [real data import](runbooks/real-data-import.md) says which files,
-which columns, in which order, and how to check the result (D-203).
+which columns, in which order, and how to check the result (D-203). The **employees file can be
+the company's own export, unedited**: HR matches its columns once, the app remembers them (D-210).
+No file ever sets the HR admin or payroll role: those are given in the app (D-211); the first HR
+admin is made by `createsuperuser`. Leavers come from an end date or status column; people
+missing from the file are only listed (D-212). Hours entered after someone's last working day are
+kept but count nowhere, and payroll is corrected the usual way (D-213).
 
 ## Keeping it healthy
 

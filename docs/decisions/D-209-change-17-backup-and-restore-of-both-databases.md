@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Operations
-- **From:** Change 17 – PostgreSQL only, secured as in a company (commit pending)
+- **From:** Change 17 – PostgreSQL only, secured as in a company (`561facf`)
 - **Recorded:** 2026-12-14
 
 ## Context

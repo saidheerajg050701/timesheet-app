@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-209, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-214, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -151,9 +151,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-430 and get a row in the
+  tests in the same change. New catalogued tests continue at T-445 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-210 …) as a new file
+- Decisions: a new decision takes the next number (D-215 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -244,6 +244,23 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   apps/compensation/services/pay_import. A new column goes into that service's REQUIRED or
   OPTIONAL, its template in data/import-templates/ and the runbook's table in the same change
   (T-415). Imports never email and never make accounts. Only made-up files in the repository.
+- The company's employee file (Change 18, D-210 – D-212): its columns are matched by HR on the
+  import page (services/column_matching.py, saved in ImportMatching, values read by
+  file_values.py: name split, date formats, the day/month question); every rule about the values
+  stays in importer.import_employees. No file ever sets is_admin or is_payroll (D-211): roles
+  only on the employee's Admin page; the first HR admin only by createsuperuser while no active
+  admin exists. Who may import is permissions.can_import only. A passed end date ends
+  employment with rules.ending_problems (shared with Admin → Deactivate); a future one keeps the
+  person active; people missing from a file are only listed. Only made-up example files, in
+  data/import-examples/.
+- Hours after the last working day (D-213): kept, never counted. The one rule is
+  calendar.after_last_day / TimeEntry.objects.counted(): every new total of hours must use it.
+  A save keeps those hours as saved (validation.keep_after_last_day); an end date that is set or
+  moved goes through timesheets/services/last_day.moved (audit row "HoursAfterLastDay", payroll
+  republished after commit with recheck_from; corrections only as adjustments in the next
+  register, never an edit of an old one).
+- Tasks that need the tables (demo, reminders) call tasks.tables_ready first: migrate on your own
+  computer, wait for the web container in Docker (D-214).
 - Demo guard (D-204): seed_demo starts with demo/guard.check_demo_allowed; a new app with tables
   is added to OUR_APPS there; never read DEMO_ALLOWED from the environment.
 - Database logins (D-205, D-208): each database has an OWNER (migrations, backups) and an APP login

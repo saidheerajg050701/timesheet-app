@@ -32,6 +32,22 @@ class Timesheet(models.Model):  # one per employee per week
         return f"{self.employee.employee_code} week of {self.week_start}"
 
 
+class TimeEntryQuerySet(models.QuerySet):
+    """Hours after a person's last working day stay saved but never count (D-213)."""
+
+    LAST_DAY = "timesheet__employee__end_date"
+
+    def counted(self):
+        """The entries that count: on or before the employee's end date, if they have one."""
+        return self.filter(
+            Q(**{f"{self.LAST_DAY}__isnull": True}) | Q(work_date__lte=F(self.LAST_DAY))
+        )
+
+    def after_last_day(self):
+        """The entries kept but not counted: after the employee's end date (D-213)."""
+        return self.filter(work_date__gt=F(self.LAST_DAY))
+
+
 class TimeEntry(models.Model):
     class Category(models.TextChoices):  # B.1 row 15
         PROJECT = "PROJECT", "Project work"
@@ -64,6 +80,8 @@ class TimeEntry(models.Model):
     end_time = models.TimeField(null=True, blank=True)
     minutes = models.PositiveIntegerField()  # end − start, or leave hours; 15-min steps
     reason = models.CharField(max_length=255, blank=True)  # optional since D-128 (was D-36)
+
+    objects = TimeEntryQuerySet.as_manager()
 
     class Meta:
         constraints = [

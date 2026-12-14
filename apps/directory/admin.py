@@ -19,11 +19,13 @@ from apps.audit.services.pay_views import What, record_view
 from apps.compensation.admin import PayAdminMixin
 from apps.compensation.models import PayRecord
 from apps.directory.admin_base import AuditedAdmin, ViewOnlyAdmin
-from apps.directory.import_pages import KINDS, import_page, template_file
+from apps.directory.import_pages import EXAMPLE, KINDS, import_page, template_file
 from apps.directory.models import Employee, Invitation, Team, User
 from apps.directory.services import data_import, directory_admin, invitations, links, lockout
+from apps.directory.services.permissions import can_import, ensure
 from apps.directory.services.signup import check_eligibility
 from apps.projects.models import Project
+from apps.timesheets.services import last_day
 
 
 @admin.register(Team)
@@ -152,6 +154,11 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
                 name="directory_employee_import_template",
             ),
             path("export/", view(self.export_view), name="directory_employee_export"),
+            path(
+                "after-last-day/",
+                view(self.after_last_day_view),
+                name="directory_employee_after_last_day",
+            ),
             path(
                 "<int:pk>/reset-password/",
                 view(self.reset_password_view),
@@ -301,6 +308,7 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
             extra = {
                 "no_account": check_eligibility(employee).ok,
                 "wrong_passwords": lockout.has_failures(employee.email, now=timezone.now()),
+                "after_last_day": last_day.after_last_day([employee]),  # D-213
             }
         response = super().change_view(
             request, object_id, form_url, {**extra, **(extra_context or {})}
@@ -308,6 +316,17 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
         if employee is not None and response.status_code == 200:  # it shows the current pay (D-202)
             record_view(request.user.employee, What.EMPLOYEE, employee=employee)
         return response
+
+    # --- hours after the last working day (D-213) -----------------------------------------
+
+    def after_last_day_view(self, request):
+        """Everyone with hours after their last working day: kept, counted nowhere."""
+        return self.page(
+            request,
+            "after_last_day.html",
+            "Hours after last working day",
+            people=last_day.after_last_day(),
+        )
 
     # --- password reset (D-91) ------------------------------------------------------------
 
@@ -371,6 +390,7 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
         return import_page(request, key, page)
 
     def import_template_view(self, request, key, extension):
+        ensure(key == EXAMPLE or can_import(request.user.employee, key))
         return template_file(key, extension)
 
     def export_view(self, request):

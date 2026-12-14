@@ -619,6 +619,10 @@ a:focus-visible, summary:focus-visible { border-radius: 4px; }
   color: var(--ts-tone-neutral-fg);
 }
 .kind-leave .grid-tag { background: var(--ts-tone-info-bg); color: var(--ts-tone-info-fg); }
+/* Days after the last working day (D-213): kept, read-only, counted nowhere. */
+.grid-after-mark { display: block; background: var(--ts-tone-warning-bg); color: var(--ts-tone-warning-fg); text-transform: none; letter-spacing: 0; }
+.week-grid .is-after-last-day { background: var(--ts-surface-sunken); }
+.week-grid .is-after-last-day .cell-hours { color: var(--ts-text-muted); text-decoration: line-through; }
 .kind-break .grid-label-text, .kind-break .cell-hours, .kind-break .grid-row-total { color: var(--ts-text-muted); }
 .grid-cell { padding: 4px !important; min-width: 78px; }
 .cell-button {

@@ -4,6 +4,7 @@ from io import StringIO
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.directory.models import Employee, Team, User
@@ -28,7 +29,8 @@ def run_import(path):
 
 @pytest.mark.django_db
 def test_import_creates_people_teams_and_manager_links(tmp_path):
-    """T-53: import creates employees, teams, flags, status, end_date and manager links."""
+    """T-53: import creates employees, teams, status, end_date and manager links; role columns
+    in the file are ignored — roles are set only in the app (D-211)."""
     path = write_csv(
         tmp_path,
         [
@@ -49,8 +51,8 @@ def test_import_creates_people_teams_and_manager_links(tmp_path):
     assert dev.manager == boss and gone.manager == boss and boss.manager is None
     assert dev.email == "dev.one@yourcompany.com"
     assert dev.team.name == "Platform" and dev.team.department == "Technology"
-    assert boss.is_admin and not boss.is_payroll
-    assert gone.is_payroll and gone.status == Employee.Status.INACTIVE
+    assert not boss.is_admin and not gone.is_payroll  # the file said true: never from a file
+    assert gone.status == Employee.Status.INACTIVE
     assert gone.end_date == date(2026, 6, 30) and gone.hire_date == date(2021, 5, 3)
     assert Team.objects.count() == 3
     created = AuditLog.objects.filter(action=AuditLog.Action.CREATE, entity_type="Employee")
@@ -61,7 +63,8 @@ def test_import_creates_people_teams_and_manager_links(tmp_path):
 
 @pytest.mark.django_db
 def test_reimport_updates_in_place_and_syncs_account(tmp_path):
-    """T-54: re-importing the same codes updates in place, syncs the User and audits changes."""
+    """T-54: re-importing the same codes updates in place, syncs the User and audits changes; a
+    status "left" without an end date ends employment today (D-212)."""
     first = write_csv(
         tmp_path,
         [
@@ -94,16 +97,16 @@ def test_reimport_updates_in_place_and_syncs_account(tmp_path):
     dev.refresh_from_db()
     user.refresh_from_db()
     assert dev.job_title == "Senior Engineer" and dev.manager is None
-    assert dev.end_date == date(2030, 1, 1)  # no end_date column: left untouched
+    assert dev.end_date == timezone.localdate()  # left, and the saved date was still to come
     assert user.email == "new.dev@yourcompany.com"  # D-20
-    assert user.is_staff and user.is_superuser and not user.is_active  # D-13
+    assert not user.is_staff and not user.is_active  # D-13; is_admin "true" in the file: ignored
     update = AuditLog.objects.get(action=AuditLog.Action.UPDATE, entity_id="E-2")
     assert update.before == {
         "email": "dev@yourcompany.com",
         "job_title": "Engineer",
         "manager_code": "E-1",
         "status": "ACTIVE",
-        "is_admin": False,
+        "end_date": "2030-01-01",
     }
     assert update.after["email"] == "new.dev@yourcompany.com"
     assert not AuditLog.objects.filter(action=AuditLog.Action.UPDATE, entity_id="E-1").exists()
@@ -120,7 +123,7 @@ def test_invalid_csv_imports_nothing_and_lists_every_error(tmp_path):
             "E-2,dev@yourcompany.com,Dev,One,Engineer,Platform,Technology,E-9,Frisco,"
             "2024-02-01,false,false,ACTIVE",
             "E-3,qa@yourcompany.com,Q,A,QA,Platform,Technology,E-1,Frisco,"
-            "01/02/2024,maybe,false,RETIRED",
+            "01/02/2024,maybe,false,ON HOLD",
             "E-1,BOSS@yourcompany.com,Copy,Boss,CEO,Leadership,Executive,,Dallas,"
             "2019-01-07,true,false,ACTIVE",
             "E-5,not-an-email,X,Y,Z,Platform,Technology,E-5,Frisco,2024-02-01,false,false,ACTIVE",
@@ -132,8 +135,7 @@ def test_invalid_csv_imports_nothing_and_lists_every_error(tmp_path):
     errors = err.getvalue()
     for expected in (
         "Line 4: hire_date must be a date",
-        "Line 4: is_admin must be true or false",
-        "Line 4: status must be ACTIVE or INACTIVE",
+        "Line 4: status must be active or inactive",
         "Line 6: 'not-an-email' is not a valid email address.",
         "Line 6: an employee cannot be their own manager.",
     ):
@@ -166,7 +168,7 @@ def test_invalid_csv_imports_nothing_and_lists_every_error(tmp_path):
         call_command(
             "import_employees", str(missing), stdout=StringIO(), stderr=(err := StringIO())
         )
-    assert "Missing column(s): first_name, last_name" in err.getvalue()
+    assert "Missing column(s): first_name, last_name, hire_date" in err.getvalue()
 
 
 @pytest.mark.django_db
@@ -175,9 +177,9 @@ def test_import_checks_existing_directory(tmp_path, employee):
     path = write_csv(
         tmp_path,
         [
-            f"E-2,new@yourcompany.com,New,Person,Engineer,,,{employee.employee_code},,,"
-            "false,false,ACTIVE",
-            f"E-3,{employee.email},Dup,Email,Engineer,,,,,,false,false,ACTIVE",
+            f"E-2,new@yourcompany.com,New,Person,Engineer,,,{employee.employee_code},,"
+            "2024-02-01,false,false,ACTIVE",
+            f"E-3,{employee.email},Dup,Email,Engineer,,,,,2024-02-01,false,false,ACTIVE",
         ],
     )
     err = StringIO()
@@ -190,8 +192,8 @@ def test_import_checks_existing_directory(tmp_path, employee):
     path = write_csv(
         tmp_path,
         [
-            f"E-2,new@yourcompany.com,New,Person,Engineer,,,{employee.employee_code},,,"
-            "false,false,",
+            f"E-2,new@yourcompany.com,New,Person,Engineer,,,{employee.employee_code},,"
+            "2024-02-01,false,false,",
         ],
     )
     run_import(path)
@@ -208,7 +210,7 @@ def test_import_reports_missing_file(tmp_path):
 @pytest.mark.django_db
 def test_team_department_change_is_audited(tmp_path):
     """Helper check: a team whose department changes is updated and audited."""
-    row = "E-1,a@yourcompany.com,A,B,Analyst,Data,{dept},,,,false,false,ACTIVE"
+    row = "E-1,a@yourcompany.com,A,B,Analyst,Data,{dept},,,2024-02-01,false,false,ACTIVE"
     run_import(write_csv(tmp_path, [row.format(dept="Technology")]))
     run_import(write_csv(tmp_path, [row.format(dept="Analytics")]))
     assert Team.objects.get(name="Data").department == "Analytics"

@@ -30,6 +30,7 @@ playwright-report/
 *.xlsx
 !data/*.csv
 !data/import-templates/*.csv
+!data/import-examples/*.csv
 
 # Docker settings (copied from docker.env.example; private)
 docker.env

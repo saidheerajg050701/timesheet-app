@@ -15,7 +15,7 @@
       <thead>
         <tr>
           <th scope="col" class="grid-label">Project / Category</th>
-          {% for day in grid.days %}<th scope="col" class="grid-day{% if day.weekday >= 5 %} is-weekend{% endif %}{% if forloop.counter0 == today_col %} is-today{% endif %}"><span class="grid-dayname">{{ day|date:"D" }}{% if forloop.counter0 == today_col %}<span class="grid-today-mark">Today</span>{% endif %}</span><span class="grid-date">{{ day|date:"M j, Y" }}</span></th>{% endfor %}
+          {% for day in grid.days %}<th scope="col" class="grid-day{% if day.weekday >= 5 %} is-weekend{% endif %}{% if forloop.counter0 == today_col %} is-today{% endif %}{% if forloop.counter0 in grid.uncounted_days %} is-after-last-day{% endif %}"><span class="grid-dayname">{{ day|date:"D" }}{% if forloop.counter0 == today_col %}<span class="grid-today-mark">Today</span>{% endif %}</span><span class="grid-date">{{ day|date:"M j, Y" }}</span>{% if forloop.counter0 in grid.uncounted_days %}<span class="grid-tag grid-after-mark">After last working day</span>{% endif %}</th>{% endfor %}
           <th scope="col" class="text-end grid-total-head">Total worked hours</th>
         </tr>
       </thead>
@@ -27,7 +27,7 @@
       <tfoot>
         <tr class="grid-footer">
           <th scope="row" class="grid-label">Total worked hours</th>
-          {% for day, minutes, errors in grid.footer %}<td class="text-end grid-day-total{% if day.weekday >= 5 %} is-weekend{% endif %}{% if errors %} has-error{% endif %}" data-role="day-total"{% if errors %} title="{{ errors|join:' ' }}"{% endif %}>{{ minutes|hours2 }}</td>{% endfor %}
+          {% for day, minutes, errors in grid.footer %}<td class="text-end grid-day-total{% if day.weekday >= 5 %} is-weekend{% endif %}{% if errors %} has-error{% endif %}{% if forloop.counter0 in grid.uncounted_days %} is-after-last-day{% endif %}" data-role="day-total"{% if errors %} title="{{ errors|join:' ' }}"{% endif %}>{{ minutes|hours2 }}</td>{% endfor %}
           <td class="text-end grid-week-total" id="{{ grid_id|default:'grid' }}-week-total" data-role="week-total">{{ grid.worked|hours2 }}</td>
         </tr>
       </tfoot>

@@ -4,10 +4,12 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 
+from django.core.exceptions import ValidationError
+
 from apps.projects.models import Project, Task
 from apps.projects.services.tasks import charge_code, task_problem
 from apps.timesheets.models import TimeEntry
-from apps.timesheets.services.calendar import employed_on
+from apps.timesheets.services.calendar import after_last_day, employed_on
 
 STEP_MINUTES = 15  # B.1 row 17
 MAX_DAY_MINUTES = 24 * 60
@@ -46,6 +48,43 @@ def duration(start, end):
     return minutes_of(end) - minutes_of(start)
 
 
+def keep_after_last_day(employee, week_start, entries, saved):
+    """The week as it will be saved (D-213): what was typed for the days that count, and the
+    `saved` entries of every day after the employee's last working day, exactly as they were —
+    whatever was typed there. Those hours are never added, changed or deleted by a save."""
+    if not employee.end_date or employee.end_date >= week_start + timedelta(days=6):
+        return list(entries)
+    typed = [e for e in entries if not after_last_day(employee, e.work_date)]
+    tried = sorted(_facts(e) for e in entries if after_last_day(employee, e.work_date))
+    if tried != sorted(_facts(e) for e in saved if after_last_day(employee, e.work_date)):
+        raise ValidationError(  # e.g. a page opened before the end date was set
+            f"Hours after the last working day ({employee.end_date:%-d %b %Y}) can't be added "
+            "or changed; they are kept as they were. Reload the week."
+        )
+    kept = [
+        EntryData(
+            work_date=e.work_date,
+            category=e.category,
+            project=e.project,
+            minutes=e.minutes,
+            reason=e.reason,
+            start_time=e.start_time,
+            end_time=e.end_time,
+            task=e.task,
+        )
+        for e in saved
+        if after_last_day(employee, e.work_date)
+    ]
+    return typed + kept
+
+
+def _facts(entry):
+    project = entry.project.pk if entry.project else None
+    task = entry.task.pk if entry.task else None
+    times = (entry.start_time, entry.end_time)
+    return (entry.work_date, entry.category, project, task, entry.minutes, times, entry.reason)
+
+
 def validate_entries(employee, week_start, entries):
     """Plain-English problems with `entries` for this employee-week; empty list = valid."""
     errors = []
@@ -57,7 +96,9 @@ def validate_entries(employee, week_start, entries):
         errors.extend(f"{where}: {problem}" for problem in _row_problems(entry))
         if not week_start <= entry.work_date <= week_end:
             errors.append(f"{where}: the date is not in the week of {week_start:%-d %b %Y}.")
-        elif not employed_on(employee, entry.work_date):
+        elif not employed_on(employee, entry.work_date) and not after_last_day(
+            employee, entry.work_date
+        ):  # after the last day: kept as saved, never typed (keep_after_last_day, D-213)
             errors.append(f"{where}: you were not employed on this day.")  # D-19
         day_totals[entry.work_date] += max(entry.minutes, 0)
         if _has_valid_times(entry):

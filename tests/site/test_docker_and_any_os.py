@@ -8,6 +8,7 @@ import re
 import shlex
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -367,3 +368,58 @@ def test_the_tasks_start_postgresql_only_where_no_address_is_set(monkeypatch, tm
     ]  # fmt: skip
     assert ran[2][-2:] == ["restore_databases", "backups/postgres/2026-12-14_103000"]
     assert logins[2] == "owner"
+
+
+def test_tasks_wait_for_the_start_up(monkeypatch, tmp_path, capsys):
+    """T-442: in Docker, demo and the reminder tasks wait while the web container is still
+    preparing the databases (both checked with `migrate --check`, which the app login may run),
+    then go on; after two minutes they stop with one line, "the app is still starting, try
+    again in a moment", never a traceback; on your own computer they start the database and
+    migrate first (D-214)."""
+    tasks = script("tasks.py")
+    ran, checks, slept = [], [], []
+    monkeypatch.setattr(tasks, "run", lambda command, **options: ran.append(command[1:]))
+    monkeypatch.setattr(tasks.time, "sleep", slept.append)
+    answers = iter([1, 0, 1, 0, 0])  # main not ready; main ready, payroll not; both ready
+
+    def check(command, **options):
+        checks.append(command[1:])
+        return SimpleNamespace(returncode=next(answers))
+
+    monkeypatch.setattr(tasks.subprocess, "run", check)
+    monkeypatch.setattr(tasks, "database_address_set", lambda: True)  # in the container
+    assert tasks.main(["demo"]) == 0
+    assert checks[0] == ["manage.py", "migrate", "--check"]
+    assert ["manage.py", "migrate", "--check", "--database=payroll"] in checks
+    assert ran == [["manage.py", "seed_demo"]] and slept == [2, 2]
+    assert "The app is still starting; demo waits until it is ready" in capsys.readouterr().out
+
+    monkeypatch.setattr(
+        tasks.subprocess, "run", lambda command, **options: SimpleNamespace(returncode=1)
+    )
+    ran.clear()
+    with pytest.raises(SystemExit, match="still starting .* try again in a moment"):
+        tasks.main(["reminders-dry-run"])
+    assert ran == []
+
+    monkeypatch.setattr(tasks, "database_address_set", lambda: False)  # your own computer
+    monkeypatch.setattr(tasks, "task_database", lambda extra: ran.append(["database"]))
+    assert tasks.main(["reminders"]) == 0
+    assert ran == [
+        ["database"],
+        ["manage.py", "migrate"],
+        ["manage.py", "migrate", "--database=payroll"],
+        ["manage.py", "send_timesheet_reminders"],
+    ]
+
+    from django.core.management import call_command
+
+    from apps.directory.management.commands import migrate as migrate_command
+
+    as_app = SimpleNamespace(
+        DATABASES={"default": {"USER": settings.DATABASE_APP_USERS["default"]}},
+        DATABASE_APP_USERS=settings.DATABASE_APP_USERS,
+    )
+    monkeypatch.setattr(migrate_command, "settings", as_app)
+    monkeypatch.setattr(migrate_command.DjangoMigrate, "handle", lambda self, *a, **o: "looked")
+    assert call_command("migrate", "--check", verbosity=0) == "looked"  # read-only: allowed

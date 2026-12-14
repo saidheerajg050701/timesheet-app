@@ -8,8 +8,8 @@
     {% if grid.editable %}<input type="hidden" name="grid-row" value="{{ row.key }}">{% endif %}
   </th>
   {% for cell in row.cells %}
-    <td class="grid-cell{% if cell.day.weekday >= 5 %} is-weekend{% endif %}{% if cell.errors %} has-error{% endif %}">
-      <button type="button" class="cell-button" data-grid-action="open" aria-controls="{{ cell.id }}" aria-haspopup="dialog" data-label="{{ cell.label }}" aria-label="{{ cell.aria_label }}"{% if cell.slots|length > 1 %} title="{{ cell.slot_times }}"{% endif %}{% if cell.errors %} aria-invalid="true"{% endif %}>
+    <td class="grid-cell{% if cell.day.weekday >= 5 %} is-weekend{% endif %}{% if cell.errors %} has-error{% endif %}{% if cell.after_last_day %} is-after-last-day{% endif %}"{% if cell.after_last_day %} data-uncounted{% endif %}>
+      <button type="button" class="cell-button" data-grid-action="open" aria-controls="{{ cell.id }}" aria-haspopup="dialog" data-label="{{ cell.label }}" aria-label="{{ cell.aria_label }}{% if cell.after_last_day %}, after the last working day: kept, not counted{% endif %}"{% if cell.slots|length > 1 %} title="{{ cell.slot_times }}"{% endif %}{% if cell.errors %} aria-invalid="true"{% endif %}{% if cell.after_last_day and grid.editable %} disabled{% endif %}>
         <span class="cell-hours" data-role="cell-hours">{{ cell.hours }}</span><span class="cell-meta" data-role="cell-meta" aria-hidden="true">{% if cell.slots|length > 1 %} · {{ cell.slots|length }} slots{% endif %}</span>
       </button>
       <dialog class="cell-dialog" id="{{ cell.id }}" aria-labelledby="{{ cell.id }}-title" data-day="{{ cell.day|date:'Y-m-d' }}">

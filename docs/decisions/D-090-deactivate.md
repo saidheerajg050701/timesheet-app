@@ -18,3 +18,7 @@ A decision in the **Admin** area, recorded during Version 1 (Phases 1–12). It 
 - **Checked by:** [T-137](../testing.md#t-137), [T-138](../testing.md#t-138)
 - **Cited in code:** [`apps/directory/admin.py`](../../apps/directory/admin.py), [`apps/directory/services/directory_admin.py`](../../apps/directory/services/directory_admin.py), [`apps/directory/services/importer.py`](../../apps/directory/services/importer.py), [`apps/directory/services/rules.py`](../../apps/directory/services/rules.py), [`tests/directory/integration/test_admin_edit.py`](../../tests/directory/integration/test_admin_edit.py)
 - **Related decisions:** [D-13](D-013-keep-user-is-staff-and-is-superuser.md), [D-19](D-019-add-employee-end-date-nullable-set-on.md)
+
+## Changed by Change 18
+
+[D-212](D-212-change-18-leavers-from-a-file.md) shares these checks with a file's leavers; [D-213](D-213-change-18-hours-after-the-last-working-day.md): an end date before the last hours is accepted — those hours count nowhere.

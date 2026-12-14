@@ -12,7 +12,8 @@ class Command(DjangoMigrate):
     def handle(self, *args, **options):
         alias = options["database"]
         user = settings.DATABASES[alias].get("USER")
-        if separate_logins(alias) and user == settings.DATABASE_APP_USERS[alias]:
+        looking = options.get("check_unapplied") or options.get("plan")  # read-only (D-214)
+        if separate_logins(alias) and user == settings.DATABASE_APP_USERS[alias] and not looking:
             raise CommandError(
                 "Migrations need the database's owner login, not the app login: run "
                 "`make migrate` (or `python tasks.py migrate`), which uses "

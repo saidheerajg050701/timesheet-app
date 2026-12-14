@@ -24,6 +24,7 @@ from apps.directory.services import uploads
 from apps.directory.services.uploads import LINE, ImportRefused, read_file
 from apps.projects.models import Project, Task
 from tests.factories import ProjectFactory, TeamFactory, default_tasks
+from tests.importing import choose
 
 pytestmark = pytest.mark.django_db
 
@@ -52,8 +53,10 @@ def refused(name, data):
     return problem.value.errors
 
 
-def upload(client, key, data, name="file.csv"):
-    return client.post(KINDS[key].url, {"file": SimpleUploadedFile(name, data)})
+def upload(client, key, data, name="file.csv", matching=None, orders=None):
+    """Upload a file; for the employees file also take the proposed column matching (D-210)."""
+    page = client.post(KINDS[key].url, {"file": SimpleUploadedFile(name, data)})
+    return choose(client, KINDS[key].url, page, matching, orders)
 
 
 def confirm(client, key, page):
@@ -164,7 +167,7 @@ def test_the_templates_fill_an_empty_app(admin_employee, login_as, extension):
     dan = Employee.objects.get(employee_code="EX-112")
     assert dan.manager.employee_code == "EX-110" and dan.expected_weekly_minutes == 1800
     assert dan.team.department == "Production" and dan.hire_date == date(2023, 6, 1)
-    assert Employee.objects.get(employee_code="EX-120").is_payroll
+    assert not Employee.objects.get(employee_code="EX-120").is_payroll  # never from a file
     assert Employee.objects.get(employee_code="EX-090").status == "INACTIVE"
     first, *_, last = Project.objects.order_by("number")
     assert (first.code, first.budget) == ("I-001", Decimal("25000.00"))
@@ -214,14 +217,14 @@ def test_teams_file(org, login_as):
 
 
 def test_employees_file_with_only_some_columns(org, login_as):
-    """T-411: only the ID, email, names and job title are required; a column the file doesn't have
-    changes nothing for who exists and starts as usual for who is new; expected hours come in
-    quarter hours; a new team needs a department, a known one doesn't; one team can't get two
-    departments (D-203)."""
+    """T-411: only the ID, email, names and start date are required (job title too since Change
+    18 is optional, D-210); a column the file doesn't have changes nothing for who exists and
+    starts as usual for who is new; expected hours come in quarter hours; a new team needs a
+    department, a known one doesn't; one team can't get two departments (D-203)."""
     client = login_as(org.hr)
-    head = "employee_code,email,first_name,last_name,job_title"
-    dev1 = "DEV1,dev1@yourcompany.com,John,Kim,Staff Engineer"
-    new = "N1,new@yourcompany.com,Nia,New,Analyst"
+    head = "employee_code,email,first_name,last_name,job_title,hire_date"
+    dev1 = "DEV1,dev1@yourcompany.com,John,Kim,Staff Engineer,2024-01-08"
+    new = "N1,new@yourcompany.com,Nia,New,Analyst,2026-10-01"
     Employee.objects.filter(pk=org.dev1.pk).update(location="Dallas", expected_weekly_minutes=1800)
     page = upload(client, "employees", csv_of(head, dev1, new))
     assert page.context["absent"][:3] == ["team", "department", "manager_code"]
@@ -253,8 +256,8 @@ def test_employees_file_with_only_some_columns(org, login_as):
     ]
     errors = upload(client, "employees", csv_of(
         more, f"{dev1},Brand New,,", f"{new},platform,,",
-        "N2,n2@yourcompany.com,A,B,C,Field,Sales,",
-        "N3,n3@yourcompany.com,A,B,C,Field,Support,",
+        "N2,n2@yourcompany.com,A,B,C,2026-10-01,Field,Sales,",
+        "N3,n3@yourcompany.com,A,B,C,2026-10-01,Field,Support,",
     )).context["errors"]  # fmt: skip
     assert errors == [
         'Line 3: team "platform" is written "Platform" elsewhere.',
@@ -330,9 +333,11 @@ def test_an_import_is_checked_then_all_or_nothing(
     one audit row naming file and counts, no email and no login account; a file with one bad
     line, or whose ground changed since the preview, imports nothing; a preview can't be
     altered or confirmed as another kind of import (D-203)."""
-    head = "employee_code,email,first_name,last_name,job_title"
+    head = "employee_code,email,first_name,last_name,job_title,hire_date"
     good = csv_of(
-        head, "N1,n1@yourcompany.com,Nia,New,Analyst", "N2,n2@yourcompany.com,Ned,New,Analyst"
+        head,
+        "N1,n1@yourcompany.com,Nia,New,Analyst,2026-10-01",
+        "N2,n2@yourcompany.com,Ned,New,Analyst,2026-10-01",
     )
     hub = reverse("admin:directory_employee_import_data")
     template = reverse("admin:directory_employee_import_template", args=["pay", "csv"])
@@ -347,7 +352,11 @@ def test_an_import_is_checked_then_all_or_nothing(
         AuditLog.objects.count(),
         User.objects.count(),
     )
-    bad = csv_of(head, "N1,n1@yourcompany.com,Nia,New,Analyst", "N2,n2@gmail.com,Ned,New,Analyst")
+    bad = csv_of(
+        head,
+        "N1,n1@yourcompany.com,Nia,New,Analyst,2026-10-01",
+        "N2,n2@gmail.com,Ned,New,Analyst,2026-10-01",
+    )
     page = upload(client, "employees", bad)
     assert len(page.context["errors"]) == 1 and "payload" not in page.context
     page = upload(client, "employees", good, "November people.csv")
@@ -368,7 +377,7 @@ def test_an_import_is_checked_then_all_or_nothing(
     assert (row.actor, row.entity_id) == (org.hr, "employees")
     assert row.after == {
         "file": "November people.csv", "lines": 2, "created": 2, "updated": 0, "unchanged": 0,
-        "teams_created": 0,
+        "teams_created": 0, "ending": 0, "leaving": 0, "missing": people,
     }  # fmt: skip
     assert mail_on == [] and User.objects.count() == accounts and not AccountLink.objects.exists()
 
@@ -397,8 +406,8 @@ def test_the_import_pages_say_what_they_do(org, login_as):
     )
 
     page = upload(client, "employees", csv_of(
-        "employee_code,email,first_name,last_name,job_title,Annual Salary,manger_code",
-        "N1,n1@yourcompany.com,Nia,New,Analyst,87654,EX",
+        "employee_code,email,first_name,last_name,job_title,hire_date,Annual Salary,manger_code",
+        "N1,n1@yourcompany.com,Nia,New,Analyst,2026-10-01,87654,EX",
     ))  # fmt: skip
     html = page.content.decode()
     assert "Annual Salary, manger_code" in html.split('id="ignored-columns"')[1][:200]

@@ -29,6 +29,11 @@ class PeopleMixin:
             core_rows = list(csv.DictReader(handle))
         generated = self._generated_rows(core_rows)
         import_employees(core_rows + generated, columns=COLUMNS, system_actor=SYSTEM_ACTOR)
+        # Roles never come from an imported file (D-211): the demo gives its HR admins and
+        # payroll staff their roles itself, from the core list.
+        for role in ("is_admin", "is_payroll"):
+            codes = [r["employee_code"] for r in core_rows if r[role].strip().lower() == "true"]
+            Employee.objects.filter(employee_code__in=codes).update(**{role: True})
         for code, minutes in self.part_time.items():
             Employee.objects.filter(employee_code=code).update(expected_weekly_minutes=minutes)
         return {e.employee_code: e for e in Employee.objects.select_related("team", "manager")}
@@ -54,8 +59,6 @@ class PeopleMixin:
                 "manager_code": manager_code,
                 "location": self.rng.choice(LOCATIONS),
                 "hire_date": self._past_hire_date().isoformat(),
-                "is_admin": "false",
-                "is_payroll": "false",
                 "status": "ACTIVE",
             }
             return code

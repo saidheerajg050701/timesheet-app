@@ -178,7 +178,7 @@ def test_fill_across_rules(org, project, fixed_now):
     org.dev2.save()
     result, _ = fill(org.dev2, MON, morning, source=key)
     assert [f"{day:%a}" for day in result.filled] == ["Tue", "Wed"]
-    assert {why for _, why in result.skipped} == {"not employed that day"}
+    assert {why for _, why in result.skipped} == {"after the last working day"}  # D-213
 
     with pytest.raises(ValidationError, match="Enter this day's time first"):
         fill(org.dev1, TUE, morning, source=key)
@@ -238,5 +238,7 @@ def test_fill_across_in_the_week_editors(org, project, make_week, login_as, fixe
     )  # fmt: skip
     html = edited.content.decode()
     assert day_hours(html, key) == ["", "8.00", "8.00", "8.00", "", "", ""]  # Sara's employment
-    assert "Skipped Thu (not employed that day); Fri (not employed that day)." in notice(html)
+    assert "Skipped Thu (after the last working day); Fri (after the last working day)." in (
+        notice(html)
+    )  # D-213
     assert TimeEntry.objects.filter(timesheet__employee=org.dev2).count() == 0

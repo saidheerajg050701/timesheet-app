@@ -9,11 +9,17 @@ written to the audit log with your name. Nothing can be deleted: deactivate inst
 
 **Admin → Directory → Employees.**
 - **Add / edit** an employee: code, email, names, job title, team, manager, location, hire date,
-  expected weekly hours, and the **Payroll** and **Admin** flags. The person's login follows the
-  directory: email, admin rights and active status are kept in step on every save.
+  expected weekly hours, and the **Payroll** and **Admin** flags. These two roles are given
+  **only here**, never by an imported file; each change is in the audit log. The person's login
+  follows the directory: email, admin rights and active status are kept in step on every save.
 - **Deactivate / Reactivate:** select people in the list and choose the action. Deactivate asks
-  for the end date (today by default) and logs the person out. Their history stays, and their
-  submitted weeks can still be approved and paid.
+  for the end date — the last working day, today by default — and logs the person out. Their
+  history stays, and their submitted weeks can still be approved and paid. Hours they entered
+  **after** that day stay saved but count nowhere (not in totals, approvals, payroll or reports);
+  if they were already paid, payroll gets a correction in the next register. Reactivate makes
+  them count again.
+- **Hours after last working day** (on the employee list): everyone with such hours — their last
+  day, the days, the hours and the week's status. The person's page says it too.
 - **Reset password** (on the employee's page): type a temporary password; the person must choose
   a new one at their next login. Any login lockout is cleared. (People can also help
   themselves with "Forgot your password?" on the login page.)
@@ -21,12 +27,18 @@ written to the audit log with your name. Nothing can be deleted: deactivate inst
   again at once. For a whole network address: **Admin → Axes → Access attempts**, filter by the
   address, select, **Clear selected lockouts**. Both are audited.
 - **Import data** (on the employee list): teams, employees, projects and pay from CSV or Excel
-  files, each with a template. You always see a summary — or the errors with line numbers — before
-  anything changes. Step by step: [real data import](../runbooks/real-data-import.md).
+  files, each with a template. The **employees file can be your company's own**: after the upload
+  you choose which column holds what (name, user ID, email, start date …); the app remembers it
+  for the next file, splits full names, reads the usual date formats and asks when a date like
+  03/04/2026 could mean two days. You always see a summary — who is new, who changes, who leaves
+  now or later, who is in the app but not in the file — or the errors with line numbers, before
+  anything changes. A file never gives anyone the HR admin or payroll role. Step by step:
+  [real data import](../runbooks/real-data-import.md).
 - **Export CSV** (on the employee list): the employees in the current filter. You can edit the file
   and import it again.
 - To give an existing directory admin their first login from Terminal:
-  `uv run python manage.py createsuperuser` (asks for the employee code, e.g. EMP-0007).
+  `uv run python manage.py createsuperuser` (asks for the employee code, e.g. EMP-0007). In an app
+  with no active HR admin yet, it makes that person the first one (audited).
 
 ## Invitations
 

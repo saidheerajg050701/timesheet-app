@@ -163,8 +163,9 @@ class WeekView:
 
     @property
     def required(self):
-        """Weeks with at least one employed day need a decision; others don't count (D-56)."""
-        return self.state.status != OUTSIDE_EMPLOYMENT
+        """Weeks with at least one employed day need a decision; others don't count (D-56) —
+        nor does a week wholly after the last working day, whatever it holds (D-213)."""
+        return self.state.status != OUTSIDE_EMPLOYMENT and self.state.employed
 
     @property
     def hours(self):

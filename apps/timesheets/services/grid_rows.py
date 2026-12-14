@@ -15,7 +15,7 @@ from apps.projects.models import Project, Task
 from apps.projects.services.tasks import task_problem
 from apps.timesheets.forms import CATEGORY_GROUPS, split_row_key
 from apps.timesheets.models import TimeEntry, Timesheet
-from apps.timesheets.services.calendar import week_days, working_days
+from apps.timesheets.services.calendar import after_last_day, week_days, working_days
 from apps.timesheets.services.validation import CATEGORY_LABELS, validate_entries
 
 
@@ -190,6 +190,9 @@ def fill_across(rows, entries, keys, source, day, employee, week_start):
             continue
         if any(row.work_date == iso for row in mine):
             result.skipped.append((other, "this row already has time"))
+            continue
+        if after_last_day(employee, other):
+            result.skipped.append((other, "after the last working day"))  # D-213
             continue
         there = [e for e in entries if e.work_date == other]
         before = validate_entries(employee, week_start, there)

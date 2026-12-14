@@ -256,7 +256,16 @@ admins only; every change is audited; nothing is deleted.
   the end date, logs the person out; history stays and their weeks can still be approved and
   paid); **Reset password**; **Export CSV** and **Import data** (teams, employees,
   projects and pay from CSV or Excel, [D-203](decisions/D-203-change-16-real-data-import.md); a summary or the errors
-  before anything changes).
+  before anything changes). The **employees file may be the company's own**: HR matches its
+  columns (saved and offered next time), full names are split, the usual date formats read and
+  an ambiguous one asked about ([D-210](decisions/D-210-change-18-the-company-file-as-it-is.md)); **no file sets the HR admin or payroll role**
+  — only this page, audited; the first admin by `createsuperuser` ([D-211](decisions/D-211-change-18-roles-never-from-a-file.md)); a passed end date
+  or a leaver status ends employment with Deactivate's checks, a future one keeps the person
+  active, people missing from the file are listed ([D-212](decisions/D-212-change-18-leavers-from-a-file.md)).
+- **Hours after last working day:** hours entered after a person's end date are kept, marked and
+  read-only, and count nowhere — totals, approvals, payroll, reports; payroll is corrected in the
+  next register; listed for HR; audited; they count again if the end date moves
+  ([D-213](decisions/D-213-change-18-hours-after-the-last-working-day.md)).
 - **Teams**; **Projects** (the app assigns the next I-code; **Allowed tasks**; **Budget** and
   **Costs count from**); **Tasks** (code fixed once added; deactivate instead of delete).
 - **Employee pay** on each employee's page: history and **Add pay change** (Salaried or Hourly,

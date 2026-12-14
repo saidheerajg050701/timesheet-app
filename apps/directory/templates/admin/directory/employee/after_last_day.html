@@ -1,0 +1,17 @@
+{% extends "admin/directory/employee/_page.html" %}{% load timesheet_tags %}
+{% block content %}
+<p>Hours entered for days after a person's last working day. They are kept as they were and <strong>count nowhere</strong>: not in worked hours, approvals, payroll or reports. If the last working day changes, they count again where it now allows. Each change is in the audit log ("HoursAfterLastDay"); payroll gets a correction in the next register when needed.</p>
+{% if people %}
+<div class="import-changes"><table id="after-last-day">
+  <thead><tr><th scope="col">Employee</th><th scope="col">Last working day</th><th scope="col">Days and hours</th><th scope="col">Hours</th></tr></thead>
+  <tbody>
+    {% for employee, days, minutes in people %}
+      <tr><td><a href="{% url 'admin:directory_employee_change' employee.pk %}">{{ employee.employee_code }} {{ employee.first_name }} {{ employee.last_name }}</a></td><td>{{ employee.end_date|date:"Y-m-d" }}</td><td>{% for day, day_minutes, status in days %}{{ day|date:"D Y-m-d" }}: {{ day_minutes|hours2 }} h ({{ status|lower }}){% if not forloop.last %}<br>{% endif %}{% endfor %}</td><td>{{ minutes|hours2 }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p id="after-last-day-none">Nobody has hours after their last working day.</p>
+{% endif %}
+<p><a href="{% url 'admin:directory_employee_changelist' %}">Employees</a></p>
+{% endblock %}

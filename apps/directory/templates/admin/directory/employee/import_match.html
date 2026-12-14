@@ -1,0 +1,46 @@
+{% extends "admin/directory/employee/_page.html" %}
+{% block content %}
+{% if demo %}<p class="errornote" id="demo-warning">This app holds the <strong>demo company</strong>. Real people, projects and pay don't belong next to it: use an app with empty databases. Made-up files are fine here.</p>{% endif %}
+{% if errors %}
+  <div class="errornote" id="import-errors">
+    <p>Nothing was imported. Fix {{ errors|length }} problem{{ errors|length|pluralize }}{% if not question %}, here or in the file,{% endif %} and check again:</p>
+    <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+{% for note in notes %}<p class="help">{{ note }}</p>{% endfor %}
+<p id="match-intro"><strong>Step 2 of 3: which column holds what?</strong> Choose for each column of your file. Columns set to <em>Ignore</em> are not used. Nothing changes until you confirm the preview. The app remembers your choice for the next file.</p>
+<form method="post" id="match-form">
+  {% csrf_token %}
+  <input type="hidden" name="sheet" value="{{ sheet }}">
+  {% for name, order in orders.items %}{% if not question or question.field != name %}<input type="hidden" name="order-{{ name }}" value="{{ order }}">{% endif %}{% endfor %}
+  {% if question %}
+    <fieldset class="module aligned" id="date-question">
+      <h2>How are the dates in "{{ question.heading }}" written?</h2>
+      <p>The file writes them like <strong>{{ question.example }}</strong>, which can mean two different days.</p>
+      {% for value, label in order_choices.items %}
+        <div class="form-row"><label><input type="radio" name="order-{{ question.field }}" value="{{ value }}" required> {{ label|capfirst }}</label></div>
+      {% endfor %}
+    </fieldset>
+  {% endif %}
+  <div class="import-changes"><table id="match-columns">
+    <thead><tr><th scope="col">Column in your file</th><th scope="col">First values</th><th scope="col">Holds</th></tr></thead>
+    <tbody>
+      {% for column in columns %}
+        <tr>
+          <th scope="row"><label for="column-{{ column.index }}">{{ column.heading }}</label></th>
+          <td>{% for value in column.samples %}{{ value|default:"—" }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+          <td><select name="column-{{ column.index }}" id="column-{{ column.index }}">
+            <option value=""{% if not column.chosen %} selected{% endif %}>Ignore</option>
+            {% for value, label in fields.items %}<option value="{{ value }}"{% if column.chosen == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="help">Needed: the user ID, the email, the start date, and the full name — or first and last name. A full name is split into first and last name ("Last, First" by the comma). HR admin and payroll roles are never taken from a file: they are set on the employee's page.</p>
+  <div class="submit-row">
+    <input type="submit" value="Check file" class="default">
+    <a href="{{ kind.url }}" class="button cancel-link">Cancel</a>
+  </div>
+</form>
+{% endblock %}

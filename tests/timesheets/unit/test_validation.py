@@ -93,12 +93,13 @@ def test_project_entries_need_a_project_and_others_must_not_have_one():
 
 
 def test_entries_only_within_employment():
-    """T-68: entries before hire_date or after end_date are rejected (D-19)."""
+    """T-68: entries before hire_date are rejected (D-19); after end_date they are no rule
+    error here: saving keeps the saved ones and refuses others (keep_after_last_day, D-213)."""
     joiner = employee(hire=date(2026, 10, 21))  # Wednesday
     leaver = employee(end=date(2026, 10, 22))  # Thursday
     assert has(errors_for(work(day=TUESDAY), who=joiner), "not employed")
     assert errors_for(work(day=date(2026, 10, 21)), who=joiner) == []
-    assert has(errors_for(leave(day=date(2026, 10, 23)), who=leaver), "not employed")
+    assert errors_for(leave(day=date(2026, 10, 23)), who=leaver) == []
     assert errors_for(work(day=date(2026, 10, 22)), who=leaver) == []
 
 

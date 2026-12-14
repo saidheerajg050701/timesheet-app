@@ -1,0 +1,7 @@
+Name,User ID,E-mail,Working from,Reports to,Dept,Team name,Title,Office,Leaving date,Employment status,Shoe size
+Grace Example,CX-200,Grace.Example@yourcompany.com,01/02/2019,,Management,Example Board,Managing Director,Springfield,,Active,38
+Henry van Sample,CX-210,henry.vansample@yourcompany.com,07/09/2020,CX-200,Production,Example Plant,Plant Lead,Springfield,,Active,44
+"Placeholder, Ivy",CX-211,ivy.placeholder@yourcompany.com,02/03/2022,CX-210,Production,Example Plant,Technician,Remote,,Active,39
+Jack Madeup Jr.,CX-212, jack.madeup@yourcompany.com ,11/05/2023,CX-210,Production,Example Plant,Technician,Springfield,30/06/2027,Active,42
+Kim Invented,CX-220,kim.invented@yourcompany.com,04/10/2021,CX-200,Administration,Example Office,Office Clerk,Springfield,,Active,37
+Leo Former,CX-190,leo.former@yourcompany.com,08/01/2018,CX-210,Production,Example Plant,Technician,Springfield,31/03/2025,Terminated,43

@@ -169,6 +169,18 @@ def is_admin(employee):
     return employee.is_admin
 
 
+def can_import(employee, kind):
+    """Who may load files of real data, one kind at a time (D-203, D-211): today HR admins; pay
+    also needs pay access (D-167). A finer HR role later — e.g. upload without seeing pay —
+    changes this function, and lets that role through the Admin's door
+    (directory/admin_site.py has_permission): nothing else decides it."""
+    if kind == "pay":
+        from apps.compensation.services.access import can_manage_pay
+
+        return can_manage_pay(employee)
+    return employee.is_admin
+
+
 team_required = require(can_access_team)
 approvals_required = require(can_access_approvals)
 payroll_required = require(can_access_payroll)

@@ -132,6 +132,7 @@
       row.querySelectorAll("td.grid-cell").forEach(function (cell, day) {
         var slots = cell.querySelectorAll("dialog [data-role=slots] .grid-slot");
         if (!cell.querySelector("[data-role=slots]")) return; // read-only grid: server totals
+        if (cell.hasAttribute("data-uncounted")) return; // after the last working day (D-213)
         var minutes = 0;
         slots.forEach(function (slot) {
           var value = slotMinutes(slot);

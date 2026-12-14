@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -51,6 +52,11 @@ TEST_STEPS = (
 BROWSER_STEPS = (1, 6)  # the steps that get the extra words (e.g. --browser-channel chrome)
 
 PIP_AUDIT = "pip-audit==2.10.1"  # the same version as scripts/audit.sh
+WAIT_SECONDS = 120  # how long a task waits for the web container's start-up (D-214)
+STILL_STARTING = (
+    "The app is still starting (its database is being prepared): try again in a moment. "
+    "`docker compose logs web` shows how far it is."
+)
 
 
 def run(command, **options):
@@ -129,6 +135,29 @@ def example_values():
 def unchanged_settings():
     """The names among DJANGO_SECRET_KEY / DEMO_PASSWORD that still hold their example value."""
     return [name for name, value in example_values().items() if os.environ.get(name) == value]
+
+
+def tables_ready(task):
+    """The database's tables exist before a task uses them (D-214). On your own computer the
+    tasks migrate first; in Docker the web container migrates as it starts, so the task waits
+    for it (up to two minutes) instead of failing with a traceback."""
+    if not database_address_set():
+        task_migrate([])  # starts the database first
+        return
+    checks = (
+        [*MANAGE, "migrate", "--check"],
+        [*MANAGE, "migrate", "--check", "--database=payroll"],
+    )
+    for waited in range(0, WAIT_SECONDS, 2):
+        if all(
+            subprocess.run(c, cwd=ROOT, capture_output=True, check=False).returncode == 0  # noqa: S603
+            for c in checks
+        ):
+            return
+        if waited == 0:
+            print(f"The app is still starting; {task} waits until it is ready …", flush=True)
+        time.sleep(2)
+    sys.exit(STILL_STARTING)
 
 
 def task_database(extra):
@@ -248,17 +277,19 @@ def task_check(extra):
 
 def task_reminders_dry_run(extra):
     """Who would get this week's timesheet reminder (sends nothing)"""
+    tables_ready("reminders-dry-run")
     manage("send_timesheet_reminders", "--dry-run", *extra)
 
 
 def task_reminders(extra):
     """Send this week's timesheet reminder now (once per person per week)"""
+    tables_ready("reminders")
     manage("send_timesheet_reminders", *extra)
 
 
 def task_demo(extra):
     """Build the demo company (seed_demo; refuses when there is data already)"""
-    task_database([])
+    tables_ready("demo")
     manage("seed_demo", *extra)
 
 

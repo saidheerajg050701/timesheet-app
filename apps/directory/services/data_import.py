@@ -29,12 +29,16 @@ def check(run, upload, *, actor):
         return run(upload.rows, columns=upload.columns, actor=actor, dry_run=True)
 
 
-def confirm(key, run, upload, *, actor):
+def confirm(key, run, upload, *, actor, then=None):
     """Import the whole file or nothing, checked again, with one audit row for the file next to
-    the rows for what changed. Pay is in the payroll database: both databases or neither (D-207)."""
+    the rows for what changed. Pay is in the payroll database: both databases or neither (D-207).
+    `then()` runs in the same step, e.g. saving the column matching (D-210)."""
     with suppressed(), both_databases():
         result = run(upload.rows, columns=upload.columns, actor=actor)
         counts = {name: value for name, value in vars(result).items() if isinstance(value, int)}
+        for name in ("ending", "leaving", "missing"):  # employees (D-212): how many, never who
+            if isinstance(getattr(result, name, None), list):
+                counts[name] = len(getattr(result, name))
         record(
             AuditLog.Action.IMPORT,
             "Import",
@@ -42,6 +46,8 @@ def confirm(key, run, upload, *, actor):
             actor=actor,
             after={"file": upload.name[:200], "lines": len(upload.rows), **counts},
         )
+        if then is not None:
+            then()
     return result
 
 

@@ -22,7 +22,7 @@ class Employee(models.Model):  # the company employee directory
     email = models.EmailField(unique=True)  # stored lower-case; source of truth (D-20)
     first_name = models.CharField(max_length=60)
     last_name = models.CharField(max_length=60)
-    job_title = models.CharField(max_length=100)
+    job_title = models.CharField(max_length=100, blank=True)  # may be empty from a file (D-210)
     team = models.ForeignKey(Team, null=True, blank=True, on_delete=models.SET_NULL)
     manager = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="reports"
@@ -45,6 +45,22 @@ class Employee(models.Model):  # the company employee directory
         with transaction.atomic():
             super().save(*args, **kwargs)
             sync_account(self)
+
+
+class ImportMatching(models.Model):
+    """Which column of a company's file holds which field, as HR last confirmed it for one kind
+    of import (Change 18, D-210). Offered again for the next file; HR can change it."""
+
+    kind = models.CharField(max_length=20, unique=True)  # e.g. "employees"
+    columns = models.JSONField(default=dict)  # {heading, as uploads.column_name writes it: field}
+    orders = models.JSONField(default=dict)  # {date field: "DMY" or "MDY"} where a file can't tell
+    saved_by = models.ForeignKey(
+        Employee, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    saved_at = models.DateTimeField()
+
+    def __str__(self):
+        return f"Column matching for {self.kind}"
 
 
 class User(AbstractUser):  # login account — exists before the first migrate (D-02)

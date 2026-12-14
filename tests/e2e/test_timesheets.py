@@ -25,6 +25,7 @@ from tests.e2e.helpers import (
 )
 from tests.factories import (
     ProjectFactory,
+    TimeEntryFactory,
 )
 
 pytestmark = E2E
@@ -486,3 +487,26 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     expect(status_of(page)).to_have_text("Draft")
     assert TimeEntry.objects.get().project.code == "I-002"
     assert page.evaluate("document.documentElement.scrollWidth") <= size["width"]
+
+
+def test_days_after_the_last_working_day_are_marked(e2e_org, open_as):
+    """T-444: E2E for someone whose last working day is Monday, the days after it carry the mark
+    "After last working day", can't be opened, and the week total the browser keeps while
+    typing leaves their saved hours out (D-213)."""
+    from apps.timesheets.models import Timesheet
+
+    dev = e2e_org.dev1
+    sheet = Timesheet.objects.create(employee=dev, week_start=THIS_WEEK)
+    TimeEntryFactory(timesheet=sheet, work_date=MONDAY + timedelta(days=1), project=e2e_org.project)
+    dev.end_date = MONDAY
+    dev.save()
+    page = open_as(dev)
+    page.goto(week_url(THIS_WEEK))
+    expect(page.locator(".grid-after-mark")).to_have_count(5)  # Tue – Sat
+    expect(cell(page, PORTAL, MONDAY + timedelta(days=1))).to_be_disabled()
+    expect(page.locator("[data-role=week-total]")).to_have_text("0.00")
+    panel = open_cell(page, PORTAL, MONDAY)
+    panel.get_by_label("Start").fill("09:00")
+    panel.get_by_label("End").fill("12:00")
+    panel.get_by_role("button", name="Done").click()
+    expect(page.locator("[data-role=week-total]")).to_have_text("3.00")  # not 11.00

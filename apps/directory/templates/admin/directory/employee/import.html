@@ -1,4 +1,4 @@
-{% extends "admin/directory/employee/_page.html" %}
+{% extends "admin/directory/employee/_page.html" %}{% load timesheet_tags %}
 {% block content %}
 {% if demo %}<p class="errornote" id="demo-warning">This app holds the <strong>demo company</strong>. Real people, projects and pay don't belong next to it: use an app with empty databases. Made-up files are fine here.</p>{% endif %}
 {% if errors %}
@@ -13,6 +13,12 @@
 {% if preview %}
   <div id="import-preview">
     <p><strong>Nothing has changed yet.</strong> This file will {{ will }}.</p>
+    {% if used %}<p class="help" id="columns-used"><strong>Columns used:</strong> {% for heading, field in used %}{{ heading }} → {{ field }}{% if not forloop.last %} · {% endif %}{% endfor %}{% for field, order in orders.items %}. {{ field }}: {{ order }}{% endfor %}.</p>{% endif %}
+    {% if preview.ending %}<div id="import-ending"><p><strong>Employment ends</strong> (inactive, logged out):</p><ul>{% for code, name, day in preview.ending %}<li>{{ code }} {{ name }}, last working day {{ day|date:"Y-m-d" }}</li>{% endfor %}</ul></div>{% endif %}
+    {% if preview.leaving %}<div id="import-leaving"><p><strong>Leaving later</strong> (stay active until then):</p><ul>{% for code, name, day in preview.leaving %}<li>{{ code }} {{ name }}, last working day {{ day|date:"Y-m-d" }}</li>{% endfor %}</ul></div>{% endif %}
+    {% if preview.uncounted %}<div id="import-uncounted"><p><strong>Hours after the last working day</strong> — kept, but they will count nowhere (payroll is corrected in the next register if needed):</p><ul>{% for code, name, days, minutes in preview.uncounted %}<li>{{ code }} {{ name }}: {{ days }} day{{ days|pluralize }}, {{ minutes|hours2 }} h</li>{% endfor %}</ul></div>{% endif %}
+    {% if preview.missing %}<div id="import-missing"><p><strong>In the app but not in this file</strong> — nothing changes for them; decide in Admin → Employees whether they left:</p><ul>{% for code, name in preview.missing %}<li>{{ code }} {{ name }}</li>{% endfor %}</ul></div>{% endif %}
+    {% if names %}<details id="import-names"><summary>How the full names were split ({{ names|length }})</summary><div class="import-changes"><table><thead><tr><th scope="col">Line</th><th scope="col">Full name</th><th scope="col">First name</th><th scope="col">Last name</th></tr></thead><tbody>{% for line, full, first, last in names %}<tr><td>{{ line }}</td><td>{{ full }}</td><td>{{ first }}</td><td>{{ last }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
     {% if preview.changes %}
       <div class="import-changes"><table>
         <thead><tr><th scope="col">{{ kind.key|capfirst }}</th><th scope="col">Change</th><th scope="col">Details</th></tr></thead>
@@ -32,6 +38,7 @@
         <a href="{{ kind.url }}" class="button cancel-link">Cancel</a>
       </div>
     </form>
+    {% if sheet %}<form method="post" id="rematch-form">{% csrf_token %}<input type="hidden" name="sheet" value="{{ sheet }}">{% for value in chosen %}<input type="hidden" name="column-{{ forloop.counter0 }}" value="{{ value }}">{% endfor %}{% for name, order in chosen_orders.items %}<input type="hidden" name="order-{{ name }}" value="{{ order }}">{% endfor %}<input type="submit" name="rematch" value="Change the matching"></form>{% endif %}
   </div>
 {% else %}
   <p>{{ kind.about }} The whole file is checked first and you see what would change before anything does; one problem means nothing is imported. The same file can be imported again: it updates and never adds twice.</p>
@@ -42,14 +49,14 @@
         {{ form.file.errors }}
         <label for="{{ form.file.id_for_label }}" class="required">{{ form.file.label }}:</label>
         {{ form.file }}
-        <div class="help">{{ form.file.help_text }} Template with made-up rows: <a href="{% url 'admin:directory_employee_import_template' kind.key 'xlsx' %}">Excel</a> · <a href="{% url 'admin:directory_employee_import_template' kind.key 'csv' %}">CSV</a></div>
+        <div class="help">{{ form.file.help_text }} Template with made-up rows: <a href="{% url 'admin:directory_employee_import_template' kind.key 'xlsx' %}" hx-boost="false">Excel</a> · <a href="{% url 'admin:directory_employee_import_template' kind.key 'csv' %}" hx-boost="false">CSV</a>{% if kind.matched %}. Your company's own file works as it is: after the upload you say which column holds what. An example with other column names: <a href="{% url 'admin:directory_employee_import_template' 'company-employees' 'xlsx' %}" id="example-xlsx" hx-boost="false">Excel</a> · <a href="{% url 'admin:directory_employee_import_template' 'company-employees' 'csv' %}" id="example-csv" hx-boost="false">CSV</a>{% endif %}</div>
       </div>
     </fieldset>
     <div class="submit-row"><input type="submit" value="Check file" class="default"></div>
   </form>
 {% endif %}
 <h2>Columns</h2>
-<p>In any order, found by the name in the first line. Other columns are ignored.</p>
+<p>{% if kind.matched %}Your file's columns may have other names: you match them after the upload. These are the fields{% else %}In any order, found by the name in the first line. Other columns are ignored{% endif %}.</p>
 <div class="import-changes"><table id="import-columns">
   <thead><tr><th scope="col">Column</th><th scope="col">Needed</th><th scope="col">Meaning</th></tr></thead>
   <tbody>

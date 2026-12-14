@@ -270,11 +270,13 @@ def _whole_project_costs(lines):
         return
     since = {pk: line.project.costs_from for pk, line in lines.items()}
     entries = list(
-        TimeEntry.objects.filter(
+        TimeEntry.objects.counted()  # never hours after the last working day (D-213)
+        .filter(
             category=TimeEntry.Category.PROJECT,
             project_id__in=list(since),
             timesheet__status=Timesheet.Status.APPROVED,
-        ).values_list("project_id", "timesheet__employee_id", "work_date", "minutes")
+        )
+        .values_list("project_id", "timesheet__employee_id", "work_date", "minutes")
     )
     pay = rate_index({employee for _, employee, _, _ in entries})
     for project_id, employee, day, minutes in entries:

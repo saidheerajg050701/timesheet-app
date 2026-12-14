@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, Sum
+from django.db.models import Exists, F, OuterRef, Q, Sum
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
@@ -24,7 +24,11 @@ from apps.timesheets.services.calendar import (
     week_state,
 )
 from apps.timesheets.services.summary import summarize
-from apps.timesheets.services.validation import CATEGORY_LABELS, validate_entries
+from apps.timesheets.services.validation import (
+    CATEGORY_LABELS,
+    keep_after_last_day,
+    validate_entries,
+)
 
 STATUS_LABELS = {
     NOT_STARTED: "Not started",
@@ -53,10 +57,14 @@ def save_week(employee, week_start, entries, *, now, submit=False, autosave=Fals
     marks the audit row of a reopened week (D-181); autosave_week is its one caller.
     """
     check_week_start(week_start)
-    state = week_state(employee, week_start, load_sheet(employee, week_start), now)
+    saved = load_sheet(employee, week_start)
+    state = week_state(employee, week_start, saved, now)
     if not state.editable:
         label = STATUS_LABELS[state.status].lower()
         raise WeekLocked(f"This week is {label} and can't be changed.")
+    entries = keep_after_last_day(
+        employee, week_start, entries, list(saved.entries.all()) if saved else []
+    )
     errors = validate_entries(employee, week_start, entries)
     if submit:
         errors += submission_errors(entries)
@@ -261,6 +269,10 @@ def entry_rows(timesheet):
     ]
 
 
+# The entries of a sheet that count: none after the employee's last working day (D-213).
+COUNTED = Q(employee__end_date__isnull=True) | Q(entries__work_date__lte=F("employee__end_date"))
+
+
 def my_weeks(employee, now, count=12):
     """The employee's current and last `count - 1` weeks within employment, newest first.
 
@@ -271,8 +283,12 @@ def my_weeks(employee, now, count=12):
     sheets = {
         s.week_start: s
         for s in Timesheet.objects.filter(employee=employee, week_start__in=starts).annotate(
-            worked=Sum("entries__minutes", filter=Q(entries__category__in=TimeEntry.WORK)),
-            leave=Sum("entries__minutes", filter=Q(entries__category__in=TimeEntry.LEAVE)),
+            worked=Sum(
+                "entries__minutes", filter=Q(entries__category__in=TimeEntry.WORK) & COUNTED
+            ),
+            leave=Sum(
+                "entries__minutes", filter=Q(entries__category__in=TimeEntry.LEAVE) & COUNTED
+            ),
             has_open_request=Exists(
                 ChangeRequest.objects.filter(timesheet=OuterRef("pk"), status="OPEN")
             ),

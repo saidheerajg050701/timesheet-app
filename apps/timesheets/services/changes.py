@@ -23,7 +23,7 @@ from apps.timesheets.services.calendar import (
     week_start_for,
     week_state,
 )
-from apps.timesheets.services.validation import validate_entries
+from apps.timesheets.services.validation import keep_after_last_day, validate_entries
 from apps.timesheets.services.weeks import (
     entries_snapshot,
     load_sheet,
@@ -153,6 +153,7 @@ def edit_directly(request, handler, entries, note="", *, now):
     _ensure_can_handle(request, handler)
     sheet = request.timesheet
     employee = sheet.employee
+    entries = keep_after_last_day(employee, sheet.week_start, entries, list(sheet.entries.all()))
     errors = validate_entries(employee, sheet.week_start, entries) + submission_errors(entries)
     if errors:
         raise ValidationError(errors)
@@ -211,6 +212,8 @@ def edit_for_approval(viewer, employee, week_start, entries, *, now):
     if problems:
         raise ValidationError(problems)
     status = week.state.status
+    saved = week.sheet.entries.all() if week.sheet else []
+    entries = keep_after_last_day(employee, week_start, entries, list(saved))
     errors = validate_entries(employee, week_start, entries)
     if status == Timesheet.Status.SUBMITTED:
         errors += submission_errors(entries)
