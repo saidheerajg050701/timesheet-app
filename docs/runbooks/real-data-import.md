@@ -122,14 +122,23 @@ a file that would leave no active HR admin or end your own employment.
 
 ### 3. Projects
 
-The app gives every project its own code (I-001, I-002 …). If people need the company's number,
-put it into the name: "P-4711 Customer Portal". It then shows and can be searched everywhere.
+The `code` column holds the **company's own code** (Change 20, D-221), like `I-4711`. Capitals and
+spaces don't matter (`i-4711` is the same code), and two projects never share one. A code typed
+from now on must fit the company's format (setting `PROJECT_CODE_FORMAT`; at the start: "I", then
+letters, digits or dashes, at most 20 characters). A project without a code shows **Code pending**
+until HR sets it.
+
+- A line whose code exists **updates** that project (also its name).
+- A line with a **new** code adds the project with that code, or gives the code to the one project
+  of that name that is still Code pending (an easy way to fill in codes for projects employees
+  added).
+- A line **without** a code updates the project of that name, or adds a new one with Code pending.
 
 <!-- columns: projects -->
 | Column | Needed | Meaning |
 |---|---|---|
-| `name` | **required** | Up to 120 characters. Without a code, a project with this name is updated and a new name is added. |
-| `code` | optional | The app's code of a project that exists, e.g. to rename it. Empty for a new project. |
+| `name` | **required** | Up to 120 characters. Without a code, a project with this name is updated and a new name is added with Code pending. |
+| `code` | optional | The company's code, like `I-4711`. An existing code updates that project; a new one adds the project (or gives the code to the Code pending project of this name). |
 | `active` | optional | true or false; empty = true. People can book time only on active projects. |
 | `budget` | optional | In USD, like 25000; empty = no budget. |
 | `costs_from` | optional | Costs count from this date; empty = all time. |

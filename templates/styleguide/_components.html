@@ -29,11 +29,20 @@
 </div>
 <div class="project-combo mt-2">
   <span class="form-label d-block">Project search box</span>
-  <input type="text" class="form-control" value="I-00" aria-label="Project search (example)">
+  <input type="text" class="form-control" value="I-47" aria-label="Project search (example)">
   <div class="project-combo-list" role="listbox" aria-label="Projects (example)">
-    <div class="project-combo-heading">Recent</div>
-    <div class="project-combo-option is-active" role="option" aria-selected="true"><span class="project-combo-code">I-001</span> Customer Portal</div>
-    <div class="project-combo-option" role="option" aria-selected="false"><span class="project-combo-code">I-002</span> Mobile App</div>
+    <div class="project-combo-heading">Matching projects</div>
+    <div class="project-combo-option is-active" role="option" aria-selected="true"><span class="project-combo-code">I-4711</span> Customer Portal</div>
+    <div class="project-combo-option" role="option" aria-selected="false"><span class="project-combo-code">Code pending</span> Office move</div>
+    <div class="project-combo-heading">Not in the list?</div>
+    <div class="project-combo-option project-combo-add" role="option" aria-selected="false">{% include "includes/icon.html" with name="plus" only %} Add project with code <strong>I-4712</strong></div>
+    <div class="project-combo-option project-combo-add" role="option" aria-selected="false">{% include "includes/icon.html" with name="plus" only %} Other – project not in the list</div>
+  </div>
+  <div class="project-add">
+    <p class="project-add-title">New project with code <strong>I-4712</strong></p>
+    <label class="form-label">Project name<input type="text" class="form-control mb-2" value="Warehouse audit"></label>
+    <div class="project-add-similar"><p class="mb-2">These projects look like yours. If it is one of them, use it:</p><button type="button" class="btn btn-sm btn-outline-primary">Use <span class="project-combo-code">I-4711</span> Customer Portal</button></div>
+    <div class="project-add-actions"><button type="button" class="btn btn-sm btn-outline-secondary">Back to the list</button><button type="button" class="btn btn-sm btn-primary">Add project</button></div>
   </div>
 </div>
 
@@ -58,7 +67,7 @@
 <div class="filter-bar">
   <div class="filter-field"><label class="form-label">Period<select class="form-select form-select-sm"><option>This pay period</option></select></label></div>
   <div class="filter-field"><label class="form-label">People<select class="form-select form-select-sm"><option>My whole tree</option></select></label></div>
-  <div class="filter-field filter-field-wide"><label class="form-label">Project<input type="text" class="form-control form-control-sm" placeholder="Type an I-code or a name"></label><div class="filter-chips"><span class="report-chip">I-001 Customer Portal</span></div></div>
+  <div class="filter-field filter-field-wide"><label class="form-label">Project<input type="text" class="form-control form-control-sm" placeholder="Type a code or a name"></label><div class="filter-chips"><span class="report-chip">I-4711 Customer Portal</span></div></div>
   <div class="filter-actions"><button type="button" class="btn btn-sm btn-primary">Apply</button></div>
 </div>
 
@@ -98,7 +107,7 @@
 <div class="card mb-2"><div class="palette-results">
   <div class="palette-heading">Pages</div>
   <a class="palette-option is-active" href="#guide-components">{% include "includes/icon.html" with name="calendar-days" only %}<span class="palette-label">Timesheets</span><span class="palette-detail">My work</span></a>
-  <a class="palette-option" href="#guide-components">{% include "includes/icon.html" with name="chart-column" only %}<span class="palette-label">I-001 Customer Portal</span><span class="palette-detail">Project hours</span></a>
+  <a class="palette-option" href="#guide-components">{% include "includes/icon.html" with name="chart-column" only %}<span class="palette-label">I-4711 Customer Portal</span><span class="palette-detail">Project hours</span></a>
 </div></div>
 <div class="day-nav position-static mb-0"><button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Previous day (example)">{% include "includes/icon.html" with name="chevron-left" only %}</button><strong class="day-nav-name">Wed, Oct 21, 2026 · Today</strong><button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Next day (example)">{% include "includes/icon.html" with name="chevron-right" only %}</button><span class="day-nav-total">Week <strong>15.25</strong></span></div>
 

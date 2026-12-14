@@ -87,8 +87,9 @@ def test_seed_builds_the_demo_company(seeded, demo_password):
     assert User.objects.get(email=email("dev1")).check_password(demo_password)
     assert User.objects.get(email=email("hr")).is_superuser  # admin flag synced (D-13)
 
-    # Projects: 8, one inactive and never used.
-    assert Project.objects.count() == 8
+    # Projects: 8 with the company's codes, one inactive and never used, and one an employee
+    # added (Code pending, D-218).
+    assert Project.objects.count() == 9
     inactive = Project.objects.get(active=False)
     assert not TimeEntry.objects.filter(project=inactive).exists()
 

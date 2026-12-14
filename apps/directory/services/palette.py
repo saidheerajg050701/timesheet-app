@@ -70,16 +70,16 @@ def weeks(viewer, words, now):
 
 
 def projects(text):
-    """Projects by I-code or name (projects.search_projects): their Project hours report,
+    """Projects by code or name (projects.search_projects): their Project hours report,
     which everyone may open and which shows each person only the hours they may see."""
     from apps.projects.services.projects import search_projects
 
     report = reverse("project_hours")
     return [
         Result(
-            f"{project.code} {project.name}",
+            str(project),  # "I-4711 Name", or "Name (Code pending)" (D-220)
             "Project hours",
-            f"{report}?{urlencode({'project': project.code})}",
+            f"{report}?{urlencode({'project': project.pk})}",
             "chart-column",
         )
         for project in search_projects(text)[:LIMIT]

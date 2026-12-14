@@ -28,7 +28,7 @@ def record_view(
         what=what,
         employee=employee,
         people=people[:200],
-        projects=", ".join(project.code for project in projects),
+        projects=", ".join(project.reference for project in projects),
         period_start=start,
         period_end=end,
         details={key: value for key, value in details.items() if value not in (None, "", [], {})},

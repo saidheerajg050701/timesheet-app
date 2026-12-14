@@ -133,7 +133,7 @@ def test_budget(org, priced, project, settings, fixed_now):
     project.costs_from = TUE  # only from Tue Sep 29: DEV1 Tue + Wed at $60
     project.save()
     assert by_code(costs_for(org.hr))["I-001"].total_cost == Decimal("960.00")
-    third = ProjectFactory(number=3, name="Data Warehouse")
+    third = ProjectFactory(code="I-003", name="Data Warehouse")
     listed = by_code(costs_for(org.hr, project="I-003"))
     assert (listed["I-003"].status, listed["I-003"].remaining, listed["I-003"].used) == (
         "No budget set", None, None
@@ -288,8 +288,8 @@ def test_seed_pay_and_budgets(demo_password, fixed_now):
     assert len(raised) == 1
     admin = Employee.objects.filter(is_admin=True, status="ACTIVE").first()
     statuses = {p.project.code: p.status for p in costs_for(admin, period="12w").by_project}
-    assert statuses["I-002"] == "Over budget" and statuses["I-003"] == "At risk"
-    assert statuses["I-001"] == "On track" and "I-008" not in statuses  # closed, no budget
+    assert statuses["I-0457"] == "Over budget" and statuses["I-9034"] == "At risk"
+    assert statuses["I-4711"] == "On track" and "I-3592" not in statuses  # closed, no budget
     assert {"On track", "At risk", "Over budget"} <= set(statuses.values())
     assert (
         AuditLog.objects.filter(entity_type="Pay", system_actor="seed_demo").count()

@@ -32,7 +32,7 @@ DETAIL_COLUMNS = (  # (heading, value, numeric) — one row per counted entry, n
     ("team", lambda r: r.person.team, False),
     ("department", lambda r: r.person.department, False),
     ("manager", lambda r: r.person.manager, False),
-    ("project_code", lambda r: r.project.code if r.project else "", False),
+    ("project_code", lambda r: r.project.code_label if r.project else "", False),
     ("project_name", lambda r: r.project.name if r.project else "", False),
     ("task_code", lambda r: r.task.code if r.task else "", False),
     ("task_name", lambda r: _task_name(r), False),
@@ -163,7 +163,7 @@ def _summary(report):
 
 
 def _by_project(report):
-    rows = [(p.code, p.name, hours(m), n) for p, m, n in report.by_project]
+    rows = [(p.code_label, p.name, hours(m), n) for p, m, n in report.by_project]
     rows.append(("Total", "", hours(report.project_total), report.with_hours))
     return ["I-code", "Project", "Hours", "People"], rows
 
@@ -275,7 +275,7 @@ def _by_task(report):
 def _matrix(report):
     tasks = _task_headings(report)
     rows = [
-        (p.code, p.name, *(hours(m) for m in report.matrix_row(p)), hours(total))
+        (p.code_label, p.name, *(hours(m) for m in report.matrix_row(p)), hours(total))
         for p, total, _ in report.by_project
     ]
     rows.append(

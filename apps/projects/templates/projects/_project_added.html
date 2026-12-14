@@ -1,0 +1,14 @@
+{# The answer to adding a project from a week grid (D-218). Context: added (added_projects.Added), task_lists (every active project's tasks). project_search.js picks the new project, or shows the projects to pick instead. #}{% if added.project %}
+<div data-role="project-added" data-value="{{ added.project.pk }}" data-label="{{ added.project }}" hidden></div>
+{% elif added.same_code %}{% with p=added.same_code %}
+<div class="project-add-similar" data-role="add-similar">
+  <p class="mb-2"><strong>{{ p.code }}</strong> is already the code of <strong>{{ p.name }}</strong>.{% if not p.active %} It is closed: ask HR to open it again.{% endif %}</p>
+  {% if p.active %}<button type="button" class="btn btn-sm btn-outline-primary" data-add-action="use" data-value="{{ p.pk }}" data-label="{{ p }}">Use {{ p }}</button>{% endif %}
+</div>{% endwith %}
+{% else %}
+<div class="project-add-similar" data-role="add-similar">
+  <p class="mb-2">These projects look like yours. If it is one of them, use it:</p>
+  <ul class="list-unstyled mb-2">{% for p in added.similar %}<li class="mb-1"><button type="button" class="btn btn-sm btn-outline-primary" data-add-action="use" data-value="{{ p.pk }}" data-label="{{ p }}">Use <span class="project-combo-code">{{ p.code_label }}</span> {{ p.name }}</button></li>{% endfor %}</ul>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-add-action="add-anyway">No, add mine as a new project</button>
+</div>
+{% endif %}{{ task_lists|json_script }}

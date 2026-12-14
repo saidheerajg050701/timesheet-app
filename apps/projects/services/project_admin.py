@@ -1,4 +1,4 @@
-"""Admin changes to projects and tasks (D-88, D-148, D-149, D-155, D-168): audited saves,
+"""Admin changes to projects and tasks (D-88, D-148, D-149, D-168, D-217): audited saves,
 the allowed-task list. Moved from directory_admin.py in Refactor R2 (D-174)."""
 
 from django.db import transaction
@@ -6,18 +6,19 @@ from django.db import transaction
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.directory.services.directory_admin import save_simple
-from apps.projects.services.projects import assign_code
+from apps.projects.services.codes import audit_id, clean_code
 from apps.timesheets.models import TimeEntry
+
+PROJECT_FIELDS = ("code", "name", "description", "active", "budget", "costs_from")
 
 
 def save_project(actor, project):
-    """Add or change a project; audited by its code (D-88). A new project gets the next I-code
-    (D-155); the code never changes afterwards."""
+    """Add or change a project; audited by its code (D-88). The code is the company's, as typed
+    by HR (D-217): normalized, checked and unique (codes.clean_code raises ValidationError);
+    empty = Code pending (D-220). HR may correct it later; every change is audited."""
     with transaction.atomic():
-        if project.pk is None:
-            assign_code(project)
-        fields = ("code", "name", "active", "budget", "costs_from")  # budget: D-168
-        return save_simple(actor, project, "Project", lambda p: p.code, fields)
+        project.code = clean_code(project.code, project=project)
+        return save_simple(actor, project, "Project", audit_id, PROJECT_FIELDS)
 
 
 def save_task(actor, task):
@@ -40,7 +41,7 @@ def set_project_tasks(actor, project, tasks):
             record(
                 AuditLog.Action.UPDATE,
                 "Project",
-                project.code,
+                audit_id(project),
                 actor=actor,
                 before={"tasks": sorted(t.code for t in old)},
                 after={"tasks": sorted(t.code for t in new)},

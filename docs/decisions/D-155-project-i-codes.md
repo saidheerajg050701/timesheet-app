@@ -1,6 +1,6 @@
 # D-155: Change 10b – Project I-codes
 
-- **Status:** Accepted
+- **Status:** Replaced by D-217
 - **Area:** Data
 - **From:** Change 10b – Project I-codes and project search (commit `8c00c54`)
 - **Recorded:** 2026-10-28
@@ -18,3 +18,7 @@ A decision in the **Data** area, recorded during Change 10b – Project I-codes 
 - **Checked by:** [T-134](../testing.md#t-134), [T-238](../testing.md#t-238), [T-239](../testing.md#t-239)
 - **Cited in code:** [`apps/analytics/services/metrics.py`](../../apps/analytics/services/metrics.py), [`apps/directory/services/demo/constants.py`](../../apps/directory/services/demo/constants.py), [`apps/directory/services/demo/projects.py`](../../apps/directory/services/demo/projects.py), [`apps/projects/admin.py`](../../apps/projects/admin.py), [`apps/projects/apps.py`](../../apps/projects/apps.py), [`apps/projects/models.py`](../../apps/projects/models.py), [`apps/projects/services/project_admin.py`](../../apps/projects/services/project_admin.py), [`apps/projects/services/projects.py`](../../apps/projects/services/projects.py), [`apps/timesheets/migrations/0008_project_i_codes.py`](../../apps/timesheets/migrations/0008_project_i_codes.py), [`tests/projects/integration/test_projects.py`](../../tests/projects/integration/test_projects.py)
 - **Related decisions:** [D-87](D-087-d-26-ends-for-directory-data-only.md), [D-88](D-088-every-admin-add-change-goes-through-apps.md), [D-150](D-150-charge-code.md)
+
+## Replaced by Change 20
+
+[D-217](D-217-change-20-the-companys-project-codes.md): projects carry the company's own codes, typed by HR or by the employee who adds a project; the app no longer numbers them (no `number`, no `assign_code`), codes may be corrected, and lists sort by code as text, Code pending last.

@@ -82,8 +82,9 @@ class PayMixin:
             )
 
     def _budgets(self):
-        """Budgets on I-001 … I-007 from their approved cost so far, so the demo shows On
-        track, At risk and Over budget; I-008 (closed) has none."""
+        """Budgets on the seven open projects (BUDGET_USE) from their approved cost so far, so
+        the demo shows On track, At risk and Over budget; the closed one (I-3592) and the one an
+        employee added (Code pending) have none."""
         costs = {}
         pay = rate_index(list(Employee.objects.values_list("pk", flat=True)))
         entries = TimeEntry.objects.filter(

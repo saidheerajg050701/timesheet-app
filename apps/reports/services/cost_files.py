@@ -30,7 +30,7 @@ DETAIL_COLUMNS = (  # (heading, value, kind) — one row per Project-work entry
     ("employee_name", lambda r: r.detail.person.name, "text"),
     ("team", lambda r: r.detail.person.team, "text"),
     ("manager", lambda r: r.detail.person.manager, "text"),
-    ("project_code", lambda r: r.detail.project.code, "text"),
+    ("project_code", lambda r: r.detail.project.code_label, "text"),
     ("project_name", lambda r: r.detail.project.name, "text"),
     ("task_code", lambda r: r.detail.task.code if r.detail.task else "", "text"),
     ("task_name", lambda r: r.detail.task.name if r.detail.task else TASK_NOT_RECORDED, "text"),
@@ -137,7 +137,7 @@ def _by_project(report):
     ]  # fmt: skip
     rows = [
         (
-            p.project.code,
+            p.project.code_label,
             p.project.name,
             p.budget if p.budget is not None else "No budget set",
             p.total_cost,

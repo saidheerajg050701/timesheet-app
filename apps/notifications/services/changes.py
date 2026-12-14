@@ -37,7 +37,10 @@ class WeekChanges:
 
 
 def row_label(row):
-    """ "I-001-DEV" for project work (tasks.charge_code), else the category, e.g. "Meetings"."""
+    """ "I-001-DEV" for project work (tasks.charge_code), else the category, e.g. "Meetings".
+    A project without a code: "Website (Code pending) · DEV" (D-220), never a made-up code."""
+    if row.get("code_pending"):
+        return f"{row['project']} · {row['task']}" if row["task"] else row["project"]
     if row["project"]:
         task = SimpleNamespace(code=row["task"]) if row["task"] else None
         return charge_code(SimpleNamespace(code=row["project"]), task)

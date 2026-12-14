@@ -98,3 +98,7 @@ a:focus-visible, .button:focus-visible, input:focus-visible, select:focus-visibl
 
 /* Import pages: a wide table scrolls in its own box, the page never does (D-203) */
 .import-changes { overflow-x: auto; margin-bottom: var(--ts-space-4); }
+
+/* Projects to review (D-219): the row's buttons side by side, wrapping on a phone */
+.review-actions { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); align-items: center; }
+.review-actions form { margin: 0; }

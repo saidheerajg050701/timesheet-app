@@ -1,0 +1,7 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px"><strong>{{ person }}</strong> ({{ person_code }}) added a project on {{ when }} while entering a timesheet ({{ where }}):</p>
+<p style="margin:0 0 12px"><strong>{{ code }}</strong> {{ project }}{% if description %}<br>{{ description }}{% endif %}</p>
+<p style="margin:0 0 12px">It can be used by everyone right away. Please review it in Admin → Projects → Projects to review: set or correct its code, rename it, close it, or merge it into the project it really is.</p>
+{% endblock %}
+{% block button %}Projects to review{% endblock %}

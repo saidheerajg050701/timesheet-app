@@ -233,7 +233,12 @@ def test_project_budgets_in_admin(org, project, login_as):
     url = reverse("admin:projects_project_change", args=[project.pk])
     page = client.get(url).content.decode()
     assert 'name="budget"' in page and 'name="costs_from"' in page
-    data = {"name": project.name, "active": "on", "tasks": [t.pk for t in project.tasks.all()]}
+    data = {
+        "code": project.code,
+        "name": project.name,
+        "active": "on",
+        "tasks": [t.pk for t in project.tasks.all()],
+    }
     client.post(url, {**data, "budget": "2500.50", "costs_from": "2026-09-01"})
     project.refresh_from_db()
     assert (project.budget, project.costs_from) == (Decimal("2500.50"), date(2026, 9, 1))

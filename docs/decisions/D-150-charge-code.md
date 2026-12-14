@@ -17,3 +17,7 @@ A decision in the **Data** area, recorded during Change 10 – Project tasks and
 
 - **Checked by:** no catalogued test cites this decision directly.
 - **Cited in code:** [`apps/projects/apps.py`](../../apps/projects/apps.py), [`apps/projects/models.py`](../../apps/projects/models.py), [`apps/projects/services/tasks.py`](../../apps/projects/services/tasks.py), [`apps/timesheets/grid.py`](../../apps/timesheets/grid.py), [`apps/timesheets/services/validation.py`](../../apps/timesheets/services/validation.py), [`static/css/theme.css`](../../static/css/theme.css), [`tests/projects/integration/test_tasks.py`](../../tests/projects/integration/test_tasks.py)
+
+## Changed by Change 20
+
+[D-220](D-220-change-20-code-pending-everywhere.md): a project without the company's code has the charge code "Code pending" — never a made-up one.

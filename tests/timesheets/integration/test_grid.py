@@ -85,7 +85,7 @@ def entry(
 @pytest.fixture
 def mixed_week(org, project):
     """Two projects, a meeting, a break and PTO, with two slots in one cell."""
-    other = ProjectFactory(number=2, name="Mobile App")
+    other = ProjectFactory(code="I-002", name="Mobile App")
     sheet = TimesheetFactory(employee=org.dev1, week_start=WEEK, status="DRAFT")
     entry(sheet, MONDAY, time(9), time(12), project=project, reason="Login page")
     entry(sheet, MONDAY, time(12), time(12, 30), category="BREAK", reason="Lunch")

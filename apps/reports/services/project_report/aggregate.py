@@ -134,7 +134,7 @@ def build_report(viewer, filters, managing, managers, candidates, entries, proje
         totals[project_id] = totals.get(project_id, 0) + minutes
     by_project = [
         (projects[pid], minutes, len(project_people[pid]))
-        for pid, minutes in sorted(totals.items(), key=lambda t: projects[t[0]].number)
+        for pid, minutes in sorted(totals.items(), key=lambda t: projects[t[0]].sort_key)
     ]
     by_week = [(start, *weeks.get(start, (0, 0))) for start in filters.starts]
     non_project = [

@@ -150,6 +150,19 @@ INVITATION_DAYS = env.int("INVITATION_DAYS", default=7)
 PASSWORD_RESET_MINUTES = env.int("PASSWORD_RESET_MINUTES", default=60)
 PASSWORD_RESET_MIN_SECONDS = 1.0  # every answer takes at least this long (D-199)
 
+# The company's project codes (Change 20, D-217): what a typed code must look like — a regular
+# expression the whole code (capitals, no spaces) must match — and the same in plain words for
+# messages. Change both together when the company tells its format; existing codes are kept.
+PROJECT_CODE_PATTERN = env.str("PROJECT_CODE_PATTERN", default="I[A-Z0-9-]{1,19}")
+PROJECT_CODE_FORMAT = env.str(
+    "PROJECT_CODE_FORMAT",
+    default="starts with I, then letters, digits or dashes, at most 20 characters (e.g. I-4711)",
+)  # shown as "A code <this>."
+# Projects one person may add from a week grid per day (D-218); empty or 0 = no limit.
+PROJECT_ADDS_PER_DAY = int(env.str("PROJECT_ADDS_PER_DAY", default="") or 0)
+# Email the HR admins when someone adds a project (D-218; only while NOTIFICATIONS_ENABLED).
+NOTIFY_HR_OF_NEW_PROJECTS = env.bool("NOTIFY_HR_OF_NEW_PROJECTS", default=True)
+
 # A login ends after this long without activity, and this long after logging in (D-200).
 SESSION_IDLE_MINUTES = env.int("SESSION_IDLE_MINUTES", default=30)
 SESSION_MAX_HOURS = env.int("SESSION_MAX_HOURS", default=12)

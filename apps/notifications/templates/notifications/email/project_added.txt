@@ -1,0 +1,7 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{{ person }} ({{ person_code }}) added a project on {{ when }} while entering a timesheet ({{ where }}):
+
+{{ code }} {{ project }}{% if description %}
+{{ description }}{% endif %}
+
+It can be used by everyone right away. Please review it in Admin → Projects → Projects to review: set or correct its code, rename it, close it, or merge it into the project it really is.
+{% endblock %}

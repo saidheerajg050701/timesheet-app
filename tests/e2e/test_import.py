@@ -25,7 +25,8 @@ def test_hr_imports_a_file_with_a_mistake_then_the_right_one(e2e_org, open_as):
     """T-419: E2E from the employee list HR opens Import data, downloads a template, uploads a CSV
     with a mistake and reads the line and what to fix, uploads the corrected Excel file, sees
     what would change and which column is ignored, confirms, and finds the new person; then
-    a project gets its code from the app (D-203)."""
+    a projects file adds one project with the company's code and one with Code pending (D-203,
+    D-221)."""
     hr = open_as(e2e_org.hr)
     hr.goto(reverse("admin:directory_employee_changelist"))
     hr.get_by_role("link", name="Import data").click()
@@ -72,14 +73,15 @@ def test_hr_imports_a_file_with_a_mistake_then_the_right_one(e2e_org, open_as):
     expect(hr.locator("#result_list")).to_contain_text("nia@yourcompany.com")
 
     hr.goto(reverse("admin:directory_employee_import_kind", args=["projects"]))
-    projects = b"name,allowed_tasks\nP-4711 Example,DEV\n"
+    projects = b"name,code,allowed_tasks\nExample,i-4711,DEV\nNo code yet,,DEV\n"
     hr.get_by_label("File:").set_input_files(
         {"name": "projects.csv", "mimeType": "text/csv", "buffer": projects}
     )
     hr.get_by_role("button", name="Check file").click()
     hr.get_by_role("button", name="Confirm import").click()
-    expect(hr.get_by_text("Projects imported: 1 created")).to_be_visible()
-    assert Project.objects.get(name="P-4711 Example").code == "I-002"
+    expect(hr.get_by_text("Projects imported: 2 created")).to_be_visible()
+    assert Project.objects.get(name="Example").code == "I-4711"  # the company's code (D-221)
+    assert Project.objects.get(name="No code yet").code is None  # Code pending
 
 
 def test_hr_imports_the_company_file_as_it_is(e2e_org, open_as):

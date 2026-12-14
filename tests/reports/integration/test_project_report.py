@@ -77,7 +77,7 @@ def sheet(employee, week=WEEK1, status="APPROVED"):
 
 @pytest.fixture
 def mobile(db):
-    return ProjectFactory(number=2, name="Mobile App")
+    return ProjectFactory(code="I-002", name="Mobile App")
 
 
 @pytest.fixture
@@ -339,7 +339,7 @@ def test_excel(org, booked, login_as, fixed_now):
     assert load_workbook(io.BytesIO(own.content)).sheetnames == list(OWN_TABS)
 
 
-def test_csv_and_audit(org, booked, login_as, fixed_now):
+def test_csv_and_audit(org, booked, project, login_as, fixed_now):
     """T-250: the CSV Detail has one row per counted entry with the agreed columns, no reasons,
     formula-safe text and the agreed file name; its hours add up to the Total time; every
     download writes one EXPORT audit row and nothing else (D-163)."""
@@ -375,7 +375,7 @@ def test_csv_and_audit(org, booked, login_as, fixed_now):
         ("ProjectReport", "2026-09-27..2026-10-10", org.hr, "csv"),
         ("ProjectReport", "2026-09-27..2026-10-10", org.hr, "xlsx"),
     ]
-    assert exports[0].after["filters"]["project"] == ["I-001"]
+    assert exports[0].after["filters"]["project"] == [str(project.pk)]  # by id (D-220)
     assert exports[0].after["rows"] == len(rows) - 1
     assert AuditLog.objects.exclude(action="EXPORT").count() == 0
     assert TimeEntry.objects.count() == entries_before

@@ -5,7 +5,7 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-217, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-222, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
 and the guide write it (D-01 … D-216).
 
@@ -165,11 +165,11 @@ and the guide write it (D-01 … D-216).
 | [D-152](D-152-grid-rows-per-category-project-task.md) | Grid rows per (category, project, task) | Grid | Change 10 – Project tasks and charge codes | Accepted |
 | [D-153](D-153-hours-by-task-and-by-charge-code.md) | Hours by task and by charge code | Analytics | Change 10 – Project tasks and charge codes | Accepted |
 | [D-154](D-154-demo-tasks-seed-demo.md) | Demo tasks (seed_demo) | Data | Change 10 – Project tasks and charge codes | Accepted |
-| [D-155](D-155-project-i-codes.md) | Change 10b – Project I-codes | Data | Change 10b – Project I-codes and project search | Accepted |
+| [D-155](D-155-project-i-codes.md) | Change 10b – Project I-codes | Data | Change 10b – Project I-codes and project search | Replaced by D-217 |
 | [D-156](D-156-migration-timesheets-0008-project-i-codes.md) | Migration timesheets/0008_project_i_codes | Data | Change 10b – Project I-codes and project search | Accepted |
 | [D-157](D-157-project-search-box.md) | Project search box | Grid | Change 10b – Project I-codes and project search | Accepted |
 | [D-158](D-158-your-recent-projects.md) | "Your recent projects" | Grid | Change 10b – Project I-codes and project search | Accepted |
-| [D-159](D-159-i-codes-everywhere-from-the-start.md) | I-codes everywhere from the start | Data | Change 10b – Project I-codes and project search | Accepted |
+| [D-159](D-159-i-codes-everywhere-from-the-start.md) | I-codes everywhere from the start | Data | Change 10b – Project I-codes and project search | Replaced by D-217 |
 | [D-160](D-160-reports-project-hours-who-sees-what.md) | Change 11 – Reports → Project hours: who sees what | Reports | Change 11 – Reports → Project hours | Accepted |
 | [D-161](D-161-what-counts.md) | What counts | Reports | Change 11 – Reports → Project hours | Accepted |
 | [D-162](D-162-by-manager-and-by-employee.md) | By manager and By employee | Reports | Change 11 – Reports → Project hours | Accepted |
@@ -227,3 +227,8 @@ and the guide write it (D-01 … D-216).
 | [D-214](D-214-change-18-tasks-wait-for-the-start-up.md) | Change 18 – tasks wait for the start-up | Operations | Change 18 – the company's file as it is | Accepted |
 | [D-215](D-215-change-19-create-your-own-login.md) | Change 19 – employees create their own login with their company email | Login | Change 19 – create your own login | Accepted |
 | [D-216](D-216-change-19-hr-hears-of-logins-with-a-role.md) | Change 19 – HR hears of every new login with a role | Login | Change 19 – create your own login | Accepted |
+| [D-217](D-217-change-20-the-companys-project-codes.md) | Change 20 – projects carry the company's own codes | Data | Change 20 – the company's project codes | Accepted |
+| [D-218](D-218-change-20-add-a-missing-project.md) | Change 20 – employees add a missing project from the week grid | Timesheets | Change 20 – the company's project codes | Accepted |
+| [D-219](D-219-change-20-hr-reviews-and-merges-projects.md) | Change 20 – HR reviews added projects and merges duplicates | Data | Change 20 – the company's project codes | Accepted |
+| [D-220](D-220-change-20-code-pending-everywhere.md) | Change 20 – "Code pending" everywhere, never a made-up code | Reports | Change 20 – the company's project codes | Accepted |
+| [D-221](D-221-change-20-project-import-takes-the-companys-codes.md) | Change 20 – the projects file takes the company's codes as given | Data | Change 20 – the company's project codes | Accepted |

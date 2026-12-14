@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from datetime import time
 from decimal import Decimal, InvalidOperation
 
-from apps.projects.models import Project, Task
+from apps.projects.models import Task
+from apps.projects.services.merge import current_projects
 from apps.timesheets.models import TimeEntry
 from apps.timesheets.services.calendar import week_days
 from apps.timesheets.services.validation import CATEGORY_LABELS, EntryData, day_label, duration
@@ -88,7 +89,7 @@ def parse_entries(post, week_start):
     are checked by validate_entries when saving.
     """
     parsed = ParsedEntries()
-    projects = {str(p.pk): p for p in Project.objects.all()}
+    projects = current_projects()  # a merged project saves to its target (D-219)
     tasks = {t.code: t for t in Task.objects.all()}
     days = {d.isoformat(): d for d in week_days(week_start)}
     indexes = sorted({int(m.group(1)) for key in post if (m := ROW_KEY.match(key))})

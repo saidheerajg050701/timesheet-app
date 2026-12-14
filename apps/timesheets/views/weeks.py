@@ -9,6 +9,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.directory.services.permissions import can_add_project
+from apps.projects.services.added_projects import add_choices
 from apps.projects.services.projects import project_options
 from apps.projects.services.tasks import task_choices
 from apps.timesheets.forms import CATEGORY_GROUPS, parse_entries, parse_grid_keys
@@ -207,31 +209,46 @@ def _week_context(me, state, attempt, now):
     }
 
 
+ADD_FROM = {"timesheet": "own", "request": "edit", "approval_week": "approval"}  # D-218
+
+
 def editor_urls(name, *args):
-    """(rows_url, projects_url) of one week editor — "timesheet" (the employee's own week),
-    "request" (Edit directly) or "approval_week" (the Approvals edit): where its row actions
-    post the week as typed (D-129) and where its project search box asks (D-157)."""
-    return reverse(f"{name}_rows", args=args), reverse(f"{name}_projects", args=args)
+    """(rows_url, projects_url, add_url) of one week editor — "timesheet" (the employee's own
+    week), "request" (Edit directly) or "approval_week" (the Approvals edit): where its row
+    actions post the week as typed (D-129), where its project search box asks (D-157) and where
+    a missing project is added, saying from which grid (D-218)."""
+    add_url = f"{reverse('project_add')}?where={ADD_FROM[name]}"
+    return reverse(f"{name}_rows", args=args), reverse(f"{name}_projects", args=args), add_url
 
 
 def grid_choices(week_start, urls):
     """What the editable grid's "+ Add row" and ⋮ dialogs offer: categories, a project search
     box (active projects, D-18, D-157) and each project's allowed active tasks (D-152)."""
-    rows_url, projects_url = urls
+    rows_url, projects_url, add_url = urls
     return {
         "row_url": reverse("timesheet_row", args=[week_start]),
         "rows_url": rows_url,
         "projects_url": projects_url,
+        "add_url": add_url,
         "category_groups": CATEGORY_GROUPS,
         "task_choices": task_choices(),
     }
 
 
 def project_list(request, employee, week_start):
-    """HTMX: the project search box's list for `employee`'s week (D-157, D-158). The caller
-    has already checked that this user may edit that week."""
-    groups = project_options(request.GET.get("q", ""), employee, week_start)
-    return render(request, "projects/_project_options.html", {"groups": groups})
+    """HTMX: the project search box's list for `employee`'s week (D-157, D-158), then what can
+    be added when the project isn't there (D-218), with every listed project's tasks (a project
+    added after the page was drawn has them too). The caller has already checked that this user
+    may edit that week."""
+    text = request.GET.get("q", "")
+    context = {
+        "groups": project_options(text, employee, week_start),
+        "choices": add_choices(text, request.user.employee, timezone.now())
+        if can_add_project(request.user.employee)
+        else None,
+        "task_lists": task_choices(),
+    }
+    return render(request, "projects/_project_options.html", context)
 
 
 def copy_offer(employee, week_start, grid):

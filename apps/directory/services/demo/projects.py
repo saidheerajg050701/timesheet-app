@@ -1,15 +1,18 @@
-"""The seeder's projects and their tasks (D-154, D-155)."""
+"""The seeder's projects and their tasks (D-154; company codes, Change 20, D-217)."""
+
+from datetime import datetime, time, timedelta
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import build
 from apps.directory.services.demo.constants import (
+    ADDED_PROJECT,
     PROJECT_TASKS,
     PROJECTS,
     SYSTEM_ACTOR,
     TEAM_TASKS,
 )
 from apps.projects.models import Project, Task
-from apps.projects.services.projects import assign_code
+from apps.projects.services.codes import audit_id
 from apps.timesheets.models import TimeEntry
 
 
@@ -17,13 +20,11 @@ class ProjectsMixin:
     """Part of _Seeder (__init__.py); uses its attributes (self.rng, self.audit, …)."""
 
     def _projects(self):
-        """The projects, each with its allowed tasks (the 9 default tasks come from migration
-        timesheets/0007, D-148, D-154)."""
+        """The projects with the company's made-up codes, each with its allowed tasks (the 9
+        default tasks come from migration timesheets/0007, D-148, D-154)."""
         projects = []
-        for name, active in PROJECTS:  # the app's own I-code rule (D-155)
-            project = assign_code(Project(name=name, active=active))
-            project.save()
-            projects.append(project)
+        for code, name, active in PROJECTS:
+            projects.append(Project.objects.create(code=code, name=name, active=active))
         self.tasks = {t.code: t for t in Task.objects.all()}
         for project in projects:
             codes = PROJECT_TASKS[project.code]
@@ -54,3 +55,53 @@ class ProjectsMixin:
         for entry in week.entries:
             if entry.category == TimeEntry.Category.PROJECT:
                 entry.task = self._task_for(entry.project, week.employee.team.name)
+
+    def _added_project(self, weeks):
+        """An Operations analyst (not the one whose week the manager edits) added a project
+        from their week as "Other" — Code pending, the standard task list — and booked the
+        first day of project work of the last finished week to it (D-218). It waits in
+        Projects to review (D-219); no random choice, so the rest of the demo is unchanged."""
+        week_start = self.last_completed + timedelta(weeks=1)
+        project_work = TimeEntry.Category.PROJECT
+        week = next(
+            (
+                w
+                for w in weeks
+                if w.employee.team.name == "Operations"
+                and w.employee.employee_code != self.edited_code
+                and w.week_start == week_start
+                and any(e.category == project_work for e in w.entries)
+            ),
+            None,
+        )
+        if week is None:
+            return None
+        day = min(e.work_date for e in week.entries if e.category == project_work)
+        added_at = datetime.combine(day, time(8, 30), tzinfo=self.tz)
+        name, description = ADDED_PROJECT
+        project = Project.objects.create(
+            name=name, description=description, added_by=week.employee, added_at=added_at
+        )
+        project.tasks.set([t for t in self.tasks.values() if t.active])
+        for entry in week.entries:
+            if entry.category == project_work and entry.work_date == day:
+                entry.project = project
+        self.audit.append(
+            build(
+                AuditLog.Action.CREATE,
+                "Project",
+                audit_id(project),
+                actor=week.employee,
+                at=added_at,
+                after={
+                    "id": project.pk,
+                    "code": None,
+                    "name": project.name,
+                    "description": project.description,
+                    "added_by": week.employee.employee_code,
+                    "where": "own week",
+                    "tasks": sorted(t.code for t in project.tasks.all()),
+                },
+            )
+        )
+        return project

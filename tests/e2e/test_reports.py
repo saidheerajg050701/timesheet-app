@@ -27,7 +27,7 @@ pytestmark = E2E
 def test_employee_project_hours_report(e2e_org, make_week, open_as):
     """T-252: E2E Sara opens Reports → Project hours: only her own hours; filters to one
     project with the search box; downloads Excel and CSV with her code in the names (D-160)."""
-    mobile = ProjectFactory(number=2, name="Mobile App")
+    mobile = ProjectFactory(code="I-002", name="Mobile App")
     week = make_week(e2e_org.dev2, PERIOD, status="APPROVED")
     week.entries.filter(work_date=PERIOD + timedelta(days=5)).update(project=mobile)  # Friday
     make_week(e2e_org.dev1, PERIOD, status="APPROVED")  # John's hours never show for Sara
@@ -39,12 +39,12 @@ def test_employee_project_hours_report(e2e_org, make_week, open_as):
     expect(page.locator("#by-employee")).to_have_count(0)
     expect(page.get_by_label("People", exact=True)).to_have_count(0)  # no scope for an employee
     choose_report_project(page, "mobile", "I-002 Mobile App")
-    expect(page).to_have_url(re.compile(r"project=I-002"))
+    expect(page).to_have_url(re.compile(rf"project={mobile.pk}$"))  # by id (D-220)
     expect(page.locator("#summary-project")).to_have_text("8.00")
     expect(page.locator("#by-project-table tbody tr")).to_have_count(1)
     downloads(page, "project-hours_DEV2_")
     exports = AuditLog.objects.filter(action="EXPORT", actor=e2e_org.dev2)
-    assert [e.after["filters"]["project"] for e in exports] == [["I-002"], ["I-002"]]
+    assert [e.after["filters"]["project"] for e in exports] == [[str(mobile.pk)]] * 2
 
 
 def test_director_project_hours_report(e2e_org, make_week, open_as):
@@ -58,7 +58,7 @@ def test_director_project_hours_report(e2e_org, make_week, open_as):
     for manager in (e2e_org.manager, e2e_org.ops_manager):
         manager.manager = director
         manager.save()
-    mobile = ProjectFactory(number=2, name="Mobile App")
+    mobile = ProjectFactory(code="I-002", name="Mobile App")
     make_week(e2e_org.dev1, PERIOD, status="APPROVED")
     make_week(e2e_org.dev2, PERIOD, status="APPROVED")
     ops = make_week(e2e_org.ops1, PERIOD, status="APPROVED")
@@ -110,7 +110,7 @@ def test_pay_and_project_budget_in_a_real_browser(e2e_org, make_week, open_as):
     for manager in (e2e_org.manager, e2e_org.ops_manager):
         manager.manager = director
         manager.save()
-    mobile = ProjectFactory(number=2, name="Mobile App", budget=Decimal("100000"))
+    mobile = ProjectFactory(code="I-002", name="Mobile App", budget=Decimal("100000"))
     portal = e2e_org.project
     portal.budget = Decimal("2000")
     portal.save()

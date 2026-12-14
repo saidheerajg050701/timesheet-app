@@ -1,6 +1,7 @@
 // Reports → Project hours (Change 11, D-160–D-163). Convenience only: the filters are a plain
 // GET form (every value is checked again on the server), and the chart has a table with the
-// same numbers. Chosen projects become removable chips posted as project=I-001.
+// same numbers. Chosen projects become removable chips posted as project=<the project's id>
+// (a project may have no code yet, D-220).
 // Started for every page through TS.onPage (D-179): pages change without a reload.
 window.TS.onPage(function () {
   var form = document.getElementById("report-filters");
@@ -24,8 +25,8 @@ window.TS.onPage(function () {
     form.addEventListener("project-chosen", function (event) {
       var label = event.detail.label;
       if (!event.detail.value || !label) return; // typing again: nothing chosen yet
-      var code = label.split(" ")[0];
-      if (!chips.querySelector('input[value="' + code + '"]')) {
+      var id = event.detail.value;
+      if (!chips.querySelector('input[value="' + id + '"]')) {
         var all = chips.querySelector("[data-role=all-projects]");
         if (all) all.remove();
         var chip = document.createElement("span");
@@ -34,7 +35,7 @@ window.TS.onPage(function () {
         var input = document.createElement("input");
         input.type = "hidden";
         input.name = "project";
-        input.value = code;
+        input.value = id;
         var remove = document.createElement("button");
         remove.type = "button";
         remove.className = "btn-close btn-close-sm";

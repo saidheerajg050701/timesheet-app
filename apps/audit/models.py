@@ -92,7 +92,7 @@ class PayView(models.Model):
         "directory.Employee", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     people = models.CharField(max_length=200, blank=True)  # e.g. "Everyone"
-    projects = models.TextField(blank=True)  # I-codes; empty = all, where projects matter
+    projects = models.TextField(blank=True)  # codes (Code pending: the name); empty = all
     period_start = models.DateField(null=True, blank=True)
     period_end = models.DateField(null=True, blank=True)
     details = models.JSONField(default=dict, blank=True)

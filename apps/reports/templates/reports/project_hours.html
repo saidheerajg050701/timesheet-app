@@ -65,7 +65,7 @@
   <div class="filter-field filter-field-wide report-projects">
     {% include "projects/_project_combo.html" with combo_id="report-project" value="" label="" hidden=False only %}
     <div class="filter-chips" data-role="project-chips" aria-label="Chosen projects">
-      {% for p in f.projects %}<span class="report-chip">{{ p.code }} {{ p.name }}<input type="hidden" name="project" value="{{ p.code }}"><button type="button" class="btn-close btn-close-sm" data-role="remove-project" aria-label="Remove {{ p.code }} {{ p.name }}"></button></span>{% empty %}<span data-role="all-projects">All projects</span>{% endfor %}
+      {% for p in f.projects %}<span class="report-chip">{{ p }}<input type="hidden" name="project" value="{{ p.pk }}"><button type="button" class="btn-close btn-close-sm" data-role="remove-project" aria-label="Remove {{ p }}"></button></span>{% empty %}<span data-role="all-projects">All projects</span>{% endfor %}
     </div>
   </div>
   {% if not report.own %}
@@ -100,7 +100,7 @@
         <div style="height: 220px"><canvas id="report-chart" role="img" aria-label="Bar chart of hours per project; the same numbers are in the table below"></canvas></div>
         <div class="table-responsive"><table class="table table-sm small mb-0 mt-2" id="by-project-table">
           <thead><tr><th scope="col">I-code</th><th scope="col">Project</th><th scope="col" class="text-end">Hours</th><th scope="col" class="text-end">People</th></tr></thead>
-          <tbody>{% for p, minutes, people in report.by_project %}<tr><th scope="row" class="fw-normal"><span class="grid-code">{{ p.code }}</span></th><td>{{ p.name }}{% if not p.active %} <span class="text-body-secondary">(inactive)</span>{% endif %}</td><td class="text-end">{{ minutes|hours2 }}</td><td class="text-end">{{ people }}</td></tr>{% endfor %}</tbody>
+          <tbody>{% for p, minutes, people in report.by_project %}<tr><th scope="row" class="fw-normal"><span class="grid-code">{{ p.code_label }}</span></th><td>{{ p.name }}{% if not p.active %} <span class="text-body-secondary">(inactive)</span>{% endif %}</td><td class="text-end">{{ minutes|hours2 }}</td><td class="text-end">{{ people }}</td></tr>{% endfor %}</tbody>
           <tfoot><tr><th scope="row" colspan="2">Total</th><td class="text-end fw-semibold">{{ report.project_total|hours2 }}</td><td></td></tr></tfoot>
         </table></div>
       {% else %}<p class="text-body-secondary mb-0">No project hours for these filters.</p>{% endif %}
@@ -122,7 +122,7 @@
   <h2 class="h6 text-body-secondary">Project × task</h2>
   <div class="table-responsive"><table class="table table-sm small mb-0" id="project-task-table">
     <thead><tr><th scope="col">Project</th>{% for t in report.task_columns %}<th scope="col" class="text-end"{% if t %} title="{{ t.name }}"{% endif %}>{% if t %}{{ t.code }}{% else %}Not recorded{% endif %}</th>{% endfor %}<th scope="col" class="text-end">Total</th></tr></thead>
-    <tbody>{% for p, cells, total in report.matrix_rows %}<tr><th scope="row" class="fw-normal text-nowrap">{{ p.code }} {{ p.name }}</th>{% for m in cells %}<td class="text-end{% if not m %} text-body-tertiary{% endif %}">{{ m|hours2 }}</td>{% endfor %}<td class="text-end fw-semibold">{{ total|hours2 }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for p, cells, total in report.matrix_rows %}<tr><th scope="row" class="fw-normal text-nowrap">{{ p }}</th>{% for m in cells %}<td class="text-end{% if not m %} text-body-tertiary{% endif %}">{{ m|hours2 }}</td>{% endfor %}<td class="text-end fw-semibold">{{ total|hours2 }}</td></tr>{% endfor %}</tbody>
     <tfoot><tr><th scope="row">Total</th>{% for code, name, m in report.by_task %}<td class="text-end">{{ m|hours2 }}</td>{% endfor %}<td class="text-end fw-semibold">{{ report.project_total|hours2 }}</td></tr></tfoot>
   </table></div>
 </div></div>

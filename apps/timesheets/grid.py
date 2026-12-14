@@ -198,12 +198,13 @@ def cell_id(category, project, day, task=""):
 
 
 def row_label(category, project, projects, task="", tasks=None):
-    """ "I-001 Customer Portal · DEV Development" (history: "… · Task not recorded");
-    the category label for everything else (D-150)."""
+    """ "I-001 Customer Portal · DEV Development" (history: "… · Task not recorded"; no code
+    yet: "Website (Code pending) · DEV Development", D-220); the category label for everything
+    else (D-150)."""
     if category != TimeEntry.Category.PROJECT:
         return ROW_LABELS.get(category, category)
     found = projects.get(project)
-    name = f"{found.code} {found.name}" if found else "Unknown project"
+    name = str(found) if found else "Unknown project"
     known = (tasks or {}).get(task)
     shown = task_label(known) if known else (task or task_label(None))
     return f"{name}{LABEL_SEPARATOR}{shown}"
@@ -281,9 +282,9 @@ def build_grid(
 
     def order(key):
         category, project, task = key
-        number = projects[project].number if project in projects else 0  # I-999 before I-1000
+        place = projects[project].sort_key if project in projects else (False, "", "", 0)
         known = tasks.get(task)
-        return ROW_ORDER.index(category), number, project, (known.sort_order if known else -1), task
+        return ROW_ORDER.index(category), place, project, (known.sort_order if known else -1), task
 
     grid_rows, cells = [], {}
     for category, project, task in sorted(wanted, key=order):

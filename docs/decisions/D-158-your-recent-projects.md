@@ -17,3 +17,7 @@ A decision in the **Grid** area, recorded during Change 10b – Project I-codes 
 
 - **Checked by:** [T-242](../testing.md#t-242)
 - **Cited in code:** [`apps/projects/services/projects.py`](../../apps/projects/services/projects.py), [`apps/projects/templates/projects/_project_options.html`](../../apps/projects/templates/projects/_project_options.html), [`apps/timesheets/views/requests.py`](../../apps/timesheets/views/requests.py), [`apps/timesheets/views/weeks.py`](../../apps/timesheets/views/weeks.py), [`tests/projects/integration/test_projects.py`](../../tests/projects/integration/test_projects.py)
+
+## Changed by Change 20
+
+[D-217](D-217-change-20-the-companys-project-codes.md): sorted by code as text, Code pending last.

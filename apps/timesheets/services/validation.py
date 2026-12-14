@@ -146,7 +146,7 @@ def _row_problems(entry):
         if entry.project is None:
             problems.append("project work needs a project.")
         elif not entry.project.active:
-            problems.append(f"project {entry.project.code} is no longer active.")
+            problems.append(f"project {entry.project.reference} is no longer active.")
         elif problem := task_problem(entry.project, entry.task):  # D-151
             problems.append(problem)
     else:

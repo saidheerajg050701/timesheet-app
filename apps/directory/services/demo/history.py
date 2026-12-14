@@ -56,6 +56,7 @@ class HistoryMixin:
                 self._book_tasks(week)
                 weeks.append(week)
         self._manager_edit(weeks, projects)
+        self._added_project(weeks)  # Change 20 (D-218)
         return weeks
 
     def _random_kind(self, week_start):

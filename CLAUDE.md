@@ -46,9 +46,19 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
 - Project work is booked to a project and a task (D-148–D-152): the task rule lives only in
   apps/timesheets/services/validation.py with apps/projects/services/tasks.py; the charge code
   "<project>-<task>" is computed by tasks.charge_code, never stored. Payroll never sees tasks.
-- Project codes are I-001, I-002, … (D-155): assigned only by apps/projects/services/projects.py
-  (assign_code, never typed or edited, never reused) and sorted by Project.number, never as text.
-  Project search matching lives only in projects.search_projects (D-157).
+- Project codes are the company's own (Change 20, D-217; the app numbers nothing): every typed
+  code goes through apps/projects/services/codes.py only (normalize: capitals, no spaces; the
+  format is PROJECT_CODE_PATTERN / PROJECT_CODE_FORMAT; unique; empty = "Code pending", never a
+  made-up code, D-220 — show it with Project.code_label / str(project) / reference). Sort projects
+  with Project.BY_CODE (database) or Project.sort_key (Python), never by id; key totals and links
+  by the project's id, never by its code. Audit rows name a project by codes.audit_id. Project
+  search matching lives only in projects.search_projects (D-157).
+- A missing project added from a week grid (D-218): only apps/projects/services/added_projects.py
+  (similar names, the optional daily limit PROJECT_ADDS_PER_DAY, the standard tasks, the HR email
+  events.project_added) through POST /projects/add/ (permissions.can_add_project). HR's review and
+  merge (D-219): review.py and merge.py only (permissions.can_review_projects); a merge changes
+  only the entries' project, never hours, approvals or payroll; the week form reads a merged
+  project as its target (merge.current_projects). The projects file takes codes as given (D-221).
 - Reports → Project hours (D-160–D-164): every number comes from
   apps/reports/services/project_report/ (page, Excel and CSV alike; who is in it only from
   report_people; which People / Group by choices are offered only from scope_options /
@@ -151,9 +161,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-452 and get a row in the
+  tests in the same change. New catalogued tests continue at T-465 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-217 …) as a new file
+- Decisions: a new decision takes the next number (D-222 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.

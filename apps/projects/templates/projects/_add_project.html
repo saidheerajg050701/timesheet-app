@@ -1,0 +1,15 @@
+{# A missing project, added from a week grid's "+ Add row" or Change row dialog (Change 20, D-218): shown below the project search box by project_search.js, which posts it to /projects/add/. The inputs have no name: they are never posted with the week. Context: code ("" for Other: Code pending), prefix (ids), where. #}
+<div class="project-add-form" data-role="add-form" data-code="{{ code }}" data-where="{{ where }}">
+  <p class="project-add-title" id="{{ prefix }}-title">{% if code %}New project with code <strong>{{ code }}</strong>{% else %}New project, <strong>Code pending</strong>{% endif %}</p>
+  {% if not code %}<p class="small text-body-secondary mb-2">HR adds the company's code later. Everyone can use the project right away.</p>{% endif %}
+  <label class="form-label" for="{{ prefix }}-name">Project name</label>
+  <input type="text" class="form-control mb-2" id="{{ prefix }}-name" data-role="add-name" maxlength="120" autocomplete="off" aria-describedby="{{ prefix }}-title">
+  <label class="form-label" for="{{ prefix }}-description">Description <span class="text-body-secondary">(optional)</span></label>
+  <textarea class="form-control mb-2" id="{{ prefix }}-description" data-role="add-description" rows="2" maxlength="500"></textarea>
+  <div data-role="add-answer"></div>
+  <p class="invalid-feedback d-block" data-role="add-error" role="alert" hidden></p>
+  <div class="project-add-actions">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-add-action="back">Back to the list</button>
+    <button type="button" class="btn btn-sm btn-primary" data-add-action="add">Add project</button>
+  </div>
+</div>

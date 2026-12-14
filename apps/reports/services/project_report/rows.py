@@ -158,4 +158,4 @@ class ProjectReport:
 
     @property
     def chart_data(self):
-        return [{"label": p.code, "hours": hours(m)} for p, m, _ in self.by_project]
+        return [{"label": p.code_label, "hours": hours(m)} for p, m, _ in self.by_project]

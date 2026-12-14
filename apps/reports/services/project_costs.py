@@ -170,7 +170,7 @@ class CostReport:
     def chart_data(self):
         return [
             {
-                "label": p.project.code,
+                "label": p.project.code_label,
                 "cost": float(p.total_cost),
                 "budget": float(p.budget) if p.budget is not None else None,
             }
@@ -249,19 +249,19 @@ def _project_lines(hours, rows, everyone):
     lines = {}
     for row in rows:
         project = row.detail.project
-        line = lines.setdefault(project.pk, ProjectLine(project.code, project=project))
+        line = lines.setdefault(project.pk, ProjectLine(project.code_label, project=project))
         line.add(row)
         line.people.add(row.detail.person.employee.pk)
     chosen = hours.filters.projects
     if chosen:
         for project in chosen:
-            lines.setdefault(project.pk, ProjectLine(project.code, project=project))
+            lines.setdefault(project.pk, ProjectLine(project.code_label, project=project))
         lines = {pk: line for pk, line in lines.items() if pk in {p.pk for p in chosen}}
     elif everyone:  # admins and payroll: every project with a budget, even without hours here
         for project in Project.objects.filter(budget__isnull=False):
-            lines.setdefault(project.pk, ProjectLine(project.code, project=project))
+            lines.setdefault(project.pk, ProjectLine(project.code_label, project=project))
     _whole_project_costs(lines)
-    return sorted(lines.values(), key=lambda line: line.project.number)
+    return sorted(lines.values(), key=lambda line: line.project.sort_key)
 
 
 def _whole_project_costs(lines):

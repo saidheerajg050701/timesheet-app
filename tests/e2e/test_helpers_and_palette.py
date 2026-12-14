@@ -187,7 +187,8 @@ def test_command_palette_in_the_browser(e2e_org, make_week, open_as, browser, li
     expect(options.first).to_have_text(re.compile("I-001"))  # this search's own result
     expect(options).to_have_count(1)
     options.first.click()
-    expect(page).to_have_url(re.compile(r"/reports/project-hours/\?project=I-001$"))
+    project = e2e_org.project.pk  # links choose a project by its id (Change 20, D-220)
+    expect(page).to_have_url(re.compile(rf"/reports/project-hours/\?project={project}$"))
     expect(page.get_by_role("heading", level=1)).to_have_text("Project hours")
     assert page.evaluate(MARKED)
 
@@ -240,7 +241,7 @@ def test_command_palette_in_the_browser(e2e_org, make_week, open_as, browser, li
     with login_page_held(page):
         page.keyboard.press("Control+k")
         expect(toast(page)).to_have_text(EXPIRED)
-    expect(page).to_have_url(login_page_for("/reports/project-hours/?project=I-001"))
+    expect(page).to_have_url(login_page_for(f"/reports/project-hours/?project={project}"))
 
 
 def test_reopened_palette_starts_empty(e2e_org, open_as):

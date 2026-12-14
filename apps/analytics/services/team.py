@@ -116,13 +116,9 @@ def compliance(stats, now):
 
 
 def team_projects(stats):
-    """[(code, name, minutes)] across the selected people, largest first."""
-    totals = {}
-    for person in stats:
-        for code, name, minutes in metrics.hours_by_project(person.rows):
-            _, _, sofar = totals.get(code, (code, name, 0))
-            totals[code] = (code, name, sofar + minutes)
-    return sorted(totals.values(), key=lambda t: (-t[2], t[0]))
+    """[(code, name, minutes)] across the selected people, largest first (one rule:
+    metrics.hours_by_project, D-220)."""
+    return metrics.hours_by_project(_all_rows(stats))
 
 
 def _all_rows(stats):

@@ -12,7 +12,6 @@ from factory.django import DjangoModelFactory
 
 from apps.directory.models import Employee, Team, User
 from apps.projects.models import Project, Task
-from apps.projects.services.projects import format_code
 from apps.timesheets.models import TimeEntry, Timesheet
 
 TEST_PASSWORD = "Test-Password-123!"
@@ -90,8 +89,7 @@ class ProjectFactory(DjangoModelFactory):
         model = Project
         skip_postgeneration_save = True  # the tasks hook only sets the many-to-many list
 
-    number = factory.Sequence(lambda n: 900 + n)  # tests choose low numbers: number=2 → I-002
-    code = factory.LazyAttribute(lambda o: format_code(o.number))
+    code = factory.Sequence(lambda n: f"I-{900 + n}")  # tests choose low ones: code="I-002"
     name = factory.Sequence(lambda n: f"Project {n}")
 
     @factory.post_generation

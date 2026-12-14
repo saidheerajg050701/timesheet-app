@@ -1,0 +1,30 @@
+{% extends "admin/projects/project/_page.html" %}{% load timesheet_tags %}
+{% block content %}
+<p>Projects someone added while entering a timesheet and that nobody has reviewed yet, and every project still without the company's code ("Code pending"). Open a project to <strong>set or correct its code, rename it or close it</strong> (clear Active). <strong>Mark reviewed</strong> when it is right; a project with Code pending stays here until it has a code. <strong>Merge</strong> a duplicate into the project it really is: its entries move there, and nothing else changes (hours, approvals, pay and payroll registers stay as they are).</p>
+{% if rows %}
+<div class="import-changes"><table id="projects-to-review">
+  <thead><tr><th scope="col">Code</th><th scope="col">Project</th><th scope="col">Added by</th><th scope="col">Added</th><th scope="col">Hours logged</th><th scope="col">People</th><th scope="col">Reviewed</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+    {% for row in rows %}{% with p=row.project %}
+      <tr data-project="{{ p.pk }}">
+        <td>{{ p.code_label }}</td>
+        <td><a href="{% url 'admin:projects_project_change' p.pk %}">{{ p.name }}</a>{% if p.description %}<div class="help">{{ p.description }}</div>{% endif %}</td>
+        <td>{% if p.added_by %}{{ p.added_by.employee_code }} {{ p.added_by.first_name }} {{ p.added_by.last_name }}{% else %}HR{% endif %}</td>
+        <td>{% if p.added_at %}{{ p.added_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+        <td>{{ row.minutes|hours2 }}</td>
+        <td>{{ row.people }}</td>
+        <td>{% if p.reviewed_at %}{{ p.reviewed_at|date:"Y-m-d" }} ({{ p.reviewed_by.first_name }} {{ p.reviewed_by.last_name }}){% else %}Not yet{% endif %}</td>
+        <td class="review-actions">
+          <a class="button" href="{% url 'admin:projects_project_change' p.pk %}">{% if p.code %}Edit{% else %}Set code{% endif %}</a>
+          {% if not p.reviewed_at %}<form method="post" action="{% url 'admin:projects_project_reviewed' p.pk %}">{% csrf_token %}<button type="submit" class="button" id="reviewed-{{ p.pk }}">Mark reviewed</button></form>{% endif %}
+          <a class="button" href="{% url 'admin:projects_project_merge' p.pk %}" id="merge-{{ p.pk }}">Merge into…</a>
+        </td>
+      </tr>
+    {% endwith %}{% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p id="projects-to-review-none">Nothing to review: every project has its code, and every project added from a timesheet is reviewed.</p>
+{% endif %}
+<p><a href="{% url 'admin:projects_project_changelist' %}">Projects</a></p>
+{% endblock %}

@@ -101,9 +101,31 @@ another.
 ## Projects, tasks and budgets
 
 **Admin → Projects.**
-- **Projects:** you type the name; the app assigns the next **I-code** when you save (I-001,
-  I-002, … I-1000 after I-999). Codes can never be edited or reused. Clear **Active** to close a
-  project — inactive projects can't be booked.
+- **Projects:** you type the **company's code** (e.g. I-4711) and the name. Capitals and spaces
+  don't matter (i-4711 is I-4711); two projects never share a code; a new code must fit the
+  company's format (at the start: I, then letters, digits or dashes, at most 20 characters — the
+  owner changes this with the settings `PROJECT_CODE_PATTERN` and `PROJECT_CODE_FORMAT`). Leave
+  the code empty when you don't know it yet: the project shows **Code pending** everywhere until
+  you set it. You may set or correct a code later; every change is in the audit log. Lists are
+  sorted by code, Code pending last. Clear **Active** to close a project — inactive projects
+  can't be booked.
+- **Projects to review** (the link on the Projects list, with how many are waiting): projects
+  employees added while entering a timesheet that you haven't reviewed yet, and every project
+  still with Code pending. It shows who added it, when, the hours logged on it and how many
+  people. Per project:
+  - **Set code / Edit:** the project's page — set or correct the code, rename it, add a budget,
+    or clear Active to close it.
+  - **Mark reviewed** when it is right. A Code pending project stays on the list until it has a
+    code.
+  - **Merge into…** when it is a duplicate: choose the project it really is and press **Show
+    what moves** (entries, hours, people, weeks and the tasks that project will also allow), then
+    **Merge**. Its time entries move there; nothing else changes — hours, approvals, pay and
+    payroll registers stay as they are. The duplicate is closed and its code freed, so you can
+    give that code to the right project. The merge is in the audit log.
+- **Email:** each HR admin with a login gets "New project to review" when someone adds a
+  project (when email is on; the owner can switch it off with `NOTIFY_HR_OF_NEW_PROJECTS`). A
+  limit of projects per person per day can be switched on with `PROJECT_ADDS_PER_DAY` (empty or
+  0 = no limit, the start).
 - **Allowed tasks** on a project: tick the tasks people may book to it (a new project starts with
   every active task ticked). Removing or deactivating a task that saved entries use is allowed:
   those entries keep it, you get a note saying how many, and open weeks must choose another task

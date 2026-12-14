@@ -18,6 +18,9 @@ from apps.payroll.models import PayrollWeek
 from apps.payroll.services.export import CSV_COLUMNS
 from apps.payroll.services.register import REGISTER_COLUMNS
 from apps.projects.models import Project, Task
+from apps.projects.services.codes import format_problem
+from apps.projects.services.review import projects_to_review
+from apps.projects.services.tasks import charge_code
 from apps.timesheets.models import TimeEntry, Timesheet
 from apps.timesheets.services.approvals import approve_period
 from apps.timesheets.services.changes import raise_request
@@ -121,7 +124,7 @@ def test_allowed_tasks_per_project(org, login_as):
     assert "Allowed tasks" in page and 'type="checkbox" name="tasks"' in page
 
     dev, tst = task("DEV"), task("TST")
-    data = {"name": "Pilot", "active": "on", "tasks": [dev.pk, tst.pk]}
+    data = {"code": "I-001", "name": "Pilot", "active": "on", "tasks": [dev.pk, tst.pk]}
     assert client.post(url(Project, "add"), data).status_code == 302
     pilot = Project.objects.get(code="I-001")
     assert {t.code for t in pilot.tasks.all()} == {"DEV", "TST"}
@@ -140,7 +143,14 @@ def test_allowed_tasks_per_project(org, login_as):
             "CREATE",
             "I-001",
             None,
-            {"code": "I-001", "name": "Pilot", "active": True, "budget": None, "costs_from": None},
+            {
+                "code": "I-001",
+                "name": "Pilot",
+                "description": "",
+                "active": True,
+                "budget": None,
+                "costs_from": None,
+            },
         ),
         ("UPDATE", "I-001", {"tasks": []}, {"tasks": ["DEV", "TST"]}),
         ("UPDATE", "I-001", {"tasks": ["DEV", "TST"]}, {"tasks": ["DEV"]}),
@@ -149,7 +159,7 @@ def test_allowed_tasks_per_project(org, login_as):
 
     TimeEntry.objects.all().delete()  # the data migration on a database before Change 10
     Task.objects.all().delete()
-    older = ProjectFactory(number=50, name="Old project", tasks=[])
+    older = ProjectFactory(code="I-050", name="Old project", tasks=[])
     migration.add_default_tasks(MIGRATION_APPS, None)
     migration.add_default_tasks(MIGRATION_APPS, None)  # running it again changes nothing
     assert list(Task.objects.values_list("code", flat=True)) == DEFAULT_CODES
@@ -370,7 +380,7 @@ def booked(org, make_week, project):
         entry.save()
     history = make_week(org.dev1, LAST_WEEK - timedelta(weeks=1))
     history.entries.update(task=None)
-    mobile = ProjectFactory(number=2, name="Mobile App")
+    mobile = ProjectFactory(code="I-002", name="Mobile App")
     make_week(org.dev2, LAST_WEEK, days=1).entries.update(project=mobile)  # 8 h I-002-DEV
     return mobile
 
@@ -444,15 +454,27 @@ def test_payroll_is_unchanged_by_tasks(org, make_week, project, django_capture_o
 @pytest.mark.django_db(databases=["default", "payroll"])
 def test_seed_books_allowed_tasks(demo_password, fixed_now):
     """T-235: seed_demo gives each project its tasks and books every project entry to a task
-    the project allows; every week still passes the entry rules (D-154, T-80)."""
+    the project allows; every week still passes the entry rules (D-154, T-80). The projects
+    carry made-up company codes, not in order, each fitting the code format; one project was
+    added by an Operations analyst as "Other" (Code pending, the standard tasks, a few hours)
+    and waits in Projects to review (Change 20, D-217–D-219)."""
     call_command("seed_demo", stdout=StringIO())
     assert list(Task.objects.values_list("code", flat=True)) == DEFAULT_CODES
-    allowed = {p.code: {t.code for t in p.tasks.all()} for p in Project.objects.all()}
-    assert allowed["I-005"] == {"SUP", "DOC", "TST", "MTG"}
+    codes = list(Project.objects.order_by("pk").values_list("code", flat=True))
+    assert codes[:8] == ["I-4711", "I-0457", "I-9034", "I-2203", "I-6150", "I-1388", "I-8027",
+                         "I-3592"]  # fmt: skip
+    assert codes[:8] != sorted(codes[:8]) and not any(format_problem(c) for c in codes[:8])
+    added = Project.objects.get(code__isnull=True)
+    assert added.added_by.team.name == "Operations" and added.reviewed_at is None
+    assert added.tasks.count() == Task.objects.filter(active=True).count()
+    assert [r.project for r in projects_to_review()] == [added]
+    assert projects_to_review()[0].minutes > 0
+    allowed = {p.pk: {t.code for t in p.tasks.all()} for p in Project.objects.all()}
+    assert allowed[Project.objects.get(code="I-6150").pk] == {"SUP", "DOC", "TST", "MTG"}
     assert all(allowed.values())
     work = TimeEntry.objects.filter(category="PROJECT").select_related("project", "task")
     assert work.exists() and not work.filter(task__isnull=True).exists()
-    assert all(e.task.code in allowed[e.project.code] for e in work)
+    assert all(e.task.code in allowed[e.project_id] for e in work)
     assert not TimeEntry.objects.exclude(category="PROJECT").filter(task__isnull=False).exists()
     assert len({e.task.code for e in work}) >= 6  # realistic variety, not one task for all
     platform = work.filter(timesheet__employee__team__name="Platform")
@@ -460,9 +482,12 @@ def test_seed_books_allowed_tasks(demo_password, fixed_now):
     for sheet in Timesheet.objects.select_related("employee")[:200]:
         entries = list(sheet.entries.all())
         assert validate_entries(sheet.employee, sheet.week_start, entries) == [], sheet
-    snapshot = AuditLog.objects.get(entity_type="Project", entity_id="I-005", action="CREATE")
+    snapshot = AuditLog.objects.get(entity_type="Project", entity_id="I-6150", action="CREATE")
     assert snapshot.after["tasks"] == ["SUP", "DOC", "TST", "MTG"]
-    assert re.fullmatch(r"I-\d{3}-[A-Z]{3}", f"{work[0].project.code}-{work[0].task.code}")
+    coded = work.filter(project__code__isnull=False)[0]
+    assert re.fullmatch(r"I-\d{4}-[A-Z]{3}", charge_code(coded.project, coded.task))
+    pending = work.filter(project=added).first()
+    assert charge_code(pending.project, pending.task) == "Code pending"  # never made up (D-220)
 
 
 @pytest.mark.django_db(databases=["default", "payroll"])

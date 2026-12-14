@@ -41,7 +41,7 @@ def _entry_snapshot(entries):
         {
             "work_date": e.work_date.isoformat(),
             "category": e.category,
-            "project": e.project.code if e.project else None,
+            "project": e.project.reference if e.project else None,
             "task": e.task.code if e.task else None,
             "start": e.start_time.strftime("%H:%M") if e.start_time else None,
             "end": e.end_time.strftime("%H:%M") if e.end_time else None,

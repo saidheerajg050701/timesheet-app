@@ -55,6 +55,9 @@ def pages():
     approval = reverse("approval_detail", args=[PERIOD, "EMP-0004"])
     dev1_pk = Employee.objects.get(employee_code="EMP-0004").pk
     open_request = ChangeRequest.objects.filter(status="OPEN").first()
+    added = Project.objects.get(code__isnull=True)  # added by an employee (Change 20, D-218)
+    merge = reverse("admin:projects_project_merge", args=[added.pk])
+    into = Project.objects.get(code="I-8027").pk
     return [
         (None, "login", reverse("login")),
         (None, "signup", reverse("signup")),  # without an invitation (Change 16)
@@ -67,6 +70,7 @@ def pages():
         ("dev1", "week-current-shortcuts", dev1_week),  # the "?" dialog (D-182)
         ("dev1", "week-current-ending", dev1_week),  # "Are you still there?" (D-200)
         ("dev1", "week-current-kept", dev1_week),  # hours offered back (D-200)
+        ("dev1", "week-current-add-project", dev1_week),  # "Add project with code …" (D-218)
         ("eng.manager", "dashboard-palette", reverse("home")),  # Ctrl/⌘+K, "an" typed (D-185)
         ("dev1", "week-submitted", past_week),
         ("dev1", "requests", reverse("requests")),
@@ -105,6 +109,8 @@ def pages():
         ("hr", "admin-invitations", reverse("admin:directory_invitation_changelist")),
         ("hr", "admin-employees", reverse("admin:directory_employee_changelist")),
         ("hr", "admin-employee", reverse("admin:directory_employee_change", args=[dev1_pk])),
+        ("hr", "admin-projects-to-review", reverse("admin:projects_project_review")),  # D-219
+        ("hr", "admin-project-merge", f"{merge}?into={into}"),
     ]
 
 
@@ -226,6 +232,24 @@ def shoot(browser, live_server, out, theme, size, viewport):
             page.wait_for_timeout(400)  # it has faded in
             page.screenshot(path=path, animations=DONE)
             page.evaluate("document.getElementById('session-dialog').close()")
+            continue
+        if name.endswith("-add-project"):  # a missing project, added from the grid (D-218)
+            page.get_by_role("button", name="+ Add row").click()
+            adder = page.locator("dialog[open]")
+            adder.get_by_label("Category").select_option(label="Project work")
+            adder.get_by_role("combobox", name="Project").fill("i-7781")
+            choice = adder.get_by_role("option", name="Add project with code I-7781")
+            for _ in range(40):  # the search waits 150 ms on this browser's own clock
+                if choice.is_visible():
+                    break
+                page.clock.run_for(200)
+                page.wait_for_timeout(100)
+            choice.click()
+            adder.get_by_label("Project name").fill("Warehouse check")
+            adder.get_by_label("Description (optional)").fill("Yearly stock count in Dallas.")
+            page.wait_for_timeout(400)
+            page.screenshot(path=path, animations=DONE)
+            page.keyboard.press("Escape")
             continue
         if name.endswith("-kept"):
             page.evaluate("document.querySelector('[data-role=kept-hours]').hidden = false")

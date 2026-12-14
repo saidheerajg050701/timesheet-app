@@ -33,7 +33,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-216).
+[decisions](decisions/README.md) (D-01 … D-221).
 
 ## Start it
 
@@ -62,7 +62,7 @@ tasks.py test`), which starts the Docker database first. Either runs, in order: 
 forgotten migration", Django's system check, the unit and integration tests with coverage, and
 the browser tests (Playwright, Chromium).
 
-- **535 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
+- **548 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
   ([D-206](decisions/D-206-change-17-postgresql-only.md)). The unit and integration tests run with the app login's rights
   ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)); one rehearses a full backup and restore.
 - **GitHub Actions** runs the same script on every push and pull request,
@@ -70,7 +70,7 @@ the browser tests (Playwright, Chromium).
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-451).
+  catalogue of every rule's test (T-01 … T-464).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -90,6 +90,7 @@ anything about a production deployment.
 |---|---|
 | who may see or do what | `apps/directory/services/permissions.py` (every view calls it; the menu is `navigation.py`) |
 | what a valid time entry is | `apps/timesheets/services/validation.py`, with `apps/projects/services/tasks.py` |
+| project codes, adding a missing project, review and merge | `apps/projects/services/codes.py` (every typed code; format = `PROJECT_CODE_PATTERN`), `added_projects.py`, `review.py`, `merge.py` |
 | weeks, deadlines, pay periods | `apps/timesheets/services/calendar.py` (never weekday arithmetic elsewhere) |
 | saving, submitting, autosave | `apps/timesheets/services/weeks.py` (`save_week`) |
 | approvals, rejections, unlocking, manager edits | `apps/timesheets/services/approvals.py`, `changes.py` |
@@ -260,7 +261,14 @@ the company's own export, unedited**: HR matches its columns once, the app remem
 No file ever sets the HR admin or payroll role: those are given in the app (D-211); the first HR
 admin is made by `createsuperuser`. Leavers come from an end date or status column; people
 missing from the file are only listed (D-212). Hours entered after someone's last working day are
-kept but count nowhere, and payroll is corrected the usual way (D-213).
+kept but count nowhere, and payroll is corrected the usual way (D-213). Projects carry the
+**company's own codes**, taken from the projects file as given (D-217, D-221).
+
+**Ask the company for its project code format** and set `PROJECT_CODE_PATTERN` and
+`PROJECT_CODE_FORMAT` (`.env` / `docker.env`; at the start: I, then letters, digits or dashes, at
+most 20 characters). Employees can add a project that is missing while entering a timesheet; HR
+reviews them in Admin → Projects → Projects to review (D-218, D-219). Decide whether to limit how
+many one person adds per day (`PROJECT_ADDS_PER_DAY`, off at the start).
 
 ## Keeping it healthy
 

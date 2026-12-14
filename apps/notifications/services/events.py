@@ -61,3 +61,9 @@ def already_has_login(employee, at):
 def role_login_created(audit_row):
     """signup.create_account made a login with the HR admin or payroll role (D-216)."""
     queue(messages.role_login_emails, audit_row.pk)
+
+
+def project_added(audit_row):
+    """projects/services/added_projects.add_project: someone added a project from a week grid
+    (D-218); the HR admins hear of it to review it."""
+    queue(messages.project_added_emails, audit_row.pk)

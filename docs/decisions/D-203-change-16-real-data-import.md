@@ -49,3 +49,7 @@ from the CSV).
 ## Changed by Change 18
 
 [D-210](D-210-change-18-the-company-file-as-it-is.md): the employees file is matched column by column; [D-211](D-211-change-18-roles-never-from-a-file.md): no role from a file; [D-212](D-212-change-18-leavers-from-a-file.md): leavers and missing people.
+
+## Changed by Change 20
+
+[D-221](D-221-change-20-project-import-takes-the-companys-codes.md): the projects file's `code` column is the company's code, taken as given; a new code adds the project with it, a line without a code adds one with Code pending.

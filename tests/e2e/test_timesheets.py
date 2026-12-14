@@ -232,7 +232,7 @@ def test_time_without_a_reason(e2e_org, open_as):
 
 def test_change_and_delete_rows(e2e_org, open_as):
     """T-200: E2E move a wrong row to another project, then delete a row; totals follow."""
-    ProjectFactory(number=2, name="Mobile App")
+    ProjectFactory(code="I-002", name="Mobile App")
     page = open_as(e2e_org.dev1)
     page.goto(week_url(THIS_WEEK))
     total = page.locator("#entries [data-role=week-total]")
@@ -300,7 +300,7 @@ def test_change_and_delete_rows(e2e_org, open_as):
 def test_row_menus_in_a_real_browser(e2e_org, open_as, size):
     """T-202: E2E ⋮ menus open on top and unclipped at the ⋮ button (last row, scrolled page);
     their items open dialogs by mouse and keyboard, also after re-draws; Esc returns to ⋮."""
-    ProjectFactory(number=2, name="Mobile App")
+    ProjectFactory(code="I-002", name="Mobile App")
     page = open_as(e2e_org.dev1)
     page.set_viewport_size(size)
     page.goto(week_url(THIS_WEEK))
@@ -368,7 +368,7 @@ def test_row_menus_in_a_real_browser(e2e_org, open_as, size):
 def test_tasks_and_charge_codes_in_a_real_browser(e2e_org, open_as):
     """T-236: E2E add a Project work row with a task (only the project's tasks offered), enter
     time, change the task with ⋮, save and submit; the manager sees the charge code (D-152)."""
-    mobile = ProjectFactory(number=2, name="Mobile App")
+    mobile = ProjectFactory(code="I-002", name="Mobile App")
     mobile.tasks.set(mobile.tasks.filter(code__in=["DEV", "TST"]))
     page = open_as(e2e_org.dev1)
     page.goto(week_url(THIS_WEEK))
@@ -422,7 +422,7 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     """T-243: E2E the project search box: type "portal", pick I-001 with ↓ + Enter, choose a
     task, add the row, enter time, save; ⋮ Change row: "No matching project", then "i-002";
     Esc closes the list before the dialog; on a laptop and a phone (D-157)."""
-    ProjectFactory(number=2, name="Mobile App")
+    ProjectFactory(code="I-002", name="Mobile App")
     page = open_as(e2e_org.dev1)
     page.set_viewport_size(size)
     page.goto(week_url(THIS_WEEK))
@@ -433,14 +433,14 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     expect(box).to_have_attribute("aria-expanded", "false")
     box.click()  # the empty box lists every active project, by I-code
     expect(panel.get_by_role("listbox").get_by_role("option")).to_have_text(
-        ["I-001 Customer Portal", "I-002 Mobile App"]
-    )
+        ["I-001 Customer Portal", "I-002 Mobile App", "Other – project not in the list"]
+    )  # the last choice adds a missing project (Change 20, D-218)
     expect(box).to_have_attribute("aria-expanded", "true")
     box.fill("portal")
     expect(panel.get_by_role("listbox").get_by_role("option")).to_have_text(
-        ["I-001 Customer Portal"]
+        ["I-001 Customer Portal", "Other – project not in the list"]
     )
-    expect(panel.locator("[data-role=project-count]")).to_have_text("1 project")  # announced
+    expect(panel.locator("[data-role=project-count]")).to_have_text("1 project, or add one")
     box.press("ArrowDown")
     expect(box).to_have_attribute("aria-activedescendant", re.compile(r"add-row-project-list-\d+"))
     box.press("Enter")
@@ -467,13 +467,15 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     expect(box).to_have_value("I-001 Customer Portal")  # the row's own project
     box.fill("zzz")
     expect(panel.get_by_role("listbox")).to_contain_text("No matching project")
-    expect(panel.locator("[data-role=project-count]")).to_have_text("No matching project")
+    expect(panel.locator("[data-role=project-count]")).to_have_text(
+        "No matching project, or add one"
+    )
     box.press("Escape")  # closes the list only
     expect(panel.get_by_role("listbox")).to_be_hidden()
     expect(page.locator("dialog[open]")).to_have_count(1)
     box.fill("i-002")
     option = panel.get_by_role("option", name="I-002 Mobile App")
-    expect(panel.get_by_role("listbox").get_by_role("option")).to_have_count(1)
+    expect(panel.get_by_role("listbox").get_by_role("option")).to_have_count(2)  # and "Other"
     assert option.bounding_box()["width"] <= size["width"]  # fits the phone
     option.click()
     expect(box).to_have_value("I-002 Mobile App")

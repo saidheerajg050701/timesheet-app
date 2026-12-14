@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.5 | [Change 19 – Employees create their own login](#55--change-19--employees-create-their-own-login) | commit pending | 2026-12-14 |
+| 5.6 | [Change 20 – The company's project codes; add a missing project](#56--change-20--the-companys-project-codes-add-a-missing-project) | commit pending | 2026-12-14 |
+| 5.5 | [Change 19 – Employees create their own login](#55--change-19--employees-create-their-own-login) | `9cb59ab` | 2026-12-14 |
 | 5.4 | [Change 18 – The company's employee file as it is](#54--change-18--the-companys-employee-file-as-it-is) | `83bbf5d` | 2026-12-14 |
 | 5.3 | [Change 17 – PostgreSQL only, secured as in a company](#53--change-17--postgresql-only-secured-as-in-a-company) | `561facf` | 2026-12-14 |
 | 5.2 | [Change 16 – Ready for real data, Part C: imports and guards](#52--change-16--ready-for-real-data-part-c-imports-and-guards) | `5274f9e` | 2026-12-10 |
@@ -42,6 +43,38 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.6 – Change 20 – The company's project codes; add a missing project
+
+Projects carry the company's own codes, and an employee can add a project that is missing while
+entering a timesheet ([D-217](docs/decisions/D-217-change-20-the-companys-project-codes.md) – [D-221](docs/decisions/D-221-change-20-project-import-takes-the-companys-codes.md), T-452 … T-464). Replaces D-155 and D-159.
+- **The company's codes:** the app no longer numbers projects (I-001, I-002 …). HR types the code in
+  Admin → Projects and may correct it; capitals and spaces don't count (i-4711 = I-4711); codes are
+  unique; a new code must fit the format setting (`PROJECT_CODE_PATTERN` / `PROJECT_CODE_FORMAT`;
+  at the start I, then letters, digits or dashes, at most 20). Existing codes are kept. Lists sort
+  by code, Code pending last.
+- **Add a missing project** in every week grid's search box: "Add project with code X" (a valid
+  code nobody has) or "Other – project not in the list" (Code pending), with a name and an optional
+  description. Projects with the same code or a similar name are offered first. The new project is
+  usable by everyone at once, with every active task, no budget; audited; HR admins get "New
+  project to review" (`NOTIFY_HR_OF_NEW_PROJECTS`, on). A per-person daily limit can be switched
+  on (`PROJECT_ADDS_PER_DAY`, off).
+- **Projects to review** (Admin → Projects): added and not reviewed, or Code pending; who, when,
+  hours, people. Set the code, rename, close, Mark reviewed, or **Merge into…** another project: its
+  entries move there and nothing else changes (hours, approvals, pay, payroll registers); the
+  target also allows their tasks; the duplicate is closed and its code freed. A week still open
+  with the old project saves to the new one.
+- **"Code pending"** everywhere a code is shown — grid, charge codes, reports, Excel/CSV, costs,
+  dashboards, palette, emails — never a made-up code; report and palette links now use the
+  project's id (old links with a code still work).
+- **Projects file:** the code column is the company's code as given; a new code adds the project
+  (or gives the code to the Code pending project of that name); no code adds a Code pending one.
+- **Demo:** made-up company codes, not in order (I-4711 Customer Portal, I-0457 Mobile App …), and
+  one project an employee added (Warehouse Audit, Code pending) waiting for review.
+- **Migrations:** `projects 0002` (codes kept, numbers dropped, new fields; can be undone),
+  `notifications 0004` (a choice only, no SQL).
+- **Tests:** 548 (490 + 58 browser, none skipped), coverage 98.73 %; every new rule passed the
+  "remove one rule" check (39 of 39 caught).
 
 ## 5.5 – Change 19 – Employees create their own login
 

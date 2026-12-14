@@ -26,7 +26,7 @@ def dev1(org, login_as, fixed_now):
 
 @pytest.fixture
 def mobile(db):
-    return ProjectFactory(number=2, name="Mobile App")
+    return ProjectFactory(code="I-002", name="Mobile App")
 
 
 def week_url(week=WEEK):
@@ -202,7 +202,7 @@ def test_allowed_changes(dev1, project):
     grid = act(dev1, posted, "change", "PTO:", category="SICK").context["grid"]
     assert [r.label for r in grid.rows][1] == "Sick" and grid.rows[1].minutes == 480
 
-    inactive = ProjectFactory(number=9, name="Old", active=False)
+    inactive = ProjectFactory(code="I-009", name="Old", active=False)
     refused = {
         "a leave row can only change to another kind of leave": (source, {"category": "PTO"}),
         "only to work or Break": ("PTO:", {"category": "MEETING"}),

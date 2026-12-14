@@ -17,3 +17,7 @@ A decision in the **Data** area, recorded during Change 10b – Project I-codes 
 
 - **Checked by:** [T-240](../testing.md#t-240)
 - **Cited in code:** [`apps/projects/services/projects.py`](../../apps/projects/services/projects.py), [`apps/timesheets/migrations/0008_project_i_codes.py`](../../apps/timesheets/migrations/0008_project_i_codes.py), [`tests/projects/integration/test_projects.py`](../../tests/projects/integration/test_projects.py)
+
+## Changed by Change 20
+
+[D-217](D-217-change-20-the-companys-project-codes.md): the migration stays as history; `projects/0002_company_codes` keeps every code it made and drops the numbers.

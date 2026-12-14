@@ -185,6 +185,17 @@ def sample_context(kind):
                 "when": messages.moment(_at(WEEK, 10)),
                 "link": "http://127.0.0.1:8000/admin/directory/employee/1/change/",
             }
+        case Kind.PROJECT_ADDED:  # D-218
+            return {
+                "project": "Warehouse audit",
+                "code": "I-7781",
+                "description": "Yearly stock count for the Dallas warehouse.",
+                "person": "John Kim",
+                "person_code": "DEV1",
+                "where": "own week",
+                "when": messages.moment(_at(WEEK, 10)),
+                "link": "http://127.0.0.1:8000/admin/projects/project/review/",
+            }
     raise ValueError(f"Unknown email kind {kind!r}")
 
 

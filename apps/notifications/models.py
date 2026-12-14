@@ -17,6 +17,7 @@ class EmailLog(models.Model):  # one row per email per recipient (D-175)
         LOGIN_LINK = "LOGIN_LINK", "Create your login link"  # Change 19 (D-215)
         HAS_LOGIN = "HAS_LOGIN", "You already have a login"  # D-215
         ROLE_LOGIN = "ROLE_LOGIN", "New login with a role"  # to HR admins (D-216)
+        PROJECT_ADDED = "PROJECT_ADDED", "New project added"  # to HR admins (Change 20, D-218)
 
     class Status(models.TextChoices):
         QUEUED = "QUEUED"  # the row is written, sending is under way

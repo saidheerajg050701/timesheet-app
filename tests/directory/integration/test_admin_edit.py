@@ -123,7 +123,8 @@ def test_employee_edit_is_audited(org, login_as):
 
 
 def test_add_and_edit_teams_projects_and_employees(org, login_as):
-    """T-134: adding and editing teams, projects and employees writes audit rows (D-88)."""
+    """T-134: adding and editing teams, projects and employees writes audit rows (D-88); HR
+    types a project's code and may correct it (D-217)."""
     client = login_as(org.hr)
     client.post(url(Team, "add"), {"name": "Data", "department": "Technology", "_save": "Save"})
     team = Team.objects.get(name="Data")
@@ -134,18 +135,21 @@ def test_add_and_edit_teams_projects_and_employees(org, login_as):
     ]
     assert rows("Team")[1].after == {"department": "Analytics"}
 
-    client.post(url(Project, "add"), {"name": "Pilot", "active": "on"})  # the app's I-code
-    project = Project.objects.get(code="I-001")
-    client.post(url(Project, "change", project.pk), {"code": "I-999", "name": "Pilot 2"})
+    # The company's code, typed by HR and corrected later (Change 20, D-217)
+    client.post(url(Project, "add"), {"code": " i-4711 ", "name": "Pilot", "active": "on"})
+    project = Project.objects.get(code="I-4711")
+    client.post(url(Project, "change", project.pk), {"code": "I-4712", "name": "Pilot 2"})
     project.refresh_from_db()
-    assert (project.code, project.name, project.active) == ("I-001", "Pilot 2", False)
-    assert [(r.action, r.before, r.after) for r in rows("Project")] == [
+    assert (project.code, project.name, project.active) == ("I-4712", "Pilot 2", False)
+    created = {"code": "I-4711", "name": "Pilot", "description": "", "active": True}
+    assert [(r.action, r.entity_id, r.before, r.after) for r in rows("Project")] == [
+        ("CREATE", "I-4711", None, {**created, "budget": None, "costs_from": None}),
         (
-            "CREATE",
-            None,
-            {"code": "I-001", "name": "Pilot", "active": True, "budget": None, "costs_from": None},
+            "UPDATE",
+            "I-4711",  # by the code it had
+            {"code": "I-4711", "name": "Pilot", "active": True},
+            {"code": "I-4712", "name": "Pilot 2", "active": False},
         ),
-        ("UPDATE", {"name": "Pilot", "active": True}, {"name": "Pilot 2", "active": False}),
     ]
 
     new = EmployeeFactory.build(employee_code="new-1", email="New.Person@YourCompany.com")

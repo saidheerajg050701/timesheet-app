@@ -711,6 +711,14 @@ a:focus-visible, summary:focus-visible { border-radius: 4px; }
 .project-combo-option.is-active { background: var(--ts-accent-soft); color: var(--ts-accent-soft-text); }
 .project-combo-code { font-weight: 600; }
 .project-combo-empty { padding: 0.5rem 0.75rem; color: var(--ts-text-muted); }
+/* A missing project, added from a week grid (Change 20, D-218): the last choices of the list,
+   and the small form below the search box. */
+.project-combo-add { display: flex; align-items: center; gap: var(--ts-space-2); color: var(--ts-link); }
+.project-combo-add .icon { flex: none; }
+.project-add { margin-top: var(--ts-space-3); padding: var(--ts-space-3); border: 1px solid var(--ts-border); border-radius: var(--ts-radius-sm); background: var(--ts-surface-muted); }
+.project-add-title { margin-bottom: var(--ts-space-2); }
+.project-add-similar { margin-bottom: var(--ts-space-2); }
+.project-add-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ts-space-2); }
 .week-grid tbody tr:hover > * { --bs-table-bg-state: transparent; }
 .week-grid .grid-empty td { padding: 18px 14px; }
 .error-link { color: inherit; text-decoration: underline; font-weight: 500; }

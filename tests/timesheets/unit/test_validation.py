@@ -17,8 +17,8 @@ ACTIVE = INACTIVE = DEV = None  # set for every test by the fixture below
 @pytest.fixture(autouse=True)
 def projects():
     global ACTIVE, INACTIVE, DEV
-    ACTIVE = ProjectFactory(number=1, name="Customer Portal")  # allows every task
-    INACTIVE = ProjectFactory(number=8, name="Legacy Billing", active=False)
+    ACTIVE = ProjectFactory(code="I-001", name="Customer Portal")  # allows every task
+    INACTIVE = ProjectFactory(code="I-008", name="Legacy Billing", active=False)
     DEV = task("DEV")
 
 

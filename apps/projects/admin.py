@@ -1,11 +1,21 @@
-"""Admin for projects and tasks (D-148, D-149, D-155, D-168): audited, never deleted. Moved
-from timesheets in Refactor R2 (D-174); the pages now live under Admin → Projects."""
+"""Admin for projects and tasks (D-148, D-149, D-168, D-217, D-219): audited, never deleted.
+Moved from timesheets in Refactor R2 (D-174); the pages now live under Admin → Projects."""
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseNotAllowed
+from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
+from django.urls import path
+from django.utils.formats import date_format
 
 from apps.directory.admin_base import AuditedAdmin
-from apps.projects.models import Project, Task
+from apps.directory.services.permissions import can_review_projects, ensure
+from apps.projects.models import CODE_PENDING, Project, Task
+from apps.projects.services import merge, review
+from apps.projects.services.codes import code_problem, normalize
 from apps.projects.services.project_admin import save_project, save_task, set_project_tasks
 from apps.projects.services.tasks import active_tasks
 
@@ -44,28 +54,87 @@ class TaskAdmin(AuditedAdmin):
             messages.info(request, note)
 
 
+class ProjectForm(forms.ModelForm):
+    """The code is the company's (D-217): stored as codes.normalize writes it, refused next to
+    the field when it doesn't fit the format or another project has it (codes.code_problem);
+    a project may keep the code it has. Empty = Code pending."""
+
+    def clean_code(self):
+        code = normalize(self.cleaned_data.get("code"))
+        if problem := code_problem(code, project=self.instance):
+            raise ValidationError(problem)
+        return code or None
+
+
+class CodePendingFilter(admin.SimpleListFilter):
+    title = "code"
+    parameter_name = "code"
+
+    def lookups(self, request, model_admin):
+        return [("pending", CODE_PENDING), ("set", "Code set")]
+
+    def queryset(self, request, queryset):
+        if self.value() == "pending":
+            return queryset.filter(code__isnull=True)
+        if self.value() == "set":
+            return queryset.filter(code__isnull=False)
+        return queryset
+
+
 @admin.register(Project)
 class ProjectAdmin(AuditedAdmin):
     """Add and edit (audited, D-88); retire a project by clearing Active, never delete.
-    "Allowed tasks" is ticked here; a new project starts with every active task (D-149)."""
+    "Allowed tasks" is ticked here; a new project starts with every active task (D-149). The
+    code is the company's: typed here, checked and unique (D-217); empty = Code pending. Projects
+    to review, Mark reviewed and Merge are HR's review (D-219)."""
 
-    list_display = ("code", "name", "active")
-    list_filter = ("active",)
+    form = ProjectForm
+    list_display = ("code_shown", "name", "active", "added_by", "reviewed_at")
+    list_filter = ("active", CodePendingFilter)
     search_fields = ("code", "name")
-    ordering = ("number",)
+    ordering = Project.BY_CODE
     save_service = staticmethod(save_project)
+    fields = ("code", "name", "description", "active", "budget", "costs_from", "tasks")
+
+    @admin.display(description="Code", ordering="code")
+    def code_shown(self, project):
+        return project.code_label
 
     def get_fields(self, request, obj=None):
-        """The I-code is assigned when a project is added and never edited (D-155)."""
-        fields = ("name", "active", "budget", "costs_from", "tasks")  # budget: D-168
-        return ("code", *fields) if obj else fields
+        return (*self.fields, "history") if obj else self.fields
 
     def get_readonly_fields(self, request, obj=None):
-        return ("code",) if obj else ()  # entries and audit rows refer to the code
+        return ("history",) if obj else ()
+
+    @admin.display(description="Added and reviewed")
+    def history(self, project):
+        parts = []
+        if project.added_by:
+            parts.append(f"Added by {project.added_by} on {date_format(project.added_at)}")
+        else:
+            parts.append("Added by HR (Admin or a file)")
+        if project.reviewed_by:
+            parts.append(f"reviewed by {project.reviewed_by} on {date_format(project.reviewed_at)}")
+        if project.merged_into:
+            parts.append(f"merged into {project.merged_into}")
+        return "; ".join(parts) + "."
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "code":
+            field.help_text = (
+                f"The company's code for this project; it {settings.PROJECT_CODE_FORMAT}. Capitals "
+                "and spaces don't matter. Leave it empty while you don't know it: the project "
+                f'shows "{CODE_PENDING}".'
+            )
+        return field
 
     def render_change_form(self, request, context, add=False, **kwargs):
         if add:
-            context["subtitle"] = "The I-code (I-001, I-002, …) is assigned when you save."
+            context["subtitle"] = (
+                "Type the company's code. Leave it empty if you don't know it yet; the project "
+                f'shows "{CODE_PENDING}" until you set it.'
+            )
         return super().render_change_form(request, context, add=add, **kwargs)
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
@@ -81,8 +150,79 @@ class ProjectAdmin(AuditedAdmin):
         project = form.instance
         in_use = set_project_tasks(request.user.employee, project, form.cleaned_data["tasks"])
         for task, count in in_use.items():
-            used = f"{saved_entries(count)} of {project.code}"
+            used = f"{saved_entries(count)} of {project.reference}"
             note = f"{task.code} is used by {used}; {OPEN_WEEKS_NOTE}"
             messages.info(request, note)
         for formset in formsets:
             self.save_formset(request, form, formset, change=change)
+
+    def changelist_view(self, request, extra_context=None):
+        extra = {"to_review": review.waiting().count(), **(extra_context or {})}
+        return super().changelist_view(request, extra_context=extra)
+
+    # --- HR's review (D-219) ----------------------------------------------------------------
+
+    def get_urls(self):
+        view = self.admin_site.admin_view
+        return [
+            path("review/", view(self.review_view), name="projects_project_review"),
+            path("<int:pk>/reviewed/", view(self.reviewed_view), name="projects_project_reviewed"),
+            path("<int:pk>/merge/", view(self.merge_view), name="projects_project_merge"),
+            *super().get_urls(),
+        ]
+
+    def page(self, request, template, title, **context):
+        ensure(can_review_projects(request.user.employee))
+        return TemplateResponse(
+            request,
+            f"admin/projects/project/{template}",
+            {**self.admin_site.each_context(request), "opts": self.opts, "title": title, **context},
+        )
+
+    def review_view(self, request):
+        """Projects added from a week grid and not yet reviewed, and every Code pending one."""
+        return self.page(
+            request, "review.html", "Projects to review", rows=review.projects_to_review()
+        )
+
+    def reviewed_view(self, request, pk):
+        ensure(can_review_projects(request.user.employee))
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        project = get_object_or_404(Project, pk=pk)
+        review.mark_reviewed(request.user.employee, project)
+        self.message_user(request, f"{project} is marked reviewed.", messages.SUCCESS)
+        return redirect("admin:projects_project_review")
+
+    def merge_view(self, request, pk):
+        """Choose the project to merge into, see what moves, then merge (D-219)."""
+        ensure(can_review_projects(request.user.employee))
+        source = get_object_or_404(Project, pk=pk)
+        chosen = (request.POST.get("into") or request.GET.get("into") or "").strip()
+        target = Project.objects.filter(pk=chosen).first() if chosen.isdigit() else None
+        problem = ""
+        if source.merged_into_id:
+            problem = merge.merge_problem(source, source.merged_into)
+        elif chosen:
+            problem = merge.merge_problem(source, target)
+        if request.method == "POST" and target is not None and not problem:
+            try:
+                done = merge.merge(request.user.employee, source, target)
+            except ValidationError as exc:
+                problem = " ".join(exc.messages)
+            else:
+                moved = saved_entries(done.entries)
+                note = f'"{source.name}" is merged into {target}: {moved} moved.'
+                self.message_user(request, note, messages.SUCCESS)
+                return redirect("admin:projects_project_review")
+        targets = Project.objects.filter(active=True, merged_into__isnull=True).exclude(pk=pk)
+        return self.page(
+            request,
+            "merge.html",
+            f"Merge {source}",
+            source=source,
+            targets=targets.order_by(*Project.BY_CODE),
+            chosen=chosen,
+            problem=problem,
+            plan=merge.plan(source, target) if target is not None and not problem else None,
+        )

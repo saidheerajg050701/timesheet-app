@@ -169,9 +169,11 @@ def test_the_templates_fill_an_empty_app(admin_employee, login_as, extension):
     assert dan.team.department == "Production" and dan.hire_date == date(2023, 6, 1)
     assert not Employee.objects.get(employee_code="EX-120").is_payroll  # never from a file
     assert Employee.objects.get(employee_code="EX-090").status == "INACTIVE"
-    first, *_, last = Project.objects.order_by("number")
-    assert (first.code, first.budget) == ("I-001", Decimal("25000.00"))
-    assert {t.code for t in first.tasks.all()} == {"PLN", "DES", "DEV", "TST"} and not last.active
+    website = Project.objects.get(code="I-7001")  # the company's codes, as given (D-221)
+    assert (website.name, website.budget) == ("Example Website", Decimal("25000.00"))
+    assert {t.code for t in website.tasks.all()} == {"PLN", "DES", "DEV", "TST"}
+    assert not Project.objects.get(code="I-3900").active
+    assert Project.objects.get(name="Example Internal Work").code is None  # Code pending
     assert PayRecord.objects.count() == 6
     ex120 = Employee.objects.get(employee_code="EX-120")
     assert PayRecord.objects.get(employee_id=ex120.pk).hourly_rate == Decimal("30.00")
@@ -267,22 +269,28 @@ def test_employees_file_with_only_some_columns(org, login_as):
 
 
 def test_projects_file(org, login_as):
-    """T-412: a new project gets the next I-code, never one from the file; an existing one is found
-    by its name, or by its code to rename it; budget, dates and tasks are checked; a missing
-    column changes nothing, empty tasks mean every active task for a new project; audited like
-    the Admin's own pages (D-155, D-203)."""
+    """T-412: the code column is the company's code, taken as given (capitals and spaces don't
+    matter): an existing code updates that project (also its name), a new code adds the project
+    with it or gives it to the one Code pending project of that name; a line without a code
+    finds the project by its name or adds one with Code pending; a new code must fit the format,
+    a code is never twice in a file; budget, dates and tasks are checked; a missing column
+    changes nothing, empty tasks mean every active task for a new project; audited like the
+    Admin's own pages (D-203, D-221)."""
     default_tasks()
     Task.objects.filter(code="SEC").update(active=False)
-    portal = ProjectFactory(number=1, name="Customer Portal")
-    ProjectFactory(number=2, name="Twin")
-    ProjectFactory(number=3, name="twin")
+    portal = ProjectFactory(code="I-001", name="Customer Portal")
+    ProjectFactory(code="I-002", name="Twin")
+    ProjectFactory(code="I-003", name="twin")
+    audit = ProjectFactory(code=None, name="Warehouse Audit")  # added by an employee (D-218)
     client = login_as(org.hr)
     result = load(client, "projects", csv_of(
         "name,code,budget,costs_from,allowed_tasks",
-        'CUSTOMER portal,I-001,"$1,500.50",2026-01-01,DEV; tst',
+        'CUSTOMER portal,i-001,"$1,500.50",2026-01-01,DEV; tst',
         "Fresh Start,,,,",
+        "Brand New, i 4711 ,,,",
+        "warehouse audit,I-8800,,,",
     ))  # fmt: skip
-    assert (result.created, result.updated) == (1, 1)
+    assert (result.created, result.updated) == (2, 2)
     portal.refresh_from_db()
     assert (portal.code, portal.name, portal.budget) == (
         "I-001",
@@ -291,28 +299,39 @@ def test_projects_file(org, login_as):
     )
     assert {t.code for t in portal.tasks.all()} == {"DEV", "TST"} and portal.active
     fresh = Project.objects.get(name="Fresh Start")
-    assert fresh.code == "I-004" and fresh.budget is None and fresh.active
+    assert fresh.code is None and fresh.budget is None and fresh.active  # Code pending
     assert fresh.tasks.count() == Task.objects.filter(active=True).count() == 8
+    assert Project.objects.get(name="Brand New").code == "I4711"  # as given, normalized
+    audit.refresh_from_db()
+    assert (audit.code, audit.name) == ("I-8800", "warehouse audit")  # it got its code
     audited = AuditLog.objects.filter(entity_type="Project", actor=org.hr)
-    assert {(r.action, r.entity_id) for r in audited} >= {("UPDATE", "I-001"), ("CREATE", "I-004")}
+    assert {(r.action, r.entity_id) for r in audited} >= {
+        ("UPDATE", "I-001"),
+        ("CREATE", f"pending #{fresh.pk}"),
+        ("CREATE", "I4711"),
+        ("UPDATE", f"pending #{audit.pk}"),
+    }
 
-    renamed = load(client, "projects", csv_of("code,name", "i-004,Fresh Finish"))
-    assert renamed.changes == [("I-004", "updated", {"name": ("Fresh Start", "Fresh Finish")})]
-    again = upload(client, "projects", csv_of("name,allowed_tasks", "fresh finish,"))
-    assert again.context["preview"].changes == [
-        ("I-004", "updated", {"name": ("Fresh Finish", "fresh finish")})
+    renamed = load(client, "projects", csv_of("code,name", "i4711,Brand Newer"))
+    assert renamed.changes == [
+        ("I4711 Brand Newer", "updated", {"name": ("Brand New", "Brand Newer")})
     ]
-    assert Project.objects.count() == 4
+    again = upload(client, "projects", csv_of("name,allowed_tasks", "fresh start,"))
+    assert again.context["preview"].changes == [
+        ("fresh start (Code pending)", "updated", {"name": ("Fresh Start", "fresh start")})
+    ]
+    assert Project.objects.count() == 6
     errors = upload(client, "projects", csv_of(
         "name,code,active,budget,costs_from,allowed_tasks",
-        "Unknown,I-099,,,,", "Twin,,,,,", "Fresh Finish,I-001,,,,", ",,maybe,-5,01/02/2026,XXX SEC",
-        "One,,,12x,,", "One,,,,,", f"{'n' * 121},,,,,",
+        "Unknown,P-099,,,,", "Twin,,,,,", "Brand Newer,I-001,,,,", ",,maybe,-5,01/02/2026,XXX SEC",
+        "One,,,12x,,", "One,,,,,", f"{'n' * 121},,,,,", "Two,I-9000,,,,", "Three,i-9000,,,,",
+        "Customer Portal 2,I-0000000000000000000001,,,,",
     )).context["errors"]  # fmt: skip
     assert errors == [
-        "Line 2: there is no project I-099. Leave code empty for a new project: the app gives it "
-        "the next one.",
+        'Line 2: "P-099" is not a project code. A code starts with I, then letters, digits or '
+        "dashes, at most 20 characters (e.g. I-4711).",
         'Line 3: I-002 and I-003 are both called "Twin": add the code column to say which.',
-        'Line 4: the name "Fresh Finish" already belongs to I-004.',
+        'Line 4: the name "Brand Newer" already belongs to I4711.',
         "Line 5: name is required.",
         "Line 5: active must be true or false, not 'maybe'.",
         "Line 5: budget is not an amount like 25000.00.",
@@ -322,8 +341,11 @@ def test_projects_file(org, login_as):
         "Line 6: budget is not an amount like 25000.00.",
         'Line 7: project "One" repeats line 6.',
         "Line 8: name is longer than 120 characters.",
+        'Line 10: project "Three" repeats line 9.',
+        'Line 11: "I-0000000000000000000001" is too long: a project code has at most 20 '
+        "characters.",
     ]
-    assert Project.objects.count() == 4
+    assert Project.objects.count() == 6
 
 
 def test_an_import_is_checked_then_all_or_nothing(

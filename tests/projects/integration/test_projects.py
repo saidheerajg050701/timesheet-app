@@ -1,35 +1,32 @@
-"""Change 10b: project I-codes and the project search box (D-155–D-158). The app assigns each
-new project the next I-code; the grid's "+ Add row" and ⋮ Change row search active projects,
-with the week owner's recent projects first while the box is empty."""
+"""Projects carry the company's own codes (Change 20, D-217; was the app's I-001, I-002, …,
+Change 10b) and the project search box (D-157, D-158): the grid's "+ Add row" and ⋮ Change row
+search active projects, with the week owner's recent projects first while the box is empty."""
 
-import importlib
 from datetime import date
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.audit.services.log import record
 from apps.projects.models import Project
-from apps.projects.services.projects import (
-    assign_code,
-    format_code,
-    next_number,
-    project_options,
-    recent_projects,
-    search_projects,
-)
-from apps.projects.services.tasks import charge_code
+from apps.projects.services.projects import project_options, recent_projects, search_projects
 from apps.timesheets.models import TimeEntry, Timesheet
 from apps.timesheets.services.calendar import week_start_for
 from apps.timesheets.services.changes import raise_request
-from tests.factories import MIGRATION_APPS, ProjectFactory, TimeEntryFactory, TimesheetFactory, task
+from tests.factories import (
+    ProjectFactory,
+    TimeEntryFactory,
+    TimesheetFactory,
+    owner_rights,
+    task,
+)
 
 WEEK = date(2026, 10, 18)  # the current, open week at fixed_now
 LAST_WEEK = date(2026, 10, 11)
 PERIOD = date(2026, 9, 27)  # weeks of Sep 27 + Oct 4, both past their deadline
-migration = importlib.import_module("apps.timesheets.migrations.0008_project_i_codes")
+FORMAT = "starts with I, then letters, digits or dashes, at most 20 characters (e.g. I-4711)"
 
 
 def url(model, view, *args):
@@ -40,127 +37,150 @@ def codes(projects):
     return [p.code for p in projects]
 
 
-def add(name, active=True):
-    project = assign_code(Project(name=name, active=active))
-    project.save()
-    return project
-
-
-def test_code_generation(db):
-    """T-238: the first project is I-001, then the next number after the highest; a number is
-    never reused (deactivating changes nothing); I-1000 follows I-999 and sorts after it; a
-    duplicate number or code is refused (D-155)."""
-    assert (format_code(7), format_code(42), format_code(1000)) == ("I-007", "I-042", "I-1000")
-    assert next_number() == 1
-    first, second = add("Customer Portal"), add("Mobile App")
-    assert (first.code, first.number, second.code) == ("I-001", 1, "I-002")
-    second.active = False
-    second.save()
-    assert add("Data Warehouse").code == "I-003"  # I-002 stays taken although inactive
-    ProjectFactory(number=999, name="Big")
-    assert add("Bigger").code == "I-1000"
-    assert codes(Project.objects.all())[-2:] == ["I-999", "I-1000"]  # by number, not as text
-    assert codes(search_projects(""))[-2:] == ["I-999", "I-1000"]
-    for clash in ({"number": 1, "code": "I-5000"}, {"number": 5000, "code": "I-001"}):
+def test_codes_in_the_database(db):
+    """T-238: the app numbers nothing any more: a project's code is the company's, unique, and
+    stored in capitals without spaces (the database refuses another spelling, an empty code and a
+    second project with the code); any number of projects may wait with Code pending. Lists are
+    sorted by code as text, Code pending last by name — the same order in the database and in
+    Python (D-217, D-220)."""
+    ProjectFactory(code="I-4711", name="Customer Portal")
+    for code in ("I-4711", "i-4712", "I 4712", ""):
         with pytest.raises(IntegrityError), transaction.atomic():
-            Project.objects.create(name="Copy", **clash)
+            Project.objects.create(name="Copy", code=code)
+    ProjectFactory(code=None, name="Zeta")
+    ProjectFactory(code=None, name="Alpha")
+    for code in ("I-999", "IX-1", "I-1000"):
+        ProjectFactory(code=code)
+    listing = list(Project.objects.all())
+    assert [p.code_label for p in listing] == [
+        "I-1000", "I-4711", "I-999", "IX-1", "Code pending", "Code pending"
+    ]  # fmt: skip
+    assert [str(p) for p in listing[-2:]] == ["Alpha (Code pending)", "Zeta (Code pending)"]
+    assert sorted(listing, key=lambda p: p.sort_key) == listing
+    assert listing[1].reference == "I-4711" and listing[-1].reference == "Zeta (Code pending)"
+    assert not hasattr(Project(), "number")
 
 
-def test_admin_assigns_the_code(org, login_as):
-    """T-239: HR adds a project without typing a code: the app assigns the next I-code, shown
-    read-only after saving; a posted code or number is ignored; audited; admins only (D-155)."""
-    ProjectFactory(number=4, name="Existing")
+def test_hr_types_and_corrects_codes(org, login_as):
+    """T-239: HR types the company's code in Admin → Projects; capitals and spaces don't count;
+    a code another project has, or one that doesn't fit the format, is refused next to the
+    field; empty means Code pending; HR may set or correct a code later, and a project keeps a
+    code from before that doesn't fit today's format; every change is audited by the code it
+    had; listed by code, Code pending last, with a Code filter; admins only (D-217, D-220)."""
+    ProjectFactory(code="I-4711", name="Customer Portal")
+    old = ProjectFactory(code="PRJ-1", name="From before")  # kept although not I…
     client = login_as(org.hr)
     page = client.get(url(Project, "add")).content.decode()
-    assert 'name="code"' not in page and 'name="number"' not in page
-    assert "The I-code (I-001, I-002, …) is assigned when you save." in page
-    data = {"code": "PRJ-777", "number": "77", "name": "Pilot", "active": "on"}
-    response = client.post(url(Project, "add"), {**data, "_continue": "1"})
+    assert (
+        'name="code"' in page
+        and "Type the company" in page
+        and FORMAT in page.replace("&quot;", '"')
+    )
+    base = {"name": "Pilot", "active": "on"}
+    for typed, problem in ((" i-4711 ", "I-4711 is already the code of"),
+                           ("P-1", '"P-1" is not a project code')):  # fmt: skip
+        refused = client.post(url(Project, "add"), {**base, "code": typed})
+        assert refused.status_code == 200
+        assert problem in refused.content.decode().replace("&quot;", '"')
+    assert not Project.objects.filter(name="Pilot").exists()
+    client.post(url(Project, "add"), {**base, "code": " i-5000 "})
     pilot = Project.objects.get(name="Pilot")
-    assert (pilot.code, pilot.number) == ("I-005", 5)
-    page = client.get(response.url).content.decode()
-    assert 'name="code"' not in page and "I-005" in page  # read-only after saving
-    client.post(url(Project, "change", pilot.pk), {**data, "name": "Pilot 2"})
-    pilot.refresh_from_db()
-    assert (pilot.code, pilot.name, pilot.active) == ("I-005", "Pilot 2", True)
-    rows = AuditLog.objects.filter(entity_type="Project").order_by("pk")
-    assert [(r.action, r.entity_id) for r in rows][:1] == [("CREATE", "I-005")]
-    assert rows[0].after == {
-        "code": "I-005",
-        "name": "Pilot",
-        "active": True,
-        "budget": None,
-        "costs_from": None,
-    }
-    listing = client.get(url(Project, "changelist")).context["cl"].result_list
-    assert codes(listing) == ["I-004", "I-005"]  # by number
-    assert login_as(org.manager).post(url(Project, "add"), data).status_code == 403
-    assert not Project.objects.filter(code="PRJ-777").exists()
+    assert pilot.code == "I-5000"
+    client.post(url(Project, "add"), {"name": "Later", "active": "on", "code": ""})
+    later = Project.objects.get(name="Later")
+    assert later.code is None and later.code_label == "Code pending"
 
-
-def test_migration_renames_projects(db, capsys):
-    """T-240: the data step of timesheets/0008: PRJ-001 → I-001 … (number kept); odd codes and
-    a number already taken get the next free numbers in code order, each printed; time
-    entries, allowed tasks and audit rows unchanged; charge codes I-001-DEV; reverse → PRJ
-    codes (D-156)."""
-    old = {}
-    for n, code in enumerate(("PRJ-002", "PRJ-001", "PILOT", "prj-003", "PRJ-1", "PRJ-008")):
-        old[code] = ProjectFactory(number=10_000 + n, code=code, tasks=[task("DEV")])
-    entry = TimeEntryFactory(project=old["PRJ-001"], task=task("DEV"))
-    audit = record("CREATE", "Project", "PRJ-001", system_actor="seed_demo", after={"x": 1})
-
-    migration.to_i_codes(MIGRATION_APPS, None)
-    renamed = {code: Project.objects.get(pk=p.pk).code for code, p in old.items()}
-    assert renamed == {
-        "PRJ-001": "I-001",
-        "PRJ-002": "I-002",
-        "PRJ-008": "I-008",
-        "PILOT": "I-009",  # odd codes and a taken number: next free, in code order
-        "PRJ-1": "I-010",
-        "prj-003": "I-011",
-    }
-    assert {p.number for p in Project.objects.all()} == {1, 2, 8, 9, 10, 11}
-    printed = capsys.readouterr().out
-    assert "Project PRJ-001 → I-001" in printed and "Project PILOT → I-009" in printed
-    entry = TimeEntry.objects.get(pk=entry.pk)
-    assert entry.project.code == "I-001" and entry.project_id == old["PRJ-001"].pk
-    assert [t.code for t in entry.project.tasks.all()] == ["DEV"]
-    assert charge_code(entry.project, entry.task) == "I-001-DEV"
-    assert AuditLog.objects.get(pk=audit.pk).entity_id == "PRJ-001"  # never rewritten
-    assert AuditLog.objects.count() == 1
-
-    migration.to_prj_codes(MIGRATION_APPS, None)  # undoing the migration
-    assert codes(Project.objects.all()) == [
-        "PRJ-001", "PRJ-002", "PRJ-008", "PRJ-009", "PRJ-010", "PRJ-011"
+    client.post(url(Project, "change", later.pk), {"name": "Later", "active": "on",
+                                                   "code": "i-6000"})  # fmt: skip
+    client.post(url(Project, "change", pilot.pk), {**base, "code": "I-5001"})
+    client.post(url(Project, "change", old.pk), {"name": "From before 2", "code": "PRJ-1"})
+    assert (Project.objects.get(pk=later.pk).code, Project.objects.get(pk=pilot.pk).code) == (
+        "I-6000",
+        "I-5001",
+    )
+    assert Project.objects.get(pk=old.pk).name == "From before 2"
+    rows = (
+        AuditLog.objects.filter(entity_type="Project")
+        .exclude(after__has_key="tasks")
+        .order_by("pk")
+    )
+    assert [(r.action, r.entity_id, (r.before or {}).get("code"), r.after.get("code"))
+            for r in rows] == [
+        ("CREATE", "I-5000", None, "I-5000"),
+        ("CREATE", f"pending #{later.pk}", None, None),
+        ("UPDATE", f"pending #{later.pk}", None, "I-6000"),
+        ("UPDATE", "I-5000", "I-5000", "I-5001"),
+        ("UPDATE", "PRJ-1", None, None),  # only the name changed
     ]  # fmt: skip
-    assert all(op.reversible for op in migration.Migration.operations)
+    listing = client.get(url(Project, "changelist")).context["cl"].result_list
+    assert codes(listing) == ["I-4711", "I-5001", "I-6000", "PRJ-1"]
+    ProjectFactory(code=None, name="Waiting")
+    pending = client.get(url(Project, "changelist"), {"code": "pending"}).context["cl"]
+    assert [p.name for p in pending.result_list] == ["Waiting"]
+    assert login_as(org.manager).post(url(Project, "add"), base).status_code == 403
+
+
+@pytest.mark.django_db(transaction=False)
+def test_migration_keeps_every_code(db):
+    """T-240: projects/0002 keeps every code as it is and drops the app's numbers; undoing it
+    numbers every project again (its I-number when free, else the next one) and gives a Code
+    pending project the I-code of its number; doing it again keeps those codes; time entries
+    stay on their projects (D-217, D-156)."""
+    kept = ProjectFactory(code="I-002", name="Kept")
+    odd = ProjectFactory(code="PILOT", name="Odd")
+    pending = ProjectFactory(code=None, name="Pending")
+    entry = TimeEntryFactory(project=pending, task=task("DEV"))
+    with owner_rights():
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")  # no pending checks before ALTER
+        executor = MigrationExecutor(connection)
+        executor.migrate([("projects", "0001_initial")])
+        before = executor.loader.project_state([("projects", "0001_initial")]).apps
+        old = before.get_model("projects", "Project").objects.order_by("pk")
+        assert list(old.values_list("name", "number", "code")) == [
+            ("Kept", 2, "I-002"),
+            ("Odd", 3, "PILOT"),
+            ("Pending", 4, "I-004"),
+        ]
+        executor = MigrationExecutor(connection)
+        executor.migrate([("projects", "0002_company_codes")])
+    assert codes(Project.objects.order_by("pk")) == ["I-002", "PILOT", "I-004"]
+    assert TimeEntry.objects.get(pk=entry.pk).project_id == pending.pk
+    assert {kept.pk, odd.pk, pending.pk} == set(Project.objects.values_list("pk", flat=True))
 
 
 def test_project_search(org, login_as, fixed_now):
-    """T-241: the search matches the I-code or name, partial and in any case; inactive projects
-    never show; sorted by I-code (I-010 after I-009); "No matching project" (D-157)."""
-    ProjectFactory(number=10, name="Portal Admin")
-    ProjectFactory(number=1, name="Customer Portal")
-    ProjectFactory(number=2, name="Mobile App")
-    ProjectFactory(number=9, name="Data Warehouse")
-    ProjectFactory(number=3, name="Old Portal", active=False)
-    assert codes(search_projects("portal")) == ["I-001", "I-010"]
-    assert codes(search_projects("  PORTAL ")) == ["I-001", "I-010"]
-    assert codes(search_projects("i-00")) == ["I-001", "I-002", "I-009"]
-    assert codes(search_projects("001")) == ["I-001"]
-    assert codes(search_projects("I-010")) == ["I-010"]
-    assert codes(search_projects("ware")) == ["I-009"]
-    assert codes(search_projects("")) == ["I-001", "I-002", "I-009", "I-010"]
+    """T-241: the search matches the code (also without capitals and spaces) or the name,
+    partial; inactive projects never show (reports also offer them, D-161), a merged one never;
+    sorted by code, Code pending last; "No matching project" (D-157, D-217, D-219)."""
+    ProjectFactory(code=None, name="Portal Admin")
+    portal = ProjectFactory(code="I-4711", name="Customer Portal")
+    ProjectFactory(code="I-0457", name="Mobile App")
+    ProjectFactory(code="I-9034", name="Data Warehouse")
+    ProjectFactory(code="I-3592", name="Old Portal", active=False)
+    ProjectFactory(code=None, name="Portal copy", active=False, merged_into=portal)
+    assert codes(search_projects("portal")) == ["I-4711", None]
+    assert codes(search_projects("  PORTAL ")) == ["I-4711", None]
+    assert codes(search_projects("i-47")) == ["I-4711"]
+    assert codes(search_projects(" I-0457 ")) == ["I-0457"]
+    assert codes(search_projects("4711")) == ["I-4711"]
+    assert codes(search_projects("ware")) == ["I-9034"]
+    assert codes(search_projects("")) == ["I-0457", "I-4711", "I-9034", None]
+    assert codes(search_projects("portal", include_inactive=True)) == ["I-3592", "I-4711", None]
     assert search_projects("zzz") == [] and search_projects("old portal") == []
+    ProjectFactory(code="IX12B", name="Pilot")
+    assert codes(search_projects("ix 12")) == ["IX12B"]  # the code without spaces
 
     client = login_as(org.dev1)
     found = client.get(reverse("timesheet_projects", args=[WEEK]), {"q": "portal"})
     html = found.content.decode()
     assert found.status_code == 200 and "Matching projects" in html
-    assert html.index('data-label="I-001 Customer Portal"') < html.index("I-010 Portal Admin")
-    assert 'role="option"' in html and "Old Portal" not in html
+    assert html.index('data-label="I-4711 Customer Portal"') < html.index(
+        'data-label="Portal Admin (Code pending)"'
+    )
+    assert 'role="option"' in html and "Old Portal" not in html and "Portal copy" not in html
     empty = client.get(reverse("timesheet_projects", args=[WEEK]), {"q": "zzz"}).content.decode()
-    assert "No matching project" in empty and 'role="option"' not in empty
+    assert "No matching project" in empty and 'data-value="add-other"' in empty
     page = client.get(reverse("timesheet_week", args=[WEEK])).content.decode()
     projects_url = reverse("timesheet_projects", args=[WEEK])
     assert f'data-projects-url="{projects_url}"' in page and 'role="combobox"' in page
@@ -169,15 +189,15 @@ def test_project_search(org, login_as, fixed_now):
 @pytest.mark.django_db(databases=["default", "payroll"])
 def test_recent_projects(org, make_week, project, login_as, fixed_now):
     """T-242: with an empty box the week owner's active projects of the 4 weeks before the week
-    come first, sorted by I-code, then the other active projects; Edit directly and the
+    come first, sorted by code, then the other active projects; Edit directly and the
     Approvals edit list the employee's projects, not the manager's; each list is refused to
-    whoever can't use that editor (D-158)."""
-    mobile = ProjectFactory(number=5, name="Mobile App")
-    warehouse = ProjectFactory(number=3, name="Data Warehouse")
-    too_old = ProjectFactory(number=4, name="Cloud Migration")
-    closed = ProjectFactory(number=8, name="Legacy Billing")
-    managers = ProjectFactory(number=7, name="Internal Operations")
-    ProjectFactory(number=6, name="CRM Rollout")
+    whoever can't use that editor (D-158, D-217)."""
+    mobile = ProjectFactory(code="I-005", name="Mobile App")
+    warehouse = ProjectFactory(code="I-003", name="Data Warehouse")
+    too_old = ProjectFactory(code="I-004", name="Cloud Migration")
+    closed = ProjectFactory(code="I-008", name="Legacy Billing")
+    managers = ProjectFactory(code="I-007", name="Internal Operations")
+    ProjectFactory(code="I-006", name="CRM Rollout")
 
     def book(employee, day, booked):
         start = week_start_for(day)
@@ -202,8 +222,8 @@ def test_recent_projects(org, make_week, project, login_as, fixed_now):
     ]
     assert [h for h, _ in project_options("mobile", org.dev1, WEEK)] == ["Matching projects"]
     html = login_as(org.dev1).get(reverse("timesheet_projects", args=[WEEK])).content.decode()
-    assert html.index("Your recent projects") < html.index("I-003 Data Warehouse")
-    assert html.index("I-005 Mobile App") < html.index("All active projects")
+    assert html.index("Your recent projects") < html.index("I-003</span> Data Warehouse")
+    assert html.index("I-005</span> Mobile App") < html.index("All active projects")
 
     change = raise_request(org.dev1, LAST_WEEK, "Monday is wrong", now=fixed_now)
     edit_list = reverse("request_projects", args=[change.pk])

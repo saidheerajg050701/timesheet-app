@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied
 
 from apps.directory.models import Employee
 from apps.projects.models import Project
+from apps.projects.services.codes import normalize
 from apps.reports.services.project_report.constants import (
     GROUPS,
     HOURS,
@@ -59,7 +60,7 @@ class Filters:
         params = {"period": self.period, "hours": self.hours}
         if self.period == "custom":
             params.update({"from": self.start.isoformat(), "to": self.end.isoformat()})
-        params["project"] = [p.code for p in self.projects]
+        params["project"] = [str(p.pk) for p in self.projects]  # by id: Code pending too (D-220)
         if managing:
             if self.scopes:
                 params["scope"] = self.scope
@@ -75,7 +76,7 @@ class Filters:
         """[(label, value)] for the Summary."""
         rows = [
             ("Period", f"{self.start:%b %-d, %Y} – {self.end:%b %-d, %Y} ({PERIODS[self.period]})"),
-            ("Projects", ", ".join(f"{p.code} {p.name}" for p in self.projects) or "All projects"),
+            ("Projects", ", ".join(str(p) for p in self.projects) or "All projects"),
             ("Hours", HOURS[self.hours][0]),
         ]
         if managing and self.scopes:
@@ -110,6 +111,20 @@ def period_range(period, now, start=None, end=None):
     return first, period_end_for(first)
 
 
+def chosen_projects(values):
+    """(projects, [unknown values]) of the report's project parameters: the project's id, as
+    the page writes it (D-220), or — in links saved before Change 20 — its code."""
+    values = [v.strip() for v in values if v.strip()]
+    ids = [int(v) for v in values if v.isdigit()]
+    codes = [normalize(v) for v in values if not v.isdigit()]
+    found = {str(p.pk): p for p in Project.objects.filter(pk__in=ids)}
+    found |= {p.code: p for p in Project.objects.filter(code__in=codes)}
+    keys = [v if v.isdigit() else normalize(v) for v in values]
+    unknown = [v for v, key in zip(values, keys, strict=True) if key not in found]
+    projects = sorted({found[k] for k in keys if k in found}, key=lambda p: p.sort_key)
+    return projects, unknown
+
+
 def read_filters(params, viewer, now, managing, scopes=()):
     """The filters from the URL. Bad values fall back to the defaults with a message; for
     someone who manages nobody, any scope, group or manager parameter is refused (403)."""
@@ -129,12 +144,9 @@ def read_filters(params, viewer, now, managing, scopes=()):
             notes.append(f"Choose at most {MAX_WEEKS} weeks. Showing the last pay period.")
             period = "last"
     first, last = period_range(period, now, start, end)
-    codes = [c.strip().upper() for c in params.getlist("project") if c.strip()]
-    found = {p.code: p for p in Project.objects.filter(code__in=codes)}
-    unknown = [c for c in codes if c not in found]
+    projects, unknown = chosen_projects(params.getlist("project"))
     if unknown:
         notes.append(f"Unknown project {', '.join(unknown)} — left out.")
-    projects = sorted({found[c] for c in codes if c in found}, key=lambda p: p.number)
     filters = Filters(
         period=period,
         start=first,

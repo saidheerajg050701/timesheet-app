@@ -1,51 +1,37 @@
-"""Project I-codes and project search (Change 10b, D-155–D-158): the one place for both.
+"""Project search (Change 10b, D-157, D-158; Change 20, D-217): the one place for it.
 
-A project's code is "I-" and its number with at least 3 digits (I-001 … I-999, I-1000). The
-app assigns it when a project is added: the next number after the highest ever used. Projects
-are never deleted (D-87), so the highest existing number is the highest ever used — numbers
-are never reused, and codes are never edited.
+Projects carry the company's own codes (apps/projects/services/codes.py); the app no longer
+numbers them (D-155 is replaced by D-217). Lists are sorted by code as text, Code pending last
+by name (Project.BY_CODE). A project merged into another (D-219) is never offered.
 """
 
 from datetime import timedelta
 
-from django.db.models import Max, Q
+from django.db.models import Q
 
+from apps.projects.services.codes import normalize
 from apps.timesheets.models import Project, TimeEntry
 
 RECENT_WEEKS = 4  # "Your recent projects": the 4 weeks before the week being edited (D-158)
 
 
-def format_code(number):
-    """7 → "I-007"; 1000 → "I-1000"."""
-    return f"I-{number:03d}"
-
-
-def next_number():
-    return (Project.objects.aggregate(top=Max("number"))["top"] or 0) + 1
-
-
-def assign_code(project):
-    """Give a new project the next number and its I-code (call inside the saving transaction;
-    the unique number and code refuse a duplicate)."""
-    project.number = next_number()
-    project.code = format_code(project.number)
-    return project
-
-
 def search_projects(text, *, include_inactive=False):
-    """Active projects whose I-code or name contains `text` — partial, any case ("i-00", "001",
-    "portal"); all active projects for an empty text. Sorted by I-code (D-157). Reports also
-    offer inactive projects, which still have hours (D-161)."""
+    """Active projects whose code or name contains `text` — partial, any case, the code also
+    without spaces ("i-47", "4711", "portal"); all active projects for an empty text. Sorted by
+    code, Code pending last (D-157, D-217). Reports also offer inactive projects, which still
+    have hours (D-161); a merged project has none and is never offered (D-219)."""
     text = (text or "").strip()
-    projects = Project.objects.all() if include_inactive else Project.objects.filter(active=True)
+    projects = Project.objects.filter(merged_into__isnull=True)
+    if not include_inactive:
+        projects = projects.filter(active=True)
     if text:
-        projects = projects.filter(Q(code__icontains=text) | Q(name__icontains=text))
-    return list(projects.order_by("number"))
+        projects = projects.filter(Q(code__icontains=normalize(text)) | Q(name__icontains=text))
+    return list(projects.order_by(*Project.BY_CODE))
 
 
 def recent_projects(employee, week_start):
     """The active projects `employee` booked work to in the 4 weeks before `week_start`,
-    sorted by I-code (D-158)."""
+    sorted by code (D-158, D-217)."""
     entries = TimeEntry.objects.filter(
         timesheet__employee=employee,
         work_date__gte=week_start - timedelta(weeks=RECENT_WEEKS),
@@ -53,7 +39,7 @@ def recent_projects(employee, week_start):
         project__isnull=False,
     )
     ids = entries.values("project_id")
-    return list(Project.objects.filter(active=True, pk__in=ids).order_by("number"))
+    return list(Project.objects.filter(active=True, pk__in=ids).order_by(*Project.BY_CODE))
 
 
 def project_options(text, employee, week_start):

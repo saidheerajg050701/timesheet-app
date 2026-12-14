@@ -1,11 +1,16 @@
-"""Projects and their tasks (D-148–D-155, D-168). Moved from timesheets in Refactor R2
-(D-174): the tables keep their names (timesheets_project, timesheets_task,
+"""Projects and their tasks (D-148–D-154, D-168, D-217–D-221). Moved from timesheets in
+Refactor R2 (D-174): the tables keep their names (timesheets_project, timesheets_task,
 timesheets_project_tasks), so no row moved."""
 
 from decimal import Decimal
 
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import F, Q
+from django.db.models.functions import Upper
+
+CODE_PENDING = "Code pending"  # a project without the company's code yet (D-220)
+DESCRIPTION_LENGTH = 500
 
 
 class Task(models.Model):
@@ -27,12 +32,14 @@ class Task(models.Model):
 
 
 class Project(models.Model):
-    """A project, coded I-001, I-002, … — assigned by the app, never typed or edited
-    (apps/projects/services/projects.py, D-155)."""
+    """A project with the company's own code, e.g. I-4711 (Change 20, D-217): typed by HR or
+    by the employee who adds it, checked and normalized only by
+    apps/projects/services/codes.py. Empty = "Code pending" (D-220)."""
 
-    number = models.PositiveIntegerField(unique=True)  # the I-code's number; sorts I-999 < I-1000
-    code = models.CharField(max_length=20, unique=True)  # "I-" + number, at least 3 digits
+    # Capitals, no spaces; unique, compared without case and spaces (codes.normalize)
+    code = models.CharField(max_length=20, unique=True, null=True, blank=True)
     name = models.CharField(max_length=120)
+    description = models.TextField(blank=True, max_length=DESCRIPTION_LENGTH)
     active = models.BooleanField(default=True)
     # The tasks project work on this project may be booked to (D-149)
     tasks = models.ManyToManyField(Task, blank=True, related_name="projects")
@@ -51,10 +58,52 @@ class Project(models.Model):
         blank=True,
         help_text="Costs count from this date (empty: all time).",
     )
+    # Added by an employee from a week grid (D-218); empty for HR's Admin and file imports
+    added_by = models.ForeignKey(
+        "directory.Employee",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="projects_added",
+    )
+    added_at = models.DateTimeField(null=True, blank=True)
+    # HR's review (D-219): Mark reviewed; a merge sends every entry to merged_into
+    reviewed_by = models.ForeignKey(
+        "directory.Employee", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    merged_into = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="merged_from"
+    )
+
+    # Lists, search, reports: by code as text, Code pending last by name (D-217)
+    BY_CODE = (F("code").asc(nulls_last=True), "name", "pk")
 
     class Meta:
         db_table = "timesheets_project"  # the table it always had (D-174)
-        ordering = ("number",)
+        ordering = (F("code").asc(nulls_last=True), "name", "pk")  # Project.BY_CODE
+        constraints = [
+            models.CheckConstraint(  # stored as codes.normalize leaves it (D-217)
+                condition=Q(code__isnull=True)
+                | (Q(code=Upper("code")) & ~Q(code="") & ~Q(code__contains=" ")),
+                name="project_code_normalized",
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.code} {self.name}"
+        return f"{self.code} {self.name}" if self.code else f"{self.name} ({CODE_PENDING})"
+
+    @property
+    def code_label(self):
+        """The code, or "Code pending" — never a made-up code (D-220)."""
+        return self.code or CODE_PENDING
+
+    @property
+    def sort_key(self):
+        """Project.BY_CODE in Python: by code, Code pending last by name."""
+        return (self.code is None, self.code or "", self.name, self.pk or 0)
+
+    @property
+    def reference(self):
+        """How a message names it: "I-4711", or "Website relaunch (Code pending)"."""
+        return self.code or str(self)

@@ -187,12 +187,14 @@ def mark_submitted(sheet, now, deadline):
 
 
 def entries_snapshot(entries):
-    """Rows as plain values for audit before/after, including times and reasons."""
+    """Rows as plain values for audit before/after, including times and reasons. A project is
+    named by its code, or "Name (Code pending)" while it has none (D-220)."""
     rows = [
         {
             "work_date": e.work_date.isoformat(),
             "category": e.category,
-            "project": e.project.code if e.project else None,
+            "project": e.project.reference if e.project else None,
+            **({"code_pending": True} if e.project and not e.project.code else {}),
             "task": e.task.code if e.task else None,
             "start": e.start_time.strftime("%H:%M") if e.start_time else None,
             "end": e.end_time.strftime("%H:%M") if e.end_time else None,
@@ -261,9 +263,7 @@ def entry_rows(timesheet):
             end=e.end_time.strftime("%H:%M") if e.end_time else "",
             hours=minutes_to_hours_text(e.minutes),
             reason=e.reason,
-            label=f"{e.project.code} {e.project.name}"
-            if e.project
-            else CATEGORY_LABELS[e.category],
+            label=str(e.project) if e.project else CATEGORY_LABELS[e.category],
         )
         for i, e in enumerate(entries)
     ]

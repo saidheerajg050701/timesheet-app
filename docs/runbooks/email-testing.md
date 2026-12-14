@@ -110,6 +110,10 @@ step, look at http://localhost:8025. Each email has a plain-text and an HTML ver
 12. **New login with a role.** As `hr@` give `ops2@` the **Payroll** role on her page, log out, and
     create her login as in step 11. ✅ "New Timesheets login with the Payroll role: …" to the other
     HR admins with a login (`hr@`, `ceo@`), naming her and the role — no pay.
+13. **New project to review.** As `dev1@` open this week → **+ Add row** → Project work → type
+    `i-7781` → **Add project with code I-7781** → name "Warehouse check" → **Add project**.
+    ✅ "New project to review: Warehouse check" to the HR admins with a login, naming John, the
+    code and the link to Projects to review — no pay. (Off with `NOTIFY_HR_OF_NEW_PROJECTS=False`.)
 
 That is all of them. Repeat any step: an action that is refused or fails sends nothing; refreshing
 a page never sends anything.

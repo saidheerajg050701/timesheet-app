@@ -35,7 +35,7 @@ def test_palette_finds_only_what_a_person_may_open(org, project, make_week, fixe
     about them — a manager their reporting tree, an admin everyone, payroll everyone through
     the pay register — never the viewer, never anyone for an employee, and never pay; projects
     and people need two letters (D-185)."""
-    ProjectFactory(number=2, name="Mobile App")
+    ProjectFactory(code="I-002", name="Mobile App")
     for person in (org.dev1, org.manager, org.director, org.hr, org.payroll, org.finance):
         shown = [i["label"] for g in sidebar(menu_for(person))["groups"] for i in g["items"]]
         assert found(person, "", fixed_now) == {"Pages": [*shown, "Profile"]}, person

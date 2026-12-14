@@ -95,6 +95,8 @@ def subject_for(kind, c):
             return "You already have a Timesheets login"
         case Kind.ROLE_LOGIN:
             return f"New Timesheets login with the {c['roles']} role: {c['person']}"
+        case Kind.PROJECT_ADDED:
+            return f"New project to review: {c['project']}"
     raise ValueError(f"Unknown email kind {kind!r}")
 
 
@@ -356,6 +358,34 @@ def has_login_emails(employee_pk, at):
     employee = Employee.objects.get(pk=employee_pk)
     context = {"link": link("forgot_password"), "address": employee.email}
     return [make(Kind.HAS_LOGIN, f"has-login:{employee.employee_code}:{at}", employee, context)]
+
+
+def project_added_emails(audit_pk):
+    """Someone added a project from a week grid (D-218): every other active HR admin with a
+    login hears of it — who, the code or "Code pending", the name and description. Never pay."""
+    from apps.projects.models import CODE_PENDING, Project
+
+    row = AuditLog.objects.get(pk=audit_pk)
+    project = Project.objects.select_related("added_by").get(pk=row.after["id"])
+    hr = (
+        Employee.objects.filter(is_admin=True, status=Employee.Status.ACTIVE, account__isnull=False)
+        .exclude(pk=project.added_by_id)  # who added it knows
+        .order_by("employee_code")
+    )
+    context = {
+        "project": row.after["name"],
+        "code": row.after["code"] or CODE_PENDING,
+        "description": row.after["description"],
+        "person": full_name(project.added_by),
+        "person_code": project.added_by.employee_code,
+        "where": row.after["where"],
+        "when": moment(row.created_at),
+        "link": link("admin:projects_project_review"),
+    }
+    return [
+        make(Kind.PROJECT_ADDED, f"project-added:{row.pk}:{admin.employee_code}", admin, context)
+        for admin in hr
+    ]
 
 
 def role_login_emails(audit_pk):

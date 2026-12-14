@@ -39,8 +39,10 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
   **Total worked hours** column and footer. In the current week, **today's column** is
   highlighted and marked "Today".
 - **Project work** is always booked to a project **and** one of that project's tasks, e.g.
-  "I-001 Customer Portal · DEV Development", with its **charge code** I-001-DEV. Meetings,
-  Training, Other, Break and leave have no project and no task.
+  "I-4711 Customer Portal · DEV Development", with its **charge code** I-4711-DEV. Project codes
+  are the company's own (they are not numbered in order). A project still waiting for its code
+  shows **Code pending** — as its charge code too. Meetings, Training, Other, Break and leave have
+  no project and no task.
 - Older project work saved before tasks existed shows **"Task not recorded"**: when you save that
   week again, choose a task for the row (⋮ → Change row).
 
@@ -48,10 +50,25 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
 - **+ Add row** adds a category. Project work also asks for a **project** and then one of its
   active **tasks**. Each category, or project + task, has one row; adding one that is already
   there takes you to its row.
-- **Finding a project:** type part of an I-code or a name ("i-002", "001", "portal" — any case),
+- **Finding a project:** type part of a code or a name ("i-47", "4711", "portal" — any case),
   then click it or use ↑/↓ and Enter; Esc closes the list. With nothing typed you see **Your
-  recent projects** (used in the 4 weeks before this week), then all active projects by I-code.
-  "No matching project" means nothing fits; inactive projects never appear.
+  recent projects** (used in the 4 weeks before this week), then all active projects by code
+  (Code pending ones last). "No matching project" means nothing fits; inactive projects never
+  appear.
+- **A project that isn't in the list** (Change 20): the list always ends with **"Not in the
+  list?"**.
+  - **Add project with code X** appears when what you typed is a valid project code nobody has
+    yet (at the start: it begins with I, then letters, digits or dashes). Choose it if you know
+    the company's code.
+  - **Other – project not in the list** is always there: choose it when you don't know the code.
+    The project shows **Code pending** until HR adds the code.
+  - Then type the project's **name** (required) and, if you like, a **description**, and press
+    **Add project** (or Enter in the name).
+  - If projects with a **similar name** exist, or the code is already used, the app shows them
+    first: choose **Use …** if it is the same project, or **No, add mine as a new project**.
+  - The new project is chosen in the dialog with the usual tasks; pick the task and carry on.
+    Everyone can use it right away, and HR is told so they can review it. Your week is saved
+    only when you save it, as always.
 
 - **Copy last week's rows:** on a week with no rows yet, this button adds the rows you used
   last week (projects with their tasks, Meetings, Break, leave …) with every day empty — you

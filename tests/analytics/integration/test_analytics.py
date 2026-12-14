@@ -50,7 +50,7 @@ def me(db):
 
 def test_dashboard_numbers_for_known_data(me, project, login_as, fixed_now):
     """T-40: on-time rate, overtime and hours by project for known data — exact numbers."""
-    other = ProjectFactory(number=2, name="Mobile App")
+    other = ProjectFactory(code="I-002", name="Mobile App")
     work_days(submitted(me, W[3]), project)  # Sep 27: on time, 40 h
     work_days(submitted(me, W[2], late=True), project, end=time(18))  # Oct 4: late, 45 h
     # Oct 11: no timesheet → missed

@@ -181,6 +181,19 @@ def can_import(employee, kind):
     return employee.is_admin
 
 
+def can_add_project(employee):
+    """Who may add a missing project from a week grid (Change 20, D-218): everyone who enters
+    timesheets — an active employee, on their own week or a week they may edit (the grid's own
+    check). A narrower rule later changes only this function."""
+    return employee.status == Employee.Status.ACTIVE
+
+
+def can_review_projects(employee):
+    """Admin → Projects to review, Mark reviewed and Merge (D-219): today HR admins, like the
+    rest of the Admin (directory/admin_site.py has_permission)."""
+    return employee.is_admin
+
+
 team_required = require(can_access_team)
 approvals_required = require(can_access_approvals)
 payroll_required = require(can_access_payroll)

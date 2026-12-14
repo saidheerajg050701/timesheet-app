@@ -52,7 +52,9 @@ from the people you approve. Open one and choose:
 - **Reject** — no change to the week; a note is optional.
 - **Unlock** — the employee can edit until the later of 48 hours from now and the week's
   Saturday 12:00.
-- **Edit directly** — change the week yourself with the same rules as the timesheet page; the
+- **Edit directly** — change the week yourself with the same rules as the timesheet page (also
+  adding a missing project: "Add project with code X" or "Other – project not in the list", see
+  the [employee guide](employee.md#adding-rows); it is recorded as added by you); the
   week ends **submitted**. Unlike an employee's own week, your edit of someone's week **never
   saves itself**: nothing changes until you press the save button, and the page asks before you
   leave it with changes that are not saved (by a link or by the browser's Back button).

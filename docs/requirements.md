@@ -38,8 +38,9 @@ How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD
 | 18 | Expected hours | 40 h a week, can differ per employee; partial weeks (hire / end date) prorated by active weekdays ([D-19](decisions/D-019-add-employee-end-date-nullable-set-on.md)) | Default |
 | 19 | Sign-up | **Create your login**: the employee types their company email and gets a one-time link (**1 hour**) to choose a password; an HR invitation (**7 days**, `.env` → `INVITATION_DAYS`) is the extra option ([D-215](decisions/D-215-change-19-create-your-own-login.md), [D-198](decisions/D-198-change-16-sign-up-by-invitation.md)) | Decided |
 | 19a | End of a login | After **30 minutes** without activity, at most **12 hours** — `.env` → `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` ([D-200](decisions/D-200-change-16-a-login-ends-by-itself.md)) | Default |
-| 20 | Project codes | **I-001, I-002, …** assigned by the app, never edited or reused ([D-155](decisions/D-155-project-i-codes.md)) | Decided |
-| 21 | Tasks | Project work is booked to a project **and** one of its allowed tasks; charge code = project + task, e.g. `I-001-DEV` ([D-148](decisions/D-148-tasks.md)–[D-151](decisions/D-151-the-entry-rule-for-tasks.md)) | Decided |
+| 20 | Project codes | The **company's own codes** (e.g. I-4711, not in order), typed by HR or by the employee who adds a project; unique without capitals and spaces; format `.env` → `PROJECT_CODE_PATTERN` / `PROJECT_CODE_FORMAT` (start: I, then letters, digits or dashes, at most 20); no code yet = **Code pending** ([D-217](decisions/D-217-change-20-the-companys-project-codes.md), [D-220](decisions/D-220-change-20-code-pending-everywhere.md); replaces D-155) | Decided — format to confirm with the company |
+| 20a | Missing projects | Added from the week grid by code or as "Other"; similar names shown first; HR emailed (`NOTIFY_HR_OF_NEW_PROJECTS`, on); per-person daily limit `PROJECT_ADDS_PER_DAY` (empty = none); HR reviews and merges ([D-218](decisions/D-218-change-20-add-a-missing-project.md), [D-219](decisions/D-219-change-20-hr-reviews-and-merges-projects.md)) | Decided |
+| 21 | Tasks | Project work is booked to a project **and** one of its allowed tasks; charge code = project + task, e.g. `I-4711-DEV` ([D-148](decisions/D-148-tasks.md)–[D-151](decisions/D-151-the-entry-rule-for-tasks.md)) | Decided |
 | 22 | Budget status | At risk from **80 %** used, Over budget above **100 %** — `.env` → `BUDGET_AT_RISK_PERCENT`, `BUDGET_OVER_PERCENT` ([D-169](decisions/D-169-cost-rules.md)) | Default |
 
 All `.env` settings: [architecture → Settings and configuration](architecture.md#settings-and-configuration).
@@ -191,15 +192,19 @@ Pay periods are 14 days, two Sunday→Saturday weeks counted from `PAY_PERIOD_AN
 ### FR-8 Weekly timesheet and deadline
 Rules: [D-32](decisions/D-032-submitting-requires-at-least-one-entry-add.md)–[D-45](decisions/D-045-phase-8-split-hours-excludes-break-from.md), [D-106](decisions/D-106-weekly-grid.md)–[D-110](decisions/D-110-comfort-and-accessibility.md), [D-127](decisions/D-127-easier-multiple-time-slots.md)–[D-130](decisions/D-130-row-action-rules.md), [D-148](decisions/D-148-tasks.md)–[D-152](decisions/D-152-grid-rows-per-category-project-task.md), [D-157](decisions/D-157-project-search-box.md), [D-158](decisions/D-158-your-recent-projects.md).
 - A week is a **grid**: one row per category, or per **project + task** for Project work (e.g.
-  "I-001 Customer Portal · DEV Development", charge code I-001-DEV); columns Sun–Sat; a
+  "I-4711 Customer Portal · DEV Development", charge code I-4711-DEV; a project without its code
+  yet: "Code pending"); columns Sun–Sat; a
   **Total worked hours** column and footer (work only; Break shown but never counted; leave
   shown separately). In the current week **today's column is highlighted**; under the grid
   four tiles show Hours worked, Leave, Break (unpaid) and Status — the Day summary's numbers
   ([D-177](decisions/D-177-change-14-week-tiles-approvals-counts-waiting-for-you.md)).
-- **+ Add row** picks a category; Project work also asks for a project (a search box: I-code or
+- **+ Add row** picks a category; Project work also asks for a project (a search box: code or
   name; "Your recent projects" first — the week owner's projects of the 4 weeks before — then all
-  active projects by I-code) and then one of that project's active allowed tasks. One row per
-  category or project + task.
+  active projects by code, Code pending last) and then one of that project's active allowed tasks.
+  One row per category or project + task. A project that isn't in the list can be added there
+  (in every week grid): **"Add project with code X"** or **"Other – project not in the list"**
+  (Code pending), with a name and an optional description, after the app has shown projects with
+  the same code or a similar name ([D-218](decisions/D-218-change-20-add-a-missing-project.md)).
 - Each row's **⋮** menu: **Change row** (another category, project or task; all slots move and
   merge into an existing row) or **Delete row** (after a confirmation). These only rewrite the
   grid as typed (`apps/timesheets/services/grid_rows.py`); nothing is saved until the week is
@@ -272,8 +277,11 @@ admins only; every change is audited; nothing is deleted.
   read-only, and count nowhere — totals, approvals, payroll, reports; payroll is corrected in the
   next register; listed for HR; audited; they count again if the end date moves
   ([D-213](decisions/D-213-change-18-hours-after-the-last-working-day.md)).
-- **Teams**; **Projects** (the app assigns the next I-code; **Allowed tasks**; **Budget** and
-  **Costs count from**); **Tasks** (code fixed once added; deactivate instead of delete).
+- **Teams**; **Projects** (HR types the company's code, may correct it, or leaves it empty: Code
+  pending; **Allowed tasks**; **Budget** and **Costs count from**); **Projects to review** (added
+  from a week grid, or Code pending: who, when, hours; Mark reviewed; **Merge into…** moves the
+  entries and nothing else, [D-219](decisions/D-219-change-20-hr-reviews-and-merges-projects.md));
+  **Tasks** (code fixed once added; deactivate instead of delete).
 - **Employee pay** on each employee's page: history and **Add pay change** (Salaried or Hourly,
   from an effective date; a new record every time; the same date corrects the earlier one);
   **Import / Export pay CSV** (checked first, only ever adds records).

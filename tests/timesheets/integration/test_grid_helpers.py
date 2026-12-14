@@ -64,7 +64,7 @@ def test_copy_last_weeks_rows(org, project, login_as, fixed_now):
     out and named; nothing is saved; it is offered only on the employee's own editable week
     while it has no rows and last week has some, refused once the week has rows, and not
     available in a manager's edit (D-183)."""
-    other = ProjectFactory(number=2, name="Mobile App")
+    other = ProjectFactory(code="I-002", name="Mobile App")
     last_week(org.dev1, project, other)
     portal, mobile = f"PROJECT:{project.pk}:DEV", f"PROJECT:{other.pk}:DEV"
     rows, left_out = rows_from_week(org.dev1, WEEK)

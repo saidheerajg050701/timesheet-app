@@ -28,26 +28,32 @@ LARGE_FACTOR = 14  # staff per team multiplier for --large (~500 employees)
 LATE_RATE, MISSED_RATE = 0.03, 0.02
 EARLIEST_HIRE = date(2018, 1, 8)
 
-PROJECTS = (  # (name, active), coded I-001 … I-008 in this order by assign_code (D-155)
-    ("Customer Portal", True),
-    ("Mobile App", True),
-    ("Data Warehouse", True),
-    ("Cloud Migration", True),
-    ("Service Desk Upgrade", True),
-    ("CRM Rollout", True),
-    ("Internal Operations", True),
-    ("Legacy Billing (closed)", False),  # inactive: never used in entries (D-18)
+PROJECTS = (  # (company code, name, active): made-up codes, not in order (Change 20, D-217)
+    ("I-4711", "Customer Portal", True),
+    ("I-0457", "Mobile App", True),
+    ("I-9034", "Data Warehouse", True),
+    ("I-2203", "Cloud Migration", True),
+    ("I-6150", "Service Desk Upgrade", True),
+    ("I-1388", "CRM Rollout", True),
+    ("I-8027", "Internal Operations", True),
+    ("I-3592", "Legacy Billing (closed)", False),  # inactive: never used in entries (D-18)
+)
+# A project an Operations analyst added from their week as "Other" (D-218): Code pending, a few
+# hours in the last finished week, waiting in Admin → Projects → Projects to review (D-219).
+ADDED_PROJECT = (
+    "Warehouse Audit",
+    "Yearly stock count at the Dallas warehouse; I don't know its code.",
 )
 # Change 10 (D-154): the tasks each project allows, and the tasks each team usually books to.
 PROJECT_TASKS = {
-    "I-001": ("PLN", "DES", "DEV", "TST", "REL", "SUP", "DOC", "MTG"),
-    "I-002": ("PLN", "DES", "DEV", "TST", "REL", "MTG"),
-    "I-003": ("PLN", "DEV", "TST", "DOC", "MTG"),
-    "I-004": ("PLN", "DEV", "REL", "SEC", "DOC", "MTG"),
-    "I-005": ("SUP", "DOC", "TST", "MTG"),
-    "I-006": ("PLN", "DOC", "MTG", "SUP"),
-    "I-007": ("PLN", "DOC", "MTG", "SEC"),
-    "I-008": ("DEV", "SUP"),
+    "I-4711": ("PLN", "DES", "DEV", "TST", "REL", "SUP", "DOC", "MTG"),
+    "I-0457": ("PLN", "DES", "DEV", "TST", "REL", "MTG"),
+    "I-9034": ("PLN", "DEV", "TST", "DOC", "MTG"),
+    "I-2203": ("PLN", "DEV", "REL", "SEC", "DOC", "MTG"),
+    "I-6150": ("SUP", "DOC", "TST", "MTG"),
+    "I-1388": ("PLN", "DOC", "MTG", "SUP"),
+    "I-8027": ("PLN", "DOC", "MTG", "SEC"),
+    "I-3592": ("DEV", "SUP"),
 }
 TEAM_TASKS = {
     "Leadership": ("PLN", "MTG"),
@@ -61,15 +67,15 @@ TEAM_TASKS = {
     "Sales": ("PLN", "MTG", "DOC"),
 }
 TEAM_PROJECTS = {
-    "Leadership": ("I-007", "I-004"),
-    "Engineering": ("I-001", "I-004"),
-    "Platform": ("I-001", "I-002"),
-    "Data": ("I-003", "I-004"),
-    "People": ("I-007",),
-    "Operations": ("I-005", "I-007"),
-    "Support": ("I-005",),
-    "Payroll": ("I-007",),
-    "Sales": ("I-006",),
+    "Leadership": ("I-8027", "I-2203"),
+    "Engineering": ("I-4711", "I-2203"),
+    "Platform": ("I-4711", "I-0457"),
+    "Data": ("I-9034", "I-2203"),
+    "People": ("I-8027",),
+    "Operations": ("I-6150", "I-8027"),
+    "Support": ("I-6150",),
+    "Payroll": ("I-8027",),
+    "Sales": ("I-1388",),
 }
 
 # Generated team leads: key → (job title, team, department, manager code)
@@ -106,9 +112,9 @@ HOURLY_RATES = {"Operations Analyst": 30, "Support Specialist": 26, "Executive A
 RAISE = (DEV1, 6)  # DEV1 gets a 6 % raise four periods before the end of the history
 NO_PAY_TEAM = "Data"  # its first staff member gets no pay record: "Rate missing"
 BUDGET_USE = {  # project code → share of its budget already used: statuses for the demo
-    "I-001": Decimal("0.62"), "I-002": Decimal("1.15"), "I-003": Decimal("0.90"),
-    "I-004": Decimal("0.55"), "I-005": Decimal("0.48"), "I-006": Decimal("0.70"),
-    "I-007": Decimal("0.40"),
+    "I-4711": Decimal("0.62"), "I-0457": Decimal("1.15"), "I-9034": Decimal("0.90"),
+    "I-2203": Decimal("0.55"), "I-6150": Decimal("0.48"), "I-1388": Decimal("0.70"),
+    "I-8027": Decimal("0.40"),
 }  # fmt: skip
 REJECT_COMMENT = "Please split Wednesday's hours between Customer Portal and Mobile App."
 REASONS = {  # the demo gives every row a reason (optional since D-128)
