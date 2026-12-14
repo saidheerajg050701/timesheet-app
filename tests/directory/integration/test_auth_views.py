@@ -224,7 +224,8 @@ def test_every_page_requires_login_except_login_and_signup(client):
 
 @pytest.mark.django_db(databases=["default", "payroll"])
 def test_axes_and_main_tables_stay_out_of_payroll_database():
-    """T-59: django-axes and all non-payroll tables exist only in the main database."""
+    """T-59: django-axes and all non-payroll tables exist only in the main database; the
+    payroll database holds payroll and pay (D-207)."""
     main_tables = set(connections["default"].introspection.table_names())
     payroll_tables = set(connections["payroll"].introspection.table_names())
     assert {"axes_accessattempt", "axes_accesslog", "axes_accessfailurelog"} <= main_tables
@@ -233,6 +234,7 @@ def test_axes_and_main_tables_stay_out_of_payroll_database():
         "payroll_payrolladjustment",
         "payroll_payrollregister",
         "payroll_payrollregisterline",
+        "compensation_payrecord",  # Change 17
     }
     assert payroll_tables == {"django_migrations", *payroll_models}
     assert not payroll_models & main_tables

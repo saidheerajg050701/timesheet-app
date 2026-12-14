@@ -7,8 +7,10 @@ from zoneinfo import ZoneInfo
 import pytest
 import time_machine
 from django.conf import settings
+from django.db import connections
 
 from apps.directory.models import User
+from apps.directory.services import db_logins
 from tests.factories import (
     EmployeeFactory,
     ProjectFactory,
@@ -16,27 +18,23 @@ from tests.factories import (
     TimeEntryFactory,
     TimesheetFactory,
     UserFactory,
+    act_as_app_login,
 )
 
 
-@pytest.fixture(scope="session")
-def django_db_modify_db_settings(
-    django_db_modify_db_settings_parallel_suffix, request, tmp_path_factory
-):
-    """Browser tests on SQLite get throwaway database FILES in a temporary folder (T-343).
-
-    Left alone, Django keeps SQLite test databases in memory and the test and the test server
-    reach them through SQLite's "shared cache", where a read that meets a write fails at once
-    ("database table is locked") instead of waiting. With files, each side has its own
-    connection and waits for the other, as the real app does. Never db.sqlite3 or
-    payroll.sqlite3: these are new files in pytest's temporary folder. PostgreSQL needs none
-    of this."""
-    if not any(item.get_closest_marker("e2e") for item in request.session.items):
-        return
-    folder = tmp_path_factory.mktemp("browser-test-databases")
-    for alias, database in settings.DATABASES.items():
-        if database["ENGINE"] == "django.db.backends.sqlite3":
-            database.setdefault("TEST", {})["NAME"] = str(folder / f"test_{alias}.sqlite3")
+def pytest_collection_modifyitems(items):
+    """Every database test may use both databases, as the app does: pay is in the payroll
+    database since Change 17 (D-207), so even a "main" rule can read it."""
+    for item in items:
+        marker = item.get_closest_marker("django_db")
+        if marker is None and "db" not in getattr(item, "fixturenames", ()):
+            continue
+        kwargs = dict(marker.kwargs) if marker else {}
+        if kwargs.get("databases") is None:
+            kwargs["databases"] = ["default", "payroll"]
+            item.add_marker(
+                pytest.mark.django_db(*(marker.args if marker else ()), **kwargs), append=False
+            )
 
 
 @pytest.fixture(scope="session")
@@ -49,19 +47,35 @@ def django_db_setup(django_db_setup, django_db_blocker):
     (it can't see rows of an unfinished transaction), PostgreSQL then plans the test's next
     queries for an empty table, and a report over a seeded company takes minutes instead of
     milliseconds — seen as a test that hangs, or a browser test that times out, once in a
-    while. Real databases need the housekeeping and keep it: this is for test databases only.
-    Nothing to do on SQLite."""
+    while. Real databases need the housekeeping and keep it: this is for test databases only."""
     from django.db import connections
 
     with django_db_blocker.unblock():
         for alias in connections:
             connection = connections[alias]
-            if connection.vendor != "postgresql":
-                continue
             with connection.cursor() as cursor:
                 for table in connection.introspection.table_names(cursor):
                     name = connection.ops.quote_name(table)
                     cursor.execute(f"ALTER TABLE {name} SET (autovacuum_enabled = false)")
+
+
+@pytest.fixture(autouse=True)
+def app_login(request):
+    """Every unit and integration test works with the APP login's rights (Change 17, D-208).
+
+    The test databases are made by the owners, who build the tables; inside each test's own
+    transaction the connection then acts as the app login (SET LOCAL ROLE), so a rule that
+    needed more than reading and writing rows — or that changed an audit row — fails its test.
+    Browser tests (whole transactions, tables emptied between tests) keep the owner."""
+    if not {"_django_db_helper", "db"} & set(request.fixturenames) and not (
+        request.node.get_closest_marker("django_db")
+    ):
+        return
+    request.getfixturevalue("_django_db_helper")
+    for alias in connections:
+        connection = connections[alias]
+        if connection.in_atomic_block and db_logins.separate_logins(alias):
+            act_as_app_login(alias)
 
 
 @pytest.fixture(autouse=True)

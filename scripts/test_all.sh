@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "==> PostgreSQL (started in Docker when no database address is set, D-206)"
+uv run python tasks.py database
+
 echo "==> Test browser (needed for step 5; checked first so a missing one is found at once)"
 uv run python scripts/check_browser.py "$@"
 

@@ -6,8 +6,8 @@
 Starts a live test server on the TEST databases, builds the demo company there with
 seed_demo (fixed clock: Wed Oct 21 2026, 10:00), logs in as an employee, a manager, payroll
 and HR, and saves full-page screenshots at a laptop and a phone width, each in the light and
-the dark theme (Change 14, D-176): <theme>-<size>-<who>-<page>.png. It never touches
-db.sqlite3 or payroll.sqlite3. SCREENSHOT_ONLY=dashboard,approvals limits it to some pages.
+the dark theme (Change 14, D-176): <theme>-<size>-<who>-<page>.png. It never touches the
+real databases. SCREENSHOT_ONLY=dashboard,approvals limits it to some pages.
 """
 
 import os

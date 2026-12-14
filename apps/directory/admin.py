@@ -17,6 +17,7 @@ from django.utils.html import format_html_join
 
 from apps.audit.services.pay_views import What, record_view
 from apps.compensation.admin import PayAdminMixin
+from apps.compensation.models import PayRecord
 from apps.directory.admin_base import AuditedAdmin, ViewOnlyAdmin
 from apps.directory.import_pages import KINDS, import_page, template_file
 from apps.directory.models import Employee, Invitation, Team, User
@@ -349,7 +350,7 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
             "teams": Team.objects.count(),
             "employees": Employee.objects.count(),
             "projects": Project.objects.count(),
-            "pay": Employee.objects.filter(pay_records__isnull=False).distinct().count(),
+            "pay": PayRecord.objects.values("employee_id").distinct().count(),
         }
         steps = [(kind, counts[key]) for key, kind in KINDS.items()]
         return self.page(

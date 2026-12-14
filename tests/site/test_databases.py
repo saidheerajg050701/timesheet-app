@@ -1,13 +1,11 @@
-"""The app behaves the same on SQLite and on PostgreSQL (Refactor R4b, D-188): which databases
-the settings choose, and the places where PostgreSQL is stricter or freer than SQLite."""
+"""Two PostgreSQL databases (Refactor R4b, D-188; PostgreSQL only since Change 17, D-206): which
+databases the settings choose, and the rules PostgreSQL needs stated outright."""
 
 import os
-import sqlite3
 import subprocess
 import sys
 import threading
 import time
-from contextlib import closing
 from datetime import date, timedelta
 from io import StringIO
 from pathlib import Path
@@ -18,15 +16,13 @@ import pytest
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
-from django.core.management.base import CommandError
-from django.db import connection, connections, transaction
+from django.db import connections, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.directory import checks
-from apps.directory.management.commands import backup_db
 from apps.directory.models import Employee
 from apps.directory.services.palette import people
 from apps.payroll.services import locks
@@ -34,7 +30,7 @@ from apps.payroll.services.register.actions import mark_paid
 from apps.timesheets.models import TimeEntry, Timesheet
 from apps.timesheets.services import approvals
 from apps.timesheets.services.weeks import entry_rows
-from config.settings.databases import two_databases
+from config.settings.databases import example_addresses, two_databases
 from tests.factories import EmployeeFactory, TimeEntryFactory, TimesheetFactory
 from tests.forms import form, work
 
@@ -42,8 +38,8 @@ BOTH = pytest.mark.django_db(databases=["default", "payroll"])
 
 
 class FakePostgres:
-    """Stands in for a PostgreSQL connection where the tests run on SQLite: it records the SQL
-    it is asked and answers one row."""
+    """Stands in for a PostgreSQL connection: it records the SQL it is asked and answers one
+    row."""
 
     vendor = "postgresql"
 
@@ -68,52 +64,82 @@ class FakePostgres:
 
 WEEK = date(2026, 10, 18)
 MONDAY = WEEK + timedelta(days=1)
-POSTGRESQL = connection.vendor == "postgresql"
+ADDRESSES = (
+    "DATABASE_URL",
+    "PAYROLL_DATABASE_URL",
+    "DATABASE_OWNER_URL",
+    "PAYROLL_DATABASE_OWNER_URL",
+)
 
 
-def test_settings_choose_the_two_databases(monkeypatch, tmp_path):
-    """T-344: with neither DATABASE_URL nor PAYROLL_DATABASE_URL the app uses the two SQLite
-    files, as always; with both, the two PostgreSQL databases they name; with only one, or the
-    same database twice, it refuses to start; both databases are always the same kind; the
-    router is unchanged and .env.example only offers the two lines commented out (D-188)."""
+def test_settings_choose_the_two_databases(monkeypatch):
+    """T-344: always two PostgreSQL databases (D-206). With no address set, docker.env.example's
+    two databases in the Docker `db` container on 127.0.0.1:TIMESHEET_DB_PORT (5433), opened
+    with the app logins, and with the owners for migrations; with addresses, the databases they
+    name. Only one address of a pair, the same database twice, an address that isn't PostgreSQL
+    or an unknown login refuse to start; without owner addresses the app logins build the
+    tables, too (warning W004, D-208). The router is unchanged and .env.example offers the four
+    lines commented out."""
     env = environ.Env()
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.delenv("PAYROLL_DATABASE_URL", raising=False)
-    files = two_databases(env, tmp_path)
-    assert {alias: db["ENGINE"] for alias, db in files.items()} == {
-        "default": "django.db.backends.sqlite3",
-        "payroll": "django.db.backends.sqlite3",
-    }
-    assert files["default"]["NAME"] == tmp_path / "db.sqlite3"
-    assert files["payroll"]["NAME"] == tmp_path / "payroll.sqlite3"
+    for name in (*ADDRESSES, "TIMESHEET_DB_PORT", "TIMESHEET_DB_LOGIN"):
+        monkeypatch.delenv(name, raising=False)
+    local, app_users, owners, from_example = two_databases(env)
+    assert from_example and set(local) == {"default", "payroll"}
+    for database in local.values():
+        assert database["ENGINE"] == "django.db.backends.postgresql"
+        assert (database["HOST"], int(database["PORT"])) == ("127.0.0.1", 5433)
+    assert app_users == {"default": "timesheet_app", "payroll": "timesheet_payroll_app"}
+    assert owners == {"default": "timesheet_owner", "payroll": "timesheet_payroll_owner"}
+    assert two_databases(env, login="owner")[0]["payroll"]["USER"] == "timesheet_payroll_owner"
+    monkeypatch.setenv("TIMESHEET_DB_PORT", "5434")
+    assert int(two_databases(env)[0]["default"]["PORT"]) == 5434
+    docker = dict(
+        line.split("=", 1)
+        for line in (Path(settings.BASE_DIR) / "docker.env.example").read_text().splitlines()
+        if line[:1].isupper()
+    )
+    for name, address in example_addresses(5432).items():  # the same logins as in Docker
+        assert docker[name] == address.replace("@127.0.0.1:5432/", "@db:5432/"), name
 
     main = "postgres://someone:made-up@db.example:5432/timesheet"
     monkeypatch.setenv("DATABASE_URL", main)
     with pytest.raises(ImproperlyConfigured, match="both DATABASE_URL and PAYROLL_DATABASE_URL"):
-        two_databases(env, tmp_path)
+        two_databases(env)
     monkeypatch.setenv("PAYROLL_DATABASE_URL", main)
     with pytest.raises(ImproperlyConfigured, match="same database"):
-        two_databases(env, tmp_path)
-    monkeypatch.setenv("PAYROLL_DATABASE_URL", main + "_payroll")
-    servers = two_databases(env, tmp_path)
-    assert servers["default"]["ENGINE"] == servers["payroll"]["ENGINE"]
-    assert servers["default"]["ENGINE"] == "django.db.backends.postgresql"
+        two_databases(env)
+    monkeypatch.setenv("PAYROLL_DATABASE_URL", main.replace("someone", "other") + "_payroll")
+    servers, app_users, owners, from_example = two_databases(env)
+    assert not from_example and owners == app_users == {"default": "someone", "payroll": "other"}
     assert (servers["default"]["NAME"], servers["payroll"]["NAME"]) == (
         "timesheet",
         "timesheet_payroll",
     )
     assert servers["default"]["HOST"] == servers["payroll"]["HOST"] == "db.example"
-    monkeypatch.delenv("DATABASE_URL")
-    with pytest.raises(ImproperlyConfigured):
-        two_databases(env, tmp_path)
+    monkeypatch.setenv("DATABASE_OWNER_URL", main.replace("someone", "builder"))
+    with pytest.raises(ImproperlyConfigured, match="both DATABASE_OWNER_URL"):
+        two_databases(env)
+    monkeypatch.setenv("PAYROLL_DATABASE_OWNER_URL", main.replace("someone", "pb") + "_payroll")
+    servers, app_users, owners, _ = two_databases(env, login="owner")
+    assert (
+        owners == {"default": "builder", "payroll": "pb"}
+        and servers["default"]["USER"] == "builder"
+    )
+    assert two_databases(env)[0]["default"]["USER"] == "someone"
+    monkeypatch.setenv("TIMESHEET_DB_LOGIN", "root")
+    with pytest.raises(ImproperlyConfigured, match="TIMESHEET_DB_LOGIN"):
+        two_databases(env)
+    monkeypatch.delenv("TIMESHEET_DB_LOGIN")
+    monkeypatch.setenv("DATABASE_URL", "sqlite:////tmp/db.sqlite3")
+    with pytest.raises(ImproperlyConfigured, match="PostgreSQL address"):
+        two_databases(env)
 
     assert set(settings.DATABASES) == {"default", "payroll"}
-    assert connections["default"].vendor == connections["payroll"].vendor
+    assert {connections[alias].vendor for alias in settings.DATABASES} == {"postgresql"}
     assert settings.DATABASE_ROUTERS == ["apps.payroll.routers.PayrollRouter"]
     example = (Path(settings.BASE_DIR) / ".env.example").read_text()
-    assert "\n# DATABASE_URL=postgres://" in example
-    assert "\n# PAYROLL_DATABASE_URL=postgres://" in example
-    assert "\nDATABASE_URL=" not in example and "\nPAYROLL_DATABASE_URL=" not in example
+    for name in ADDRESSES:
+        assert f"\n# {name}=postgres://" in example and f"\n{name}=" not in example, name
 
 
 @pytest.mark.django_db
@@ -157,10 +183,10 @@ def test_audit_rows_hold_long_emails_and_team_names(tmp_path):
 
 @BOTH
 def test_lists_come_out_in_the_same_order_on_every_database(org, project, fixed_now):
-    """T-346: a day's rows without a start time (leave) come before the timed ones — SQLite's
-    order, stated outright because PostgreSQL would put them last; people with the same name
-    keep one order (a unique last key); and both databases sort text by its characters' codes
-    ("C" order), capitals before small letters, as Python does (D-188)."""
+    """T-346: a day's rows without a start time (leave) come before the timed ones — stated
+    outright because PostgreSQL would put them last; people with the same name keep one order
+    (a unique last key); and both databases sort text by its characters' codes ("C" order),
+    capitals before small letters, as Python does (D-188)."""
     sheet = TimesheetFactory(employee=org.dev1, week_start=WEEK)
     timed = TimeEntryFactory(timesheet=sheet, work_date=MONDAY, project=project)
     off = TimeEntryFactory(
@@ -187,34 +213,33 @@ def test_lists_come_out_in_the_same_order_on_every_database(org, project, fixed_
     assert [next(code for code in codes if code in str(hit)) for hit in found] == codes
 
     for alias in ("default", "payroll"):
-        assert checks.sorts_like_sqlite(connections[alias])
+        assert checks.sorts_in_c_order(connections[alias])
     names = ["de Souza", "Dean", "O'Neil", "Oak", "prj-003", "PRJ-1"]
     for index, name in enumerate(names):
         EmployeeFactory(last_name=name, first_name=f"N{index}")
     stored = Employee.objects.filter(last_name__in=names).order_by("last_name")
     assert [person.last_name for person in stored] == sorted(names)
-    assert checks.text_sorts_as_on_sqlite(None, databases=["default", "payroll"]) == []
-    assert checks.text_sorts_as_on_sqlite(None, databases=None) == []
+    assert checks.text_sorts_in_c_order(None, databases=["default", "payroll"]) == []
+    assert checks.text_sorts_in_c_order(None, databases=None) == []
 
 
 def test_a_database_in_another_sort_order_gets_a_warning(monkeypatch):
-    """T-347: migrate and `check --database` warn (directory.W002) when a PostgreSQL database
-    does not sort text in "C" order, naming the database and how to create it (D-188)."""
-    assert checks.sorts_like_sqlite(FakePostgres(answer=True))
+    """T-347: migrate and `check --database` warn (directory.W002) when a database does not sort
+    text in "C" order, naming the database and how to create it (D-188)."""
+    assert checks.sorts_in_c_order(FakePostgres(answer=True))
     other_order = FakePostgres(answer=False)  # e.g. en_US.UTF-8: 'a' before 'B'
-    assert not checks.sorts_like_sqlite(other_order)
+    assert not checks.sorts_in_c_order(other_order)
     assert other_order.asked == ["SELECT 'B' < 'a' AND 'Z' < 'a' AND 'De' < 'de'"]
-    monkeypatch.setattr(checks, "sorts_like_sqlite", lambda connection: False)
-    (warning,) = checks.text_sorts_as_on_sqlite(None, databases=["payroll"])
+    monkeypatch.setattr(checks, "sorts_in_c_order", lambda connection: False)
+    (warning,) = checks.text_sorts_in_c_order(None, databases=["payroll"])
     assert warning.id == "directory.W002" and '"payroll"' in warning.msg
     assert "LC_COLLATE 'C'" in warning.hint
 
 
 @BOTH
 def test_nul_characters_are_refused(org, project, login_as, fixed_now):
-    """T-348: a request with a NUL character in its address or its form is refused with 400 on
-    every database (PostgreSQL can't store it; SQLite kept it) and saves nothing; ordinary
-    requests are untouched (D-188)."""
+    """T-348: a request with a NUL character in its address or its form is refused with 400
+    (PostgreSQL can't store it) and saves nothing; ordinary requests are untouched (D-188)."""
     client = login_as(org.dev1)
     assert client.get(reverse("search"), {"q": "ki\x00m"}).status_code == 400
     week = reverse("timesheet_week", args=[WEEK])
@@ -232,9 +257,8 @@ def test_one_person_and_one_payroll_writer_at_a_time(
     org, project, login_as, fixed_now, monkeypatch
 ):
     """T-349: saving, submitting, approving and rejecting first lock the person they are
-    about, and every payroll transaction first takes the payroll lock: real locks on
-    PostgreSQL (a row lock that doesn't hold up rows pointing at the person; an advisory lock
-    for payroll), nothing on SQLite, which lets one writer in at a time anyway (D-188)."""
+    about, and every payroll transaction first takes the payroll lock: a row lock that doesn't
+    hold up rows pointing at the person, and an advisory lock for payroll (D-188)."""
     client = login_as(org.dev1)
     week = reverse("timesheet_week", args=[WEEK])
     with CaptureQueriesContext(connections["default"]) as queries:
@@ -243,10 +267,7 @@ def test_one_person_and_one_payroll_writer_at_a_time(
     sql = [query["sql"] for query in queries]
     person_locks = [s for s in sql if "directory_employee" in s and "FOR NO KEY UPDATE" in s]
     first_change = next(i for i, s in enumerate(sql) if s.startswith(("INSERT", "UPDATE")))
-    if POSTGRESQL:
-        assert person_locks and sql.index(person_locks[0]) < first_change
-    else:
-        assert not person_locks and not any("FOR UPDATE" in s for s in sql)
+    assert person_locks and sql.index(person_locks[0]) < first_change
 
     called = []
     original = approvals.lock_person
@@ -266,7 +287,7 @@ def test_one_person_and_one_payroll_writer_at_a_time(
         with pytest.raises(Exception):  # noqa: B017, PT011 — no such register: nothing to pay
             mark_paid(date(2026, 9, 27), actor=org.payroll, at=fixed_now)
     advisory = [q["sql"] for q in queries if "pg_advisory_xact_lock" in q["sql"]]
-    assert bool(advisory) == POSTGRESQL
+    assert advisory
 
     fake = FakePostgres()
     monkeypatch.setattr(locks, "connections", {"payroll": fake})
@@ -274,11 +295,10 @@ def test_one_person_and_one_payroll_writer_at_a_time(
     assert fake.asked == [("SELECT pg_advisory_xact_lock(%s)", [locks.LOCK_ID])]
 
 
-@pytest.mark.skipif(not POSTGRESQL, reason="SQLite already lets only one writer in at a time")
 @pytest.mark.django_db(databases=["default", "payroll"], transaction=True)
 def test_a_second_payroll_writer_waits_for_the_first():
-    """T-350: on PostgreSQL a second payroll transaction waits at one_writer() until the first
-    has finished, as it always did on SQLite (D-188)."""
+    """T-350: a second payroll transaction waits at one_writer() until the first has finished
+    (D-188)."""
     order = []
 
     def second():
@@ -299,61 +319,35 @@ def test_a_second_payroll_writer_waits_for_the_first():
     assert order == ["first done", "second in"]
 
 
-@BOTH
-def test_backup_db_is_for_sqlite_only(tmp_path, monkeypatch):
-    """T-351: backup_db copies SQLite database files — checked here with two SQLite files of
-    its own, whatever database the tests run on; on PostgreSQL it stops with one clear message
-    naming PostgreSQL's own tools and writes nothing (D-188)."""
-    files = {}
-    for alias, table in (("default", "main_things"), ("payroll", "payroll_things")):
-        files[alias] = tmp_path / f"{alias}.sqlite3"
-        with closing(sqlite3.connect(files[alias])) as made:
-            made.execute(f"create table {table} (id integer primary key)")
-            made.commit()
-    as_sqlite = {
-        alias: SimpleNamespace(vendor="sqlite", settings_dict={"NAME": path})
-        for alias, path in files.items()
-    }
-    monkeypatch.setattr(backup_db, "connections", as_sqlite)
-    out = StringIO()
-    call_command("backup_db", "--dir", str(tmp_path / "copies"), stdout=out)
-    (main,) = (tmp_path / "copies").glob("db-*.sqlite3")
-    (payroll,) = (tmp_path / "copies").glob("payroll-*.sqlite3")
-    assert main.name.removeprefix("db-") == payroll.name.removeprefix("payroll-")  # same time
-    for copy, table in ((main, "main_things"), (payroll, "payroll_things")):
-        with closing(sqlite3.connect(copy)) as opened:
-            assert [name for (name,) in opened.execute("select name from sqlite_master")] == [table]
-    assert "Both databases backed up" in out.getvalue()
-
-    as_postgres = {alias: SimpleNamespace(vendor="postgresql") for alias in files}
-    monkeypatch.setattr(backup_db, "connections", as_postgres)
-    with pytest.raises(CommandError, match="SQLite database files only.*pg_dump"):
-        call_command("backup_db", "--dir", str(tmp_path / "none"), stdout=StringIO())
-    assert not (tmp_path / "none").exists()
-
-
 def test_the_payroll_database_has_a_login_of_its_own(monkeypatch):
-    """T-417: when both PostgreSQL databases are opened with one user the app warns
-    (directory.W003), and the production settings refuse to start; two users and SQLite are
-    fine; salaries are said to be in the main database (D-205)."""
+    """T-417: when both databases are opened with one user the app warns (directory.W003); when
+    a database is opened with the login that owns its tables it warns, too (directory.W004,
+    D-208); production settings refuse both and start with four different logins; salaries are
+    said to be in the payroll database (D-205, D-207)."""
 
-    def warnings(main, payroll):
-        both = SimpleNamespace(DATABASES={"default": main, "payroll": payroll})
-        monkeypatch.setattr(checks, "settings", both)
-        return [w.id for w in checks.payroll_database_has_its_own_login(None)]
+    def warnings(app_users, owners):
+        logins = SimpleNamespace(DATABASE_APP_USERS=app_users, DATABASE_OWNERS=owners)
+        monkeypatch.setattr(checks, "settings", logins)
+        found = checks.payroll_database_has_its_own_login(None)
+        return [w.id for w in found + checks.app_login_is_not_the_owner(None)]
 
-    server = {"ENGINE": "django.db.backends.postgresql", "USER": "timesheet"}
-    assert warnings(server, server) == ["directory.W003"]
-    assert warnings(server, {**server, "USER": "timesheet_payroll"}) == []
-    files = {"ENGINE": "django.db.backends.sqlite3"}
-    assert warnings(files, files) == []
+    apps = {"default": "timesheet_app", "payroll": "timesheet_payroll_app"}
+    owners = {"default": "timesheet_owner", "payroll": "timesheet_payroll_owner"}
+    assert warnings(apps, owners) == []
+    one = {"default": "timesheet", "payroll": "timesheet"}
+    assert warnings(one, one) == ["directory.W003", "directory.W004"]
+    assert warnings(apps, {**owners, "payroll": "timesheet_payroll_app"}) == ["directory.W004"]
 
-    def start(main, payroll):
+    def start(main, payroll, main_owner, payroll_owner):
         env = {
             **os.environ,
             "DJANGO_SETTINGS_MODULE": "config.settings.production",
             "DATABASE_URL": f"postgres://{main}@db.example:5432/timesheet",
             "PAYROLL_DATABASE_URL": f"postgres://{payroll}@db.example:5432/timesheet_payroll",
+            "DATABASE_OWNER_URL": f"postgres://{main_owner}@db.example:5432/timesheet",
+            "PAYROLL_DATABASE_OWNER_URL": (
+                f"postgres://{payroll_owner}@db.example:5432/timesheet_payroll"
+            ),
         }
         code = "from django.conf import settings; print(settings.DEMO_ALLOWED)"
         command = [sys.executable, "-c", code]
@@ -361,21 +355,33 @@ def test_the_payroll_database_has_a_login_of_its_own(monkeypatch):
             command, cwd=settings.BASE_DIR, env=env, capture_output=True, text=True
         )
 
-    same, two = start("one:made-up", "one:made-up"), start("one:made-up", "two:made-up")
-    assert same.returncode != 0 and "use the same database user" in same.stderr
-    assert two.returncode == 0 and two.stdout.strip() == "False", two.stderr
+    users = ("a:made-up", "b:made-up", "c:made-up", "d:made-up")
+    same = start(users[0], users[0], users[2], users[3])
+    owner_runs = start(users[0], users[1], users[0], users[3])
+    four = start(*users)
+    for refused in (same, owner_runs):
+        assert refused.returncode != 0 and "four different database users" in refused.stderr
+    assert four.returncode == 0 and four.stdout.strip() == "False", four.stderr
     handover = " ".join((Path(settings.BASE_DIR) / "docs/handover.md").read_text().split())
-    assert "Salaries and hourly rates are in the main database" in handover
+    assert "Salaries and hourly rates are in the payroll database" in handover
 
 
-def test_docker_makes_a_login_for_each_database():
-    """T-418: the script the PostgreSQL container and GitHub run makes two databases, each owned by
-    its own login, and takes everyone else's right to open them; neither login is a
-    superuser; with a docker.env from before, it still makes both databases (D-205)."""
+def test_docker_makes_two_logins_for_each_database():
+    """T-418: the script the PostgreSQL container and GitHub run makes two databases, each owned
+    by its owner login, with an app login that may only connect (its rights in the tables come
+    from the app, D-208); it takes everyone else's right to open them; no login is a
+    superuser or may make logins; with a docker.env from before, it still makes both databases
+    (D-205)."""
     script = (Path(settings.BASE_DIR) / "docker/postgres/10-create-databases.sql").read_text()
-    new, old = script.split("\\if :{?payroll_user}")[1].split("\\else")
+    new, older = script.split("\\if :{?main_owner}")[1].split("\\elif")
     for name, database in (("main", "timesheet"), ("payroll", "timesheet_payroll")):
-        assert f"""CREATE ROLE :"{name}_user" LOGIN CREATEDB PASSWORD :'{name}_password';""" in new
-        assert f'CREATE DATABASE {database} OWNER :"{name}_user";' in new
+        owner, app = f'"{name}_owner"', f'"{name}_app"'
+        password = f"PASSWORD :'{name}_owner_password'"
+        assert f"CREATE ROLE :{owner} LOGIN CREATEDB {password};" in new
+        assert f"CREATE ROLE :{app} LOGIN PASSWORD :'{name}_app_password';" in new
+        assert f"CREATE DATABASE {database} OWNER :{owner};" in new
         assert f"REVOKE CONNECT ON DATABASE {database} FROM PUBLIC;" in new
-    assert "SUPERUSER" not in script and "CREATE DATABASE timesheet_payroll;" in old
+        assert f"GRANT CONNECT ON DATABASE {database} TO :{app};" in new
+        assert f"GRANT :{app} TO :{owner} WITH INHERIT FALSE, SET TRUE;" in new  # tests only
+    assert "SUPERUSER" not in script and "CREATEROLE" not in script
+    assert "CREATE DATABASE timesheet_payroll" in older

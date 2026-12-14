@@ -36,6 +36,10 @@ ALLOWED_VALUES = {
     "local-development-only",  # docker.env.example: the local PostgreSQL container (D-189)
     "local-development-only-admin",  # … its administrator
     "local-development-only-payroll",  # … and the payroll database's own login (D-205)
+    "local-development-only-owner",  # … the owner and app logins of each database (D-208)
+    "local-development-only-app",
+    "local-development-only-payroll-owner",
+    "local-development-only-payroll-app",
 }
 # The tests log in with made-up passwords on throwaway test databases: not scanned.
 SKIPPED_FOLDERS = ("tests/",)

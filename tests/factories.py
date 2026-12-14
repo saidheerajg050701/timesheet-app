@@ -1,6 +1,7 @@
 """factory_boy factories (B.11)."""
 
 import importlib
+from contextlib import contextmanager
 from datetime import date, time
 
 import factory
@@ -127,15 +128,45 @@ class TimeEntryFactory(DjangoModelFactory):
     reason = "Feature development"
 
 
+def act_as_app_login(alias="default"):
+    """Inside a test's transaction: from here on, the APP login's rights (D-208)."""
+    from django.conf import settings
+    from django.db import connections
+
+    connection = connections[alias]
+    role = connection.ops.quote_name(settings.DATABASE_APP_USERS[alias])
+    with connection.cursor() as cursor:
+        cursor.execute(f"SET LOCAL ROLE {role}")
+
+
+@contextmanager
+def owner_rights(alias="default"):
+    """For a test's own setup that the app may never do (statistics, emptying an append-only
+    table): the owner's rights for a moment, then the app login's again (tests/conftest.py)."""
+    from django.db import connections
+
+    from apps.directory.services.db_logins import separate_logins
+
+    connection = connections[alias]
+    acting = connection.in_atomic_block and separate_logins(alias)
+    if acting:
+        with connection.cursor() as cursor:
+            cursor.execute("RESET ROLE")
+    try:
+        yield
+    finally:
+        if acting:
+            act_as_app_login(alias)
+
+
 def refresh_statistics():
     """After writing a lot of rows inside a test: tell PostgreSQL how big the tables now are.
 
     PostgreSQL plans each query from table statistics, which it refreshes by itself about once
     a minute in the background. A test writes its rows and reads them back at once, inside one
     transaction, so the statistics may still say "empty table" and one report query can then
-    take minutes instead of milliseconds. Nothing to do on SQLite."""
+    take minutes instead of milliseconds. Only an owner may do it."""
     from django.db import connection
 
-    if connection.vendor == "postgresql":
-        with connection.cursor() as cursor:
-            cursor.execute("ANALYZE")
+    with owner_rights(), connection.cursor() as cursor:
+        cursor.execute("ANALYZE")

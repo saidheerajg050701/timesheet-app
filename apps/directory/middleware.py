@@ -93,8 +93,7 @@ class NoNulCharactersMiddleware:
     """A request whose address or form holds a NUL character (\\x00) is refused with 400.
 
     No keyboard types it and no browser sends it by accident. PostgreSQL can't store it in
-    text, and a search or a save that carried one would crash there, where SQLite kept it
-    (D-188). Refusing it here keeps both databases the same."""
+    text, and a search or a save that carried one would crash there (D-188)."""
 
     def __init__(self, get_response):
         self.get_response = get_response

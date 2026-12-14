@@ -17,3 +17,7 @@ A decision in the **Audit** area, recorded during Decisions log after the spec r
 
 - **Checked by:** [T-52](../testing.md#t-52), [T-57](../testing.md#t-57), [T-106](../testing.md#t-106)
 - **Cited in code:** [`apps/audit/models.py`](../../apps/audit/models.py), [`apps/audit/services/log.py`](../../apps/audit/services/log.py), [`tests/audit/unit/test_audit.py`](../../tests/audit/unit/test_audit.py), [`tests/directory/integration/test_seed_demo.py`](../../tests/directory/integration/test_seed_demo.py)
+
+## Changed by Change 17
+
+[D-208](D-208-change-17-owner-and-app-logins.md): audit rows are only ever added; the database refuses the app login a change.

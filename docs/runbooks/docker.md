@@ -10,11 +10,11 @@ You need only Git and Docker. This is not a production setup: see the
 | Container | What it is | Reach it at |
 |---|---|---|
 | `web` | the app (Django's own server); migrates both databases each time it starts | http://127.0.0.1:8000 |
-| `db` | PostgreSQL 18 with two databases, `timesheet` and `timesheet_payroll`, in "C" sort order; data in the volume `timesheet_pgdata` | only from the other containers |
+| `db` | PostgreSQL 18 with two databases, `timesheet` and `timesheet_payroll` (which holds pay, too), in "C" sort order, each with an owner and an app login; data in the volume `timesheet_pgdata` | the other containers, and `make run` / `make test` on this computer at 127.0.0.1:5433 |
 | `mailpit` | a test inbox: every email the app sends lands here and goes nowhere else | http://127.0.0.1:8025 |
 | `tests` | the app with its test tools and Chromium; runs only when you ask | — |
 
-Only your own computer can reach the two addresses. Settings come from `docker.env`.
+Only your own computer can reach these addresses. Settings come from `docker.env`.
 
 ## First start
 
@@ -46,12 +46,17 @@ Log in at http://127.0.0.1:8000 as `dev2@yourcompany.com` (employee), `eng.manag
 | after `git pull` | `docker compose up -d --build` (the web container migrates on start) |
 | **start over** with empty databases | `docker compose down --volumes`, then *First start*'s last two commands |
 | remove everything Docker made here | `docker compose down --volumes --rmi local` |
+| back up both databases / restore them (from this computer, with uv) | `make backup` / `make restore BACKUP=backups/postgres/<date-time>` — [backup and restore](backup-restore.md) |
 
-**Two database logins** ([D-205](../decisions/D-205-change-16-a-login-for-each-database.md)). The main and the payroll database each have their own user, and
-neither can open the other's. Is your `docker.env` from before Change 16? It keeps working with one
-login, and the app shows the warning `directory.W003`. To get the two logins: replace the lines
-from `POSTGRES_USER` to `PAYROLL_DATABASE_URL` in `docker.env` with those of `docker.env.example`,
-then *start over* (this empties the databases: demo data only).
+**Four database logins** ([D-205](../decisions/D-205-change-16-a-login-for-each-database.md), [D-208](../decisions/D-208-change-17-owner-and-app-logins.md)). Each database has an **owner** (builds the
+tables: the web container migrates with it when it starts) and an **app login** (rows only: the
+app runs with it); neither database's logins can open the other. Is your `docker.env` from
+before Change 17? Replace its lines from `POSTGRES_USER` to `PAYROLL_DATABASE_URL` with the lines
+from `POSTGRES_USER` to `PAYROLL_DATABASE_OWNER_URL` of `docker.env.example` (keep your own
+`DJANGO_SECRET_KEY` and `DEMO_PASSWORD`), then *start over* — the logins are made only in a new,
+empty volume, and pay must move out of the main database ([D-207](../decisions/D-207-change-17-pay-in-the-payroll-database.md)): demo data only. An older
+`docker.env` keeps working with the warning `directory.W004` until a migration finds demo pay in
+the main database; then *start over*.
 
 **The tests** run on PostgreSQL inside Docker. pytest creates and removes its own
 `test_timesheet` and `test_timesheet_payroll` databases; your demo data is not touched. The
@@ -85,7 +90,9 @@ for any scheduler: `docker compose exec -T web python manage.py send_timesheet_r
 | http://127.0.0.1:8000 doesn't answer, `docker compose ps` shows no healthy `web`, and the first line of `docker compose logs web` says `docker.env still has the example value of DJANGO_SECRET_KEY` | put a real random value in `docker.env`, then `docker compose up -d` |
 | `seed_demo` says "Set DEMO_PASSWORD" or refuses the example | choose your own `DEMO_PASSWORD` in `docker.env`, then `docker compose up -d` and run `demo` again |
 | `demo` refuses because there is data already | the demo company is built once. To rebuild it: *start over* above |
-| `port is already allocated` / `address already in use` | something else uses 8000 or 8025 (your own `make run`, a Mailpit of your own). Stop it, or choose other ports: `TIMESHEET_PORT=8001 TIMESHEET_MAILPIT_PORT=8026 docker compose up -d` |
+| `port is already allocated` / `address already in use` | something else uses 8000, 8025 or 5433 (your own `make run`, a Mailpit or PostgreSQL of your own). Stop it, or choose other ports: `TIMESHEET_PORT=8001 TIMESHEET_MAILPIT_PORT=8026 TIMESHEET_DB_PORT=5434 docker compose up -d` (for `make run`, put `TIMESHEET_DB_PORT=5434` in `.env` too) |
+| `docker compose logs web` says `The main database still holds … pay record(s)` | pay moved to the payroll database in Change 17 and isn't copied: *start over* (demo data only) |
+| `Migrations need the database's owner login` | `migrate` was run with the app login: use `make migrate` / `python tasks.py migrate`, or add the two `…_OWNER_URL` lines to `docker.env` |
 | http://localhost:8025 shows an empty inbox, but mail was sent | a Mailpit of your own is running on this computer and answers on `localhost`. Use http://127.0.0.1:8025, or another port as above |
 | You changed `docker.env` and nothing happened | `docker compose up -d` recreates the containers with the new values |
 | You changed the database user or password in `docker.env` after the first start | the volume still has the old ones: *start over* above |

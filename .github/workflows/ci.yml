@@ -1,7 +1,8 @@
 # What GitHub runs on every push and pull request (Refactor R4a, D-187): the same checks as
 # `make hooks-run` and `bash scripts/test_all.sh` on your Mac, plus a known-vulnerability check
-# of the Python packages (also every Monday). The tests run twice, side by side: on SQLite and on
-# PostgreSQL (Refactor R4b, D-188), and a third job checks that the Docker images build (D-189).
+# of the Python packages (also every Monday). The tests run on PostgreSQL, the only database the
+# app uses (D-206), with an owner and an app login for each database (D-208); a second job checks
+# that the Docker images build (D-189).
 #
 # It needs NO secrets: there is no .env here. Tests use config/settings/test.py, in-memory test
 # databases and made-up passwords; the Django secret key is random and lives for one run. The
@@ -27,17 +28,12 @@ concurrency:
 
 jobs:
   tests:
-    name: Lint, checks, tests, browser tests (${{ matrix.database }})
+    name: Lint, checks, tests, browser tests (PostgreSQL)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    strategy:
-      fail-fast: false # a failure on one database doesn't hide the result on the other
-      matrix:
-        database: [sqlite, postgresql]
     services:
       # A throwaway PostgreSQL for this run only, in "C" sort order as the app expects (D-188).
-      # The SQLite run simply doesn't use it.
       postgres:
         image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
         env:
@@ -95,18 +91,29 @@ jobs:
       - name: Install the test browser (Chromium)
         run: uv run playwright install --with-deps chromium
 
-      - name: Use the PostgreSQL container for this run (two databases, a login for each, D-205)
-        if: matrix.database == 'postgresql'
+      - name: PostgreSQL 18's own tools (the backup and restore rehearsal uses them, D-209)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install --yes --no-install-recommends postgresql-client-18
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+
+      - name: Use the PostgreSQL container (two databases, an owner and an app login for each)
         env:
           PGPASSWORD: ci-throwaway
-          MAIN_DB_USER: timesheet
-          MAIN_DB_PASSWORD: ci-throwaway
-          PAYROLL_DB_USER: timesheet_payroll
-          PAYROLL_DB_PASSWORD: ci-throwaway-payroll
+          MAIN_DB_OWNER: timesheet_owner
+          MAIN_DB_OWNER_PASSWORD: ci-throwaway-owner
+          MAIN_DB_USER: timesheet_app
+          MAIN_DB_PASSWORD: ci-throwaway-app
+          PAYROLL_DB_OWNER: timesheet_payroll_owner
+          PAYROLL_DB_OWNER_PASSWORD: ci-throwaway-payroll-owner
+          PAYROLL_DB_USER: timesheet_payroll_app
+          PAYROLL_DB_PASSWORD: ci-throwaway-payroll-app
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file docker/postgres/10-create-databases.sql
-          echo "DATABASE_URL=postgres://timesheet:ci-throwaway@localhost:5432/timesheet" >> "$GITHUB_ENV"
-          echo "PAYROLL_DATABASE_URL=postgres://timesheet_payroll:ci-throwaway-payroll@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgres://timesheet_app:ci-throwaway-app@localhost:5432/timesheet" >> "$GITHUB_ENV"
+          echo "PAYROLL_DATABASE_URL=postgres://timesheet_payroll_app:ci-throwaway-payroll-app@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
+          echo "DATABASE_OWNER_URL=postgres://timesheet_owner:ci-throwaway-owner@localhost:5432/timesheet" >> "$GITHUB_ENV"
+          echo "PAYROLL_DATABASE_OWNER_URL=postgres://timesheet_payroll_owner:ci-throwaway-payroll-owner@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
 
       - name: Lint, Django checks, tests with coverage, browser tests
         run: bash scripts/test_all.sh

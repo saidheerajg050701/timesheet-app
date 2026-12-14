@@ -52,7 +52,7 @@ services:
     image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
     env_file: ${TIMESHEET_ENV_FILE:-docker.env}
     environment:
-      # "C" sort order, as SQLite sorts: names and codes come out in the same order (D-188).
+      # "C" sort order, as Python sorts: names and codes come out in the same order (D-188).
       POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8
     volumes:
       - pgdata:/var/lib/postgresql
@@ -63,7 +63,10 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
-    # No port is published: only the other containers reach the database.
+    ports:
+      # This computer only, for `make run` and `make test` (D-206); 5432 is often taken by a
+      # PostgreSQL of your own. Another port: TIMESHEET_DB_PORT=5434 (in .env, too).
+      - "127.0.0.1:${TIMESHEET_DB_PORT:-5433}:5432"
 
   mailpit:
     # Every email the app sends lands here and goes nowhere else. It shares the web container's

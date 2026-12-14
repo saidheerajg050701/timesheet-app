@@ -13,16 +13,23 @@ import io
 from dataclasses import dataclass, field
 from datetime import date
 
-from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.compensation.models import PayRecord
-from apps.compensation.services.pay import build_pay, check_pay, current_pay, money, save_audit
+from apps.compensation.services.pay import (
+    build_pay,
+    check_pay,
+    current_pay,
+    money,
+    records_of,
+    save_audit,
+)
 from apps.directory.models import Employee
 from apps.directory.services.uploads import Cells, ImportRefused, missing_columns
 from apps.payroll.services.export import safe_cell
+from apps.payroll.services.locks import both_databases, roll_back_both
 
 REQUIRED = {
     "employee_code": "The employee's ID; they must be in the app already.",
@@ -51,8 +58,10 @@ class PayImportResult:
 def export_pay(actor):
     """Every pay record (the whole history) as CSV in the import's columns; formula-safe;
     audited as EXPORT. Admins only — the view checks can_manage_pay."""
-    records = PayRecord.objects.select_related("employee").order_by(
-        "employee__employee_code", "effective_from", "pk"
+    codes = dict(Employee.objects.values_list("pk", "employee_code"))  # main database (D-207)
+    records = sorted(
+        PayRecord.objects.all(),
+        key=lambda pay: (codes[pay.employee_id], pay.effective_from, pay.pk),
     )
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
@@ -61,7 +70,7 @@ def export_pay(actor):
     for pay in records:
         writer.writerow(
             [
-                safe_cell(pay.employee.employee_code),
+                safe_cell(codes[pay.employee_id]),
                 pay.pay_type,
                 pay.annual_salary if pay.annual_salary is not None else "",
                 pay.hourly_rate,
@@ -130,11 +139,9 @@ def import_pay(rows, *, columns, actor, dry_run=False):
         raise PayImportError(errors)
     result = PayImportResult()
     today = timezone.localdate()
-    with transaction.atomic():
+    with both_databases():  # pay records and their audit rows, or neither (D-207)
         for pay in parsed:
-            same_day = list(
-                pay.employee.pay_records.filter(effective_from=pay.effective_from).order_by("pk")
-            )
+            same_day = list(records_of(pay.employee).filter(effective_from=pay.effective_from))
             if same_day and _same(pay, same_day[-1]):
                 result.unchanged += 1
                 continue
@@ -147,5 +154,5 @@ def import_pay(rows, *, columns, actor, dry_run=False):
             result.corrections += kind == "correction"
             result.changes.append((pay.employee.employee_code, pay.effective_from, kind))
         if dry_run:
-            transaction.set_rollback(True)
+            roll_back_both()
     return result

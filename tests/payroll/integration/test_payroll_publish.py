@@ -1,6 +1,4 @@
 import logging
-import sqlite3
-from contextlib import closing
 from datetime import date, datetime, time, timedelta
 from io import StringIO
 from unittest import mock
@@ -8,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.core.management import call_command
-from django.db import connection, transaction
+from django.db import transaction
 
 from apps.audit.models import AuditLog
 from apps.payroll.models import AppendOnlyError, PayrollWeek
@@ -341,24 +339,3 @@ def test_mark_paid_moves_only_exported_records(org, make_week, approve):
     assert mark_paid(batch, actor=org.payroll, at=NOW) == 0
     pay = AuditLog.objects.get(action="PAY")
     assert (pay.actor, pay.entity_id, pay.after) == (org.payroll, batch, {"records": 2})
-
-
-@pytest.mark.skipif(
-    connection.vendor != "sqlite", reason="backup_db copies SQLite files only (D-188, T-351)"
-)
-@pytest.mark.django_db(databases=["default", "payroll"], transaction=True)
-def test_backup_db_copies_both_databases(tmp_path, org):
-    """T-113: backup_db writes timestamped copies of both databases that open with their tables."""
-    out = StringIO()
-    call_command("backup_db", "--dir", str(tmp_path), stdout=out)
-    main = sorted(tmp_path.glob("db-*.sqlite3"))
-    payroll = sorted(tmp_path.glob("payroll-*.sqlite3"))
-    assert len(main) == len(payroll) == 1
-    assert main[0].name.removeprefix("db-") == payroll[0].name.removeprefix("payroll-")  # same time
-    tables = {}
-    for path in (main[0], payroll[0]):
-        with closing(sqlite3.connect(path)) as copy:
-            tables[path] = {name for (name,) in copy.execute("select name from sqlite_master")}
-    assert "directory_employee" in tables[main[0]] and "payroll_payrollweek" not in tables[main[0]]
-    assert "payroll_payrollweek" in tables[payroll[0]]
-    assert "Both databases backed up" in out.getvalue()

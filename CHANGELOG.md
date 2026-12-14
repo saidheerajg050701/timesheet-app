@@ -7,6 +7,7 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
+| 5.3 | [Change 17 – PostgreSQL only, secured as in a company](#53--change-17--postgresql-only-secured-as-in-a-company) | commit pending | 2026-12-14 |
 | 5.2 | [Change 16 – Ready for real data, Part C: imports and guards](#52--change-16--ready-for-real-data-part-c-imports-and-guards) | `5274f9e` | 2026-12-10 |
 | 5.1 | [Change 16 – Ready for real data, Part B: who viewed pay](#51--change-16--ready-for-real-data-part-b-who-viewed-pay) | `388d9ef` | 2026-12-10 |
 | 5.0 | [Change 16 – Ready for real data, Part A: login safety](#50--change-16--ready-for-real-data-part-a-login-safety) | `50cbb00` | 2026-12-10 |
@@ -39,6 +40,36 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.3 – Change 17 – PostgreSQL only, secured as in a company
+
+One database type, set up the way a company secures it ([D-206](docs/decisions/D-206-change-17-postgresql-only.md) – [D-209](docs/decisions/D-209-change-17-backup-and-restore-of-both-databases.md), T-420 … T-429).
+Pages, permissions, numbers, downloads and emails are unchanged.
+- **PostgreSQL only:** no SQLite anywhere in the app, settings, tasks, tests or GitHub workflow.
+  With no database address, the Docker database on 127.0.0.1:5433; `make run`, `make test`,
+  `make test-fast`, `make e2e`, `make migrate`, `make demo`, `make backup`, `make restore` and their
+  `tasks.py` twins start it by themselves (`make run` also migrates). The README has one quick
+  start (Docker); the setup runbook is about working on the code.
+- **All pay in the payroll database:** salaries, rates and pay history moved behind the payroll
+  logins; no link across the databases (people by number). A pay change and its audit row are
+  written together or not at all. The audit rows of pay changes hold the pay record numbers, no
+  amounts; Admin → Audit log shows the amounts as before.
+- **An owner and an app login for each database:** the owner builds tables (migrations,
+  backups), the app runs with a login that can only work with rows, and may only read and add in
+  the audit log, the pay-views log and pay history — PostgreSQL refuses a change or deletion
+  there. Set after every migrate (`db_logins.py`); `migrate` refuses the app login. The unit and
+  integration tests run with the app login's rights. The audit time is now written with the row
+  instead of being corrected afterwards (no row changes).
+- **Backup and restore of both databases together:** `make backup` → `backups/postgres/<date-time>/`
+  (pg_dump, checksums, private to your user; they hold pay); `make restore BACKUP=<folder>`
+  refuses one database without the other or a changed file, takes a safety backup, replaces each
+  database in one transaction and puts both back if either fails. A test rehearses a full restore.
+  `backup_db` (SQLite) is gone.
+- **Migrations:** `audit 0006` (no SQL), `directory 0006` (removes the old pay table from the main
+  database; refuses while it holds pay), `compensation 0002` (the pay table in the payroll
+  database). Docker: new `docker.env` database lines (four logins), then start over.
+- Your old SQLite files and backups were not touched; see [backup and restore](docs/runbooks/backup-restore.md#the-old-sqlite-files).
+- **Tests:** 513 (461 + 52 browser, none skipped), coverage 98.80 %; T-113 and T-351 retired.
 
 ## 5.2 – Change 16 – Ready for real data, Part C: imports and guards
 

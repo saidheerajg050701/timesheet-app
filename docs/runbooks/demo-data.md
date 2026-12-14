@@ -67,12 +67,13 @@ on (read the mail at http://127.0.0.1:8025); elsewhere turn it on first
 
 ## Start over with fresh demo data
 
-This replaces **all** data in the app. Stop the server, back up, then **move** the databases
-aside (never delete them):
+This replaces **all** data in the app. Back up first, then empty both databases and build the
+demo company again:
 ```bash
-uv run python manage.py backup_db
-mkdir -p backups/old && mv db.sqlite3 payroll.sqlite3 backups/old/
-uv run python manage.py migrate
-uv run python manage.py migrate --database=payroll
-uv run python manage.py seed_demo
+make backup                                   # both databases, backups/postgres/<date-time>/
+docker compose down --volumes                 # the Docker database's data is gone after this
+docker compose up -d --build
+docker compose exec web python tasks.py demo
 ```
+(Working on the code with `make run`: the same `docker compose down --volumes`, then `make run`
+and `make demo`.) A backup brings the old data back: `make restore BACKUP=backups/postgres/<date-time>`.

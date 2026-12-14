@@ -113,11 +113,10 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Two databases (B.6): payroll/routers.py keeps the payroll app in "payroll" and every other
-# app in "default". On your Mac they are the two SQLite files; when DATABASE_URL and
-# PAYROLL_DATABASE_URL are both set (Docker, GitHub, a server) they are two PostgreSQL
-# databases, with the same router and the same rules (Refactor R4b, D-188).
-DATABASES = two_databases(env, BASE_DIR)
+# Two PostgreSQL databases (B.6, D-206): payroll/routers.py keeps payroll and pay (the
+# compensation app, D-207) in "payroll" and every other app in "default". The app runs with each
+# database's app login (rows only); migrations use the owners (D-208): config/settings/databases.py.
+DATABASES, DATABASE_APP_USERS, DATABASE_OWNERS, DATABASES_FROM_EXAMPLE = two_databases(env)
 DATABASE_ROUTERS = ["apps.payroll.routers.PayrollRouter"]
 
 AUTH_USER_MODEL = "directory.User"

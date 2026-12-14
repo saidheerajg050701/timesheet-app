@@ -54,9 +54,8 @@ def notifications():
 def lock_person(employee):
     """Taken first by everything that changes one person's weeks or period approval (save,
     submit, edits, unlock, approve, reject): two such actions for the same person run one
-    after the other, and always lock in the same order, so they can't deadlock. A row lock on
-    PostgreSQL (one that doesn't hold up rows merely pointing at the person); SQLite lets only
-    one writer in at a time anyway, and the lock does nothing there (D-188)."""
+    after the other, and always lock in the same order, so they can't deadlock. A row lock (one
+    that doesn't hold up rows merely pointing at the person, D-188)."""
     Employee.objects.select_for_update(no_key=True).filter(pk=employee.pk).first()
 
 

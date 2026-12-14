@@ -21,8 +21,9 @@ Weekly timesheets for a company, the approvals around them, and the hand-off to 
 
 Everything else follows from four ideas:
 
-1. **Two databases.** Everyday data in one; approved hours are *copied* into a separate
-   payroll database, where records are never edited, only superseded.
+1. **Two PostgreSQL databases.** Everyday data in one; approved hours are *copied* into a
+   separate payroll database, where records are never edited, only superseded — and all pay
+   lives there, too. Each database has an owner login (tables) and an app login (rows only).
 2. **Every action by a manager, HR or payroll is audited**, and what an email says is built
    from that audit row.
 3. **Rules live in plain, tested functions** (`apps/<app>/services/`), never in views or
@@ -32,11 +33,11 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-205).
+[decisions](decisions/README.md) (D-01 … D-209).
 
 ## Start it
 
-With **Git and Docker** on Windows, macOS or Linux (README, [quick start A](../README.md#a-docker-on-any-system-about-10-minutes)):
+With **Git and Docker** on Windows, macOS or Linux (README, [quick start](../README.md#quick-start)):
 
 ```bash
 git clone https://github.com/saidheerajg050701/timesheet-app.git
@@ -47,27 +48,29 @@ docker compose exec web python tasks.py demo
 ```
 The app is at http://127.0.0.1:8000 (log in as `dev2@yourcompany.com`, `eng.manager@`,
 `payroll@` or `hr@yourcompany.com` with your `DEMO_PASSWORD`); the emails it sends are at
-http://127.0.0.1:8025. Details: [Docker runbook](runbooks/docker.md). Without Docker, on macOS
-or Linux with SQLite: [quick start B](../README.md#b-macos-or-linux-without-docker-about-10-minutes)
-and the [setup runbook](runbooks/setup.md).
+http://127.0.0.1:8025. Details: [Docker runbook](runbooks/docker.md). To work on the code with
+uv on your own computer — `make run` and `make test` start PostgreSQL in Docker by themselves —
+see the [setup runbook](runbooks/setup.md).
 
 ## Test it
 
 ```bash
 docker compose run --rm tests           # everything, on PostgreSQL, browser tests included
 ```
-or, without Docker, `make test` (= `bash scripts/test_all.sh` = `uv run python tasks.py test`),
-on SQLite. Either runs, in order: Ruff, "no forgotten migration", Django's system check, the
-unit and integration tests with coverage, and the browser tests (Playwright, Chromium).
+or, with uv on your own computer, `make test` (= `bash scripts/test_all.sh` = `uv run python
+tasks.py test`), which starts the Docker database first. Either runs, in order: Ruff, "no
+forgotten migration", Django's system check, the unit and integration tests with coverage, and
+the browser tests (Playwright, Chromium).
 
-- **505 automated tests**, about 98 % line coverage of `apps/` and `config/`; every test passes
-  on **SQLite and PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)).
-- **GitHub Actions** runs the same script on both databases on every push and pull request,
+- **513 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
+  ([D-206](decisions/D-206-change-17-postgresql-only.md)). The unit and integration tests run with the app login's rights
+  ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)); one rehearses a full backup and restore.
+- **GitHub Actions** runs the same script on every push and pull request,
   plus the pre-commit checks, a secrets scan of the history, a vulnerability check of the
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-419).
+  catalogue of every rule's test (T-01 … T-429).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -138,33 +141,29 @@ quietly; the notes say what is there today and what to watch for.
    ever emailed. The production skeleton already switches the local-only rule off
    (`EMAIL_LOCAL_ONLY = False`): check that this is what you want before you use it. Choose a
    mail provider, set up SPF/DKIM, and decide what to do with bounces.
-5. **Backups.** `backup_db` copies the two SQLite files and nothing else. On PostgreSQL
-   nothing is backed up: set up `pg_dump` or the hosting provider's backups for **both**
-   databases, taken together (payroll records point at main-database data by code and date),
-   and rehearse a restore.
+5. **Backups.** `make backup` / `make restore` back up and restore **both** databases together
+   with `pg_dump`, for the Docker databases on one computer (D-209; [backup and restore](runbooks/backup-restore.md)).
+   Nothing is scheduled and nothing leaves the computer: decide where server backups go
+   (encrypted — they hold every salary), how often, how long they are kept, who may restore,
+   and rehearse a restore on the server.
 6. **Monitoring and logs.** No error tracking, no metrics, no uptime check, no log shipping.
    A server error is written to the console with its traceback and no data (D-195); pay amounts are never logged (D-167) — keep it that way.
 7. **Cloud hosting.** Nothing is chosen: where it runs, how it is built and released, how
    secrets are stored, who has access. The Dockerfile's `app` image is a reasonable starting
    point (non-root, locked packages), not a production image. Create PostgreSQL databases in
    "C" sort order (D-188; `migrate` warns otherwise).
-   Give **each database its own user** (D-205); the production settings refuse one user for both.
-   For example, as the server's administrator:
-   ```sql
-   CREATE ROLE timesheet LOGIN PASSWORD '…';
-   CREATE ROLE timesheet_payroll LOGIN PASSWORD '…';          -- another password
-   CREATE DATABASE timesheet         OWNER timesheet         TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C';
-   CREATE DATABASE timesheet_payroll OWNER timesheet_payroll TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C';
-   REVOKE CONNECT ON DATABASE timesheet, timesheet_payroll FROM PUBLIC;
-   ```
-   **What this protects, and what not:** the payroll login keeps the registers and approved hours
-   apart. **Salaries and hourly rates are in the main database**, next to the employees, and so
-   are the audit rows of pay changes: whoever has the main login can read them. The app itself
-   needs both logins.
-8. **Moving real data.** No tool moves data from the SQLite files to PostgreSQL, on purpose:
-   it needs a rehearsed plan (both databases at one moment, sequences reset with
-   `sqlsequencereset`, counts and payroll totals compared before and after). Until then
-   PostgreSQL holds demo data only.
+   Give **each database an owner and an app login** (D-205, D-208); the production settings
+   refuse fewer than four different users. The SQL for a server is in
+   [backup and restore → On a company server](runbooks/backup-restore.md#on-a-company-server). Give the web process only
+   the two app logins; the owner logins belong where migrations and backups run.
+   **What this protects, and what not:** **Salaries and hourly rates are in the payroll
+   database**, with the approved hours and registers, and the audit rows of pay changes hold no
+   amounts (D-207): whoever has only the main login reads no pay. The app logins can't change
+   tables or rewrite the audit log, pay views or pay history. The app itself needs both app
+   logins, so this does not protect against someone who controls the app's server.
+8. **Moving real data.** Real data is loaded from files ([real data import](runbooks/real-data-import.md), D-203) into
+   empty databases. No tool moves data from the old SQLite files (the app no longer uses them,
+   D-206), on purpose. Until "Before real data" is done the databases hold demo data only.
 
 Smaller known gaps are listed in [requirements → out of scope](requirements.md#out-of-scope-for-version-1)
 (no holiday calendar, no delegated approvals, one company time zone) and in the README's
@@ -177,7 +176,7 @@ Before the first command, everyone goes through this checklist for Docker (the s
 
 - [ ] **System:** Windows 10/11 with WSL 2 (`wsl --version` ✅ 2.1.5 or higher), macOS 13 or newer, or
   Linux. Docker Desktop itself needs Windows 10 22H2 / 11 23H2, or one of the three newest macOS
-  versions (now 15 or newer). Nobody has tried Windows yet. On an older Mac use [quick start B](../README.md#b-macos-or-linux-without-docker-about-10-minutes).
+  versions (now 15 or newer). Nobody has tried Windows yet.
 - [ ] **Git** ([download](https://git-scm.com/downloads)): `git --version` ✅ `git version 2.47` or higher.
 - [ ] **Docker with Compose v2 or newer** ([Docker Desktop](https://docs.docker.com/get-started/get-docker/) for Windows and macOS, [Docker Engine](https://docs.docker.com/engine/install/) for Linux): `docker --version` ✅ `27.5` or higher,
   `docker compose version` ✅ `v2.33` or higher (tested from these up to Git 2.56, Docker 29.10, Compose `v5.8`).
@@ -198,7 +197,7 @@ Before the first command, everyone goes through this checklist for Docker (the s
 
 Then:
 
-1. Start with this page and README quick start A; the demo logins are in the README under
+1. Start with this page and the README's quick start; the demo logins are in the README under
    "After you log in".
 2. Run the tests with `docker compose run --rm tests` (lint or one kind of test:
    `docker compose run --rm tests python tasks.py <task>`). A browser test that fails only now
@@ -233,11 +232,12 @@ DONE" above.
 6. ✅ **Partly done (Change 16):** logins end after 30 idle minutes and 12 hours (D-200), and the
    lockout counts by network address without letting anyone lock a colleague out (D-201). Still
    open: **MFA or SSO**, and setting `TRUSTED_PROXY_COUNT` behind your proxy.
-7. Encrypt the databases and the backups (pay is stored in plain form, in the **main** database,
-   and every backup holds it), and rehearse a restore. ✅ **Done in the code (Change 16, D-205):**
-   the payroll database has its own login in Docker and in GitHub's tests, and production
-   settings insist on it (NOT DONE, 7 shows the commands). Still open: salaries stay behind the
-   main login; moving them behind the payroll login would be a change of its own.
+7. Encrypt the databases and the backups (pay is stored in plain form, in the **payroll**
+   database, and every backup holds it), and rehearse a restore on the server. ✅ **Done in the
+   code (Change 16 and 17, D-205, D-207 – D-209):** all pay is behind the payroll logins; each
+   database has an owner and a rows-only app login, which can't change the audit log, pay views
+   or pay history; `make backup` / `make restore` handle both databases together, and a test
+   rehearses a restore.
 8. Add monitoring and an error tracker; keep amounts and form data out of every log.
 9. Write retention and privacy rules (nothing can be deleted today). ✅ **Done in the code
    (Change 16, D-202):** who looked at pay, costs or payroll hours is recorded (Admin → Pay

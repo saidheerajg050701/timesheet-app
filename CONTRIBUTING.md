@@ -16,7 +16,7 @@ How changes are made to the Employee Timesheet App. This is a private project (s
    an earlier one says so, and the earlier file links to it.
 4. **Build it** following the conventions below.
 5. **Test it.** Every new rule gets tests in the same change, with the next catalogued ID
-   (**T-420**, …): the test's docstring starts with its ID, and it gets a row in the table in
+   (**T-430**, …): the test's docstring starts with its ID, and it gets a row in the table in
    [docs/testing.md](docs/testing.md).
 6. **Update the docs**: the user guides and runbooks it affects, the
    [requirements](docs/requirements.md), [architecture](docs/architecture.md) if the structure
@@ -53,8 +53,9 @@ the commit (the first time it downloads its tools, which takes a minute or two):
 In an emergency `git commit --no-verify` skips the checks on your Mac — GitHub still runs them.
 
 **GitHub** (`.github/workflows/ci.yml`) runs on every push and pull request: the same
-pre-commit checks, then `bash scripts/test_all.sh` (with Chromium for the browser tests) on
-SQLite and on PostgreSQL, a build of the Docker images, and separately `make audit`. It needs no secrets: there is no `.env` there, tests use the test
+pre-commit checks, then `bash scripts/test_all.sh` (with Chromium for the browser tests) on a
+throwaway PostgreSQL with an owner and an app login per database, a build of the Docker images,
+and separately `make audit`. It needs no secrets: there is no `.env` there, tests use the test
 settings and made-up passwords, and the secret key is random for each run. It uploads nothing.
 Never add a step that prints the environment, uploads a file or reads `secrets.*`; T-339
 checks that.
@@ -116,10 +117,14 @@ both the Makefile and `tasks.py` (T-354 checks). The full suite in Docker, on Po
 
 ## Never
 
-- Never commit `.env`, `db.sqlite3`, `payroll.sqlite3` or `backups/` (the pre-commit guard
-  refuses them once `make hooks` has been run, and GitHub checks every push).
-- Never delete, flush or reset the databases. To start over, move them aside
-  ([demo data](docs/runbooks/demo-data.md#start-over-with-fresh-demo-data)).
+- Never commit `.env`, `docker.env`, the old `*.sqlite3` files or `backups/` (the pre-commit
+  guard refuses them once `make hooks` has been run, and GitHub checks every push). Backups hold
+  every salary.
+- Never delete, flush or reset the databases. To start over, back up first (`make backup`),
+  then see [demo data](docs/runbooks/demo-data.md#start-over-with-fresh-demo-data).
+- Never run the app with a database's owner login, and never write SQL that changes an audit
+  row, a pay view or a pay record: the app logins can't (D-208), and the tests run with their
+  rights.
 - Never log, print or store a plain password.
 - Never point email at a mail server off this Mac or set `EMAIL_ALLOW_EXTERNAL=True` here: the
   demo addresses are fake but their domain may be real (D-175).

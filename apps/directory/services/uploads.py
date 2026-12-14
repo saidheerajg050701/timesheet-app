@@ -197,8 +197,8 @@ class Cells:
             return None
 
     def limit(self, column, value, model, model_field):
-        """A value longer than its column is a line error here, on every database: PostgreSQL
-        refuses it when saving, where SQLite kept it (D-188)."""
+        """A value longer than its column is a line error here: PostgreSQL would refuse it when
+        saving (D-188)."""
         longest = model._meta.get_field(model_field).max_length
         if len(value) > longest:
             self.refuse(f"{column} is longer than {longest} characters.")

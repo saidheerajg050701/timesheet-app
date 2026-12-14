@@ -7,7 +7,7 @@ the [payroll run](../runbooks/payroll-run.md).
 
 ## Where the numbers come from
 
-Each approved week is copied into a separate payroll database (`payroll.sqlite3`, or the payroll database on PostgreSQL), right after the
+Each approved week is copied into a separate payroll database (which also holds all pay), right after the
 approval is saved:
 - **regular** hours up to that week's expected hours, **overtime** above;
 - **PTO**, **Sick** and **Holiday** separately (never overtime);

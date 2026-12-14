@@ -40,8 +40,9 @@ def test_docker_files_hold_nothing_private(tmp_path, settings):
     """T-353: the Dockerfile installs the locked packages, runs as an ordinary user and pins its
     base images; .dockerignore keeps .env files, databases, backups and Git history out of an
     image (scripts/check_image.py finds them if one gets in); compose.yaml starts the app,
-    PostgreSQL (health check, named volume, "C" order, no published port) and Mailpit on the
-    app's own network, publishes ports to this computer only and holds no password; the
+    PostgreSQL (health check, named volume, "C" order, its port published to this computer
+    only, for make run and make test, D-206) and Mailpit on the app's own network, publishes
+    ports to this computer only and holds no password; the
     example settings are marked local development only, use the placeholders the app refuses,
     a database password registered as fake, and mail to localhost only; docker.env itself can
     never be committed (D-189)."""
@@ -81,7 +82,8 @@ def test_docker_files_hold_nothing_private(tmp_path, settings):
     assert web["depends_on"]["db"]["condition"] == "service_healthy"
     assert web["ports"] and all(port.startswith("127.0.0.1:") for port in web["ports"])
     assert PINNED.search(db["image"]) and db["image"].startswith("postgres:18")
-    assert "pg_isready" in " ".join(db["healthcheck"]["test"]) and "ports" not in db
+    assert "pg_isready" in " ".join(db["healthcheck"]["test"])
+    assert db["ports"] == ["127.0.0.1:${TIMESHEET_DB_PORT:-5433}:5432"]  # this computer only
     assert db["environment"]["POSTGRES_INITDB_ARGS"] == "--locale=C --encoding=UTF8"
     assert "pgdata:/var/lib/postgresql" in db["volumes"] and "pgdata" in COMPOSE["volumes"]
     init = (ROOT / "docker/postgres/10-create-databases.sql").read_text()
@@ -98,10 +100,15 @@ def test_docker_files_hold_nothing_private(tmp_path, settings):
     assert guard.problems(ROOT / "docker.env.example") == []
     assert guard.problems(ROOT / "compose.yaml") == [] and guard.problems(ROOT / "Dockerfile") == []
     for name, database in (("MAIN", "timesheet"), ("PAYROLL", "timesheet_payroll")):
-        user, password = example[f"{name}_DB_USER"], example[f"{name}_DB_PASSWORD"]
-        assert password in guard.ALLOWED_VALUES
-        key = "DATABASE_URL" if name == "MAIN" else "PAYROLL_DATABASE_URL"
-        assert example[key] == f"postgres://{user}:{password}@db:5432/{database}"
+        prefix = "" if name == "MAIN" else "PAYROLL_"
+        for kind, address in (("USER", "DATABASE_URL"), ("OWNER", "DATABASE_OWNER_URL")):
+            user = example[f"{name}_DB_{kind}"]
+            password = example[
+                f"{name}_DB_PASSWORD" if kind == "USER" else f"{name}_DB_OWNER_PASSWORD"
+            ]
+            assert password in guard.ALLOWED_VALUES
+            expected = f"postgres://{user}:{password}@db:5432/{database}"
+            assert example[prefix + address] == expected
     assert example["DJANGO_SECRET_KEY"] == EXAMPLE_SECRET_KEY  # refused by the app (D-145)
     assert secret_key_problem(example["DJANGO_SECRET_KEY"])
     assert example["DEMO_PASSWORD"] == EXAMPLE_DEMO_PASSWORD  # refused by seed_demo (D-146)
@@ -122,15 +129,15 @@ def test_docker_files_hold_nothing_private(tmp_path, settings):
 
 
 def test_every_make_task_works_without_make_or_a_shell(monkeypatch, capsys):
-    """T-354: tasks.py offers every Makefile task under the same name (plus demo, secret-key and
+    """T-354: tasks.py offers every Makefile task under the same name (plus secret-key and
     docker-start), with the standard library only and never through a shell; `test` runs the
-    steps of scripts/test_all.sh in the same order; migrate does both databases; an unknown
-    task lists the tasks and fails (D-190)."""
+    steps of scripts/test_all.sh in the same order, starting with the database; migrate does
+    both databases as their owners; an unknown task lists the tasks and fails (D-190, D-208)."""
     tasks = script("tasks.py")
     makefile = (ROOT / "Makefile").read_text()
     make_tasks = set(re.findall(r"^([a-z0-9-]+):", makefile, re.M))
     assert make_tasks and make_tasks <= set(tasks.TASKS), make_tasks - set(tasks.TASKS)
-    assert {"demo", "secret-key", "docker-start", "help"} <= set(tasks.TASKS)
+    assert {"demo", "restore", "database", "secret-key", "docker-start", "help"} <= set(tasks.TASKS)
     assert all(function.__doc__ for function in tasks.TASKS.values())
 
     source = (ROOT / "tasks.py").read_text()
@@ -152,16 +159,24 @@ def test_every_make_task_works_without_make_or_a_shell(monkeypatch, capsys):
         if line.startswith("uv run ")
     ]
     assert [as_words(words) for _, words in tasks.TEST_STEPS] == script_steps
-    assert len(script_steps) == 6
+    assert len(script_steps) == 7 and script_steps[0] == ["python", "tasks.py", "database"]
 
-    ran = []
-    monkeypatch.setattr(tasks, "run", lambda command, **options: ran.append(command[1:]))
+    ran, logins = [], []
+    monkeypatch.setattr(tasks, "database_address_set", lambda: True)  # nothing to start here
+
+    def remember(command, **options):
+        ran.append(command[1:])
+        logins.append((options.get("env") or {}).get("TIMESHEET_DB_LOGIN"))
+
+    monkeypatch.setattr(tasks, "run", remember)
     assert tasks.main(["migrate"]) == 0
     assert ran == [["manage.py", "migrate"], ["manage.py", "migrate", "--database=payroll"]]
+    assert logins == ["owner", "owner"]  # migrations are the owners' (D-208)
     ran.clear()
     assert tasks.main(["test", "--browser-channel", "chrome"]) == 0
-    assert ran[0] == ["scripts/check_browser.py", "--browser-channel", "chrome"]  # checked first
-    assert ran[1] == ["-m", "ruff", "check", "."] and ran[-1][-2:] == [
+    assert ran[0] == ["tasks.py", "database"]
+    assert ran[1] == ["scripts/check_browser.py", "--browser-channel", "chrome"]  # checked early
+    assert ran[2] == ["-m", "ruff", "check", "."] and ran[-1][-2:] == [
         "--browser-channel",
         "chrome",
     ]
@@ -216,7 +231,7 @@ def test_nothing_in_the_main_path_needs_one_operating_system():
 def test_handover_says_how_to_start_and_what_is_not_done():
     """T-356: docs/handover.md says what the app does, how to start and test it, where the rules
     live, what the tests cover and — under "NOT DONE — your decision" — the eight things left
-    to the team; the README has the three quick starts with the one command each for start,
+    to the team; the README has one quick start (Docker, D-206) with the one command each for start,
     demo data, tests, stop and reset, and the one reminder command any scheduler can call,
     with launchd as an optional Mac example (D-189, D-190)."""
     handover = (ROOT / "docs/handover.md").read_text()
@@ -233,9 +248,14 @@ def test_handover_says_how_to_start_and_what_is_not_done():
         assert (ROOT / path).exists(), path
 
     readme = (ROOT / "README.md").read_text()
-    for heading in ("### A. Docker, on any system", "### B. macOS or Linux, without Docker",
-                    "### C. Windows notes"):  # fmt: skip
-        assert heading in readme, heading
+    for heading in (
+        "## Before you start",
+        "## Quick start",
+        "### Windows notes",
+        "### Working on the code",
+    ):  # fmt: skip — one quick start (D-206)
+        assert f"\n{heading}\n" in readme, heading
+    assert "sqlite" not in readme.lower()
     for command in ("docker compose up -d --build", "docker compose exec web python tasks.py demo",
                     "docker compose run --rm tests", "docker compose down",
                     "docker compose down --volumes"):  # fmt: skip
@@ -265,6 +285,7 @@ def test_the_first_day_in_docker_says_what_to_do(monkeypatch, capsys):
         with pytest.raises(SystemExit, match="outside Docker"):
             tasks.TASKS[name]([])
     assert ran == []  # nothing was started
+    monkeypatch.setattr(tasks, "database_address_set", lambda: True)  # as in the container
     for name in ("check", "migrate", "reminders-dry-run"):  # these need no test tool
         tasks.TASKS[name]([])
     assert ran
@@ -292,3 +313,57 @@ def test_the_first_day_in_docker_says_what_to_do(monkeypatch, capsys):
     handover = (ROOT / "docs/handover.md").read_text()
     assert "## Tell the team on day one" in handover and "## Before real data" in handover
     assert "\n13. " in handover.split("## Before real data")[1].split("\n## ")[0]
+
+
+def test_the_tasks_start_postgresql_only_where_no_address_is_set(monkeypatch, tmp_path, capsys):
+    """T-429: with no database address (your own computer) `database` starts the Docker `db`
+    container and waits until it is ready, and run, test-fast, e2e, migrate, demo, backup and
+    restore call it first; with DATABASE_URL set in the environment or in .env (the Docker
+    containers, GitHub, a server) nothing is started; without docker.env it says what to do;
+    `restore` without a folder refuses, and stops and restarts the Docker web container around
+    the restore, as the owners (D-206, D-209)."""
+    tasks = script("tasks.py")
+    ran, logins = [], []
+
+    def remember(command, **options):
+        ran.append([Path(command[0]).name, *command[1:]])
+        logins.append((options.get("env") or {}).get("TIMESHEET_DB_LOGIN"))
+
+    monkeypatch.setattr(tasks, "run", remember)
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("TIMESHEET_ENV_FILE", raising=False)
+    monkeypatch.setattr(tasks.shutil, "which", lambda tool: f"/usr/bin/{tool}")
+    up = ["docker", "compose", "up", "--detach", "--wait", "db"]
+
+    with pytest.raises(SystemExit, match="docker.env is missing"):
+        tasks.main(["database"])
+    (tmp_path / "docker.env").write_text("")
+    assert not tasks.database_address_set()
+    for name in ("database", "run", "test-fast", "e2e", "migrate", "demo", "backup"):
+        ran.clear()
+        monkeypatch.setattr(tasks, "needs", lambda tool, task: None)
+        assert tasks.main([name]) == 0, name
+        assert ran[0] == up, name
+    assert ran[-1][-1] == "backup_databases" and logins[-1] == "owner"
+
+    (tmp_path / ".env").write_text("# a comment\nDATABASE_URL=postgres://elsewhere/timesheet\n")
+    assert tasks.database_address_set()
+    ran.clear()
+    assert tasks.main(["database"]) == 0 and ran == []
+    assert "nothing to start" in capsys.readouterr().out
+    (tmp_path / ".env").unlink()
+    monkeypatch.setenv("DATABASE_URL", "postgres://elsewhere/timesheet")
+    assert tasks.database_address_set()
+    monkeypatch.delenv("DATABASE_URL")
+
+    with pytest.raises(SystemExit, match="Name the backup folder"):
+        tasks.main(["restore"])
+    monkeypatch.setattr(tasks, "web_is_running", lambda: True)
+    ran.clear(), logins.clear()
+    assert tasks.main(["restore", "backups/postgres/2026-12-14_103000"]) == 0
+    assert ran[1] == ["docker", "compose", "stop", "web"] and ran[-1] == [
+        "docker", "compose", "start", "web",
+    ]  # fmt: skip
+    assert ran[2][-2:] == ["restore_databases", "backups/postgres/2026-12-14_103000"]
+    assert logins[2] == "owner"

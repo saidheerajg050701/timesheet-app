@@ -17,3 +17,7 @@ A decision in the **Pay** area, recorded during Change 12 – Employee pay, proj
 
 - **Checked by:** [T-258](../testing.md#t-258), [T-270](../testing.md#t-270)
 - **Cited in code:** [`apps/compensation/admin.py`](../../apps/compensation/admin.py), [`apps/compensation/apps.py`](../../apps/compensation/apps.py), [`apps/compensation/models.py`](../../apps/compensation/models.py), [`apps/compensation/services/pay.py`](../../apps/compensation/services/pay.py), [`apps/compensation/services/pay_import.py`](../../apps/compensation/services/pay_import.py), [`apps/compensation/templates/admin/compensation/pay.html`](../../apps/compensation/templates/admin/compensation/pay.html), [`apps/reports/apps.py`](../../apps/reports/apps.py), [`tests/compensation/integration/test_pay.py`](../../tests/compensation/integration/test_pay.py), [`tests/e2e/test_reports.py`](../../tests/e2e/test_reports.py)
+
+## Changed by Change 17
+
+[D-207](D-207-change-17-pay-in-the-payroll-database.md): pay records live in the payroll database, their audit rows hold record numbers, no amounts.

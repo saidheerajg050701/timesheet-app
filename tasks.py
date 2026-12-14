@@ -7,10 +7,16 @@ tools: Windows, macOS and Linux alike, and inside the Docker containers.
     uv run python tasks.py test         # the same as `make test`
     docker compose exec web python tasks.py demo      # inside Docker
 
-Each task only runs what it says; none deletes or reseeds data. Extra words go to the task's
-last command, e.g. `python tasks.py test --browser-channel chrome`. Standard library only, and
-every command is run with the Python that runs this file — so it works the same in the
-project's own environment (`uv run`) and in a container.
+Each task only runs what it says; none deletes or reseeds data (`restore` replaces both
+databases with a backup, after asking). Extra words go to the task's last command, e.g.
+`python tasks.py test --browser-channel chrome`. Standard library only, and every command is run
+with the Python that runs this file — so it works the same in the project's own environment
+(`uv run`) and in a container.
+
+The app needs two PostgreSQL databases (D-206). With no database address set (your own
+computer), the tasks that need them start the Docker `db` container first (`database`); inside
+Docker, on GitHub and on a server an address is set and nothing is started. Migrations and
+backups run as the databases' owners, everything else as the app logins (D-208).
 """
 
 import importlib.util
@@ -31,6 +37,7 @@ PRE_COMMIT = [PYTHON, "-m", "pre_commit"]
 # `test`: the steps of scripts/test_all.sh, in its order (T-354 keeps the two the same). The
 # words after "uv run" in that script are the words after the Python here.
 TEST_STEPS = (
+    ("PostgreSQL (started in Docker when no address is set)", ["tasks.py", "database"]),
     ("Test browser (needed for the last step; checked first)", ["scripts/check_browser.py"]),
     ("1/5 Ruff", ["-m", "ruff", "check", "."]),
     ("2/5 No forgotten migrations", ["manage.py", "makemigrations", "--check", "--dry-run"]),
@@ -41,7 +48,7 @@ TEST_STEPS = (
     ),
     ("5/5 End-to-end browser tests", ["-m", "pytest", "-m", "e2e"]),
 )
-BROWSER_STEPS = (0, 5)  # the steps that get the extra words (e.g. --browser-channel chrome)
+BROWSER_STEPS = (1, 6)  # the steps that get the extra words (e.g. --browser-channel chrome)
 
 PIP_AUDIT = "pip-audit==2.10.1"  # the same version as scripts/audit.sh
 
@@ -55,8 +62,38 @@ def run(command, **options):
         sys.exit(done.returncode)
 
 
-def manage(*words):
-    run([*MANAGE, *words])
+def manage(*words, owner=False):
+    """A Django command; as the databases' owners when `owner` (migrations, backups)."""
+    environment = {**os.environ, "TIMESHEET_DB_LOGIN": "owner"} if owner else None
+    run([*MANAGE, *words], env=environment)
+
+
+def database_address_set():
+    """True when DATABASE_URL is set, in the environment or in .env: then the databases are
+    somewhere else (Docker's web and tests containers, GitHub, a server) and nothing starts."""
+    if os.environ.get("DATABASE_URL"):
+        return True
+    env = ROOT / ".env"
+    lines = env.read_text(encoding="utf-8").splitlines() if env.is_file() else []
+    return any(line.strip().startswith("DATABASE_URL=") for line in lines)
+
+
+def docker_compose(*words, check=True):
+    docker = shutil.which("docker")
+    if docker is None:
+        sys.exit(
+            "The app needs PostgreSQL, which these tasks start in Docker: install Docker "
+            "(README, Before you start), or set DATABASE_URL and PAYROLL_DATABASE_URL in .env."
+        )
+    command = [docker, "compose", *words]
+    if check:
+        return run(command)
+    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)  # noqa: S603
+
+
+def web_is_running():
+    answer = docker_compose("ps", "--status", "running", "--quiet", "web", check=False)
+    return answer.returncode == 0 and bool(answer.stdout.strip())
 
 
 def needs(tool, task):
@@ -94,13 +131,29 @@ def unchanged_settings():
     return [name for name, value in example_values().items() if os.environ.get(name) == value]
 
 
+def task_database(extra):
+    """Start PostgreSQL in Docker for this computer (only when no database address is set)"""
+    if database_address_set():
+        print("DATABASE_URL is set: the databases are there, nothing to start.", flush=True)
+        return
+    settings_file = Path(os.environ.get("TIMESHEET_ENV_FILE", "docker.env"))
+    if not (settings_file if settings_file.is_absolute() else ROOT / settings_file).is_file():
+        sys.exit(
+            f"{settings_file} is missing: cp docker.env.example docker.env, then change its two "
+            "lines (README, quick start)."
+        )
+    docker_compose("up", "--detach", "--wait", "db")
+
+
 def task_run(extra):
-    """Start the app on http://127.0.0.1:8000"""
+    """Start PostgreSQL if needed, migrate, then the app on http://127.0.0.1:8000"""
+    task_database([])
+    task_migrate([])
     manage("runserver", *extra)
 
 
 def task_test(extra):
-    """Everything: lint, checks, tests with coverage, browser tests (as scripts/test_all.sh)"""
+    """Everything: database, lint, checks, tests with coverage, browser tests (test_all.sh)"""
     needs("pytest", "test")
     for number, (title, words) in enumerate(TEST_STEPS):
         print(f"==> {title}", flush=True)
@@ -111,12 +164,14 @@ def task_test(extra):
 def task_test_fast(extra):
     """Unit + integration tests (no browser)"""
     needs("pytest", "test-fast")
+    task_database([])
     run([*PYTEST, "-m", "not e2e", *extra])
 
 
 def task_e2e(extra):
     """Browser tests only"""
     needs("pytest", "e2e")
+    task_database([])
     run([PYTHON, "scripts/check_browser.py", *extra])
     run([*PYTEST, "-m", "e2e", *extra])
 
@@ -158,14 +213,31 @@ def task_audit(extra):
 
 
 def task_backup(extra):
-    """Back up both databases (backup_db; SQLite only)"""
-    manage("backup_db", *extra)
+    """Back up both databases together into backups/postgres/ (they hold pay: keep them safe)"""
+    task_database([])
+    manage("backup_databases", *extra, owner=True)
+
+
+def task_restore(extra):
+    """Restore both databases from one backup folder: python tasks.py restore FOLDER"""
+    if not extra:
+        sys.exit("Name the backup folder: python tasks.py restore backups/postgres/<date-time>")
+    task_database([])
+    stopped = not database_address_set() and web_is_running()
+    if stopped:  # the app must not be connected while its databases are replaced
+        docker_compose("stop", "web")
+    try:
+        manage("restore_databases", *extra, owner=True)
+    finally:
+        if stopped:
+            docker_compose("start", "web")
 
 
 def task_migrate(extra):
-    """Apply migrations to both databases (main and payroll)"""
-    manage("migrate")
-    manage("migrate", "--database=payroll")
+    """Apply migrations to both databases (main and payroll), as their owners"""
+    task_database([])
+    manage("migrate", owner=True)
+    manage("migrate", "--database=payroll", owner=True)
 
 
 def task_check(extra):
@@ -186,6 +258,7 @@ def task_reminders(extra):
 
 def task_demo(extra):
     """Build the demo company (seed_demo; refuses when there is data already)"""
+    task_database([])
     manage("seed_demo", *extra)
 
 
@@ -200,7 +273,7 @@ def task_docker_start(extra):
     if unchanged:  # the first line of `docker compose logs web` says what to do (D-196)
         print(
             f"docker.env still has the example value of {' and '.join(unchanged)}. Open "
-            "docker.env, change it (README, quick start A), then run: docker compose up -d",
+            "docker.env, change it (README, quick start), then run: docker compose up -d",
             flush=True,
         )
     if "DJANGO_SECRET_KEY" in unchanged:

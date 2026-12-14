@@ -18,9 +18,7 @@ def describe(error):
     """One line for an exception: its kind and its message, the message hidden for database
     errors."""
     kind = type(error).__name__
-    if isinstance(error, DatabaseError) or type(error).__module__.startswith(
-        ("psycopg", "sqlite3")
-    ):
+    if isinstance(error, DatabaseError) or type(error).__module__.startswith(("psycopg",)):
         return f"{kind}: {HIDDEN}"
     text = str(error)
     return f"{kind}: {text}" if text else kind

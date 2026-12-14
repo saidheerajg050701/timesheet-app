@@ -5,8 +5,13 @@ from decimal import Decimal
 from apps.audit.models import AuditLog
 from apps.audit.services.log import build
 from apps.compensation.models import PayRecord
-from apps.compensation.services.pay import labour_cost, rate_index, record_on, suggested_hourly
-from apps.compensation.services.pay import snapshot as pay_snapshot
+from apps.compensation.services.pay import (
+    audit_values,
+    labour_cost,
+    rate_index,
+    record_on,
+    suggested_hourly,
+)
 from apps.directory.models import Employee
 from apps.directory.services.demo.constants import (
     BUDGET_USE,
@@ -72,7 +77,7 @@ class PayMixin:
                     "Pay",
                     pay.employee.employee_code,
                     system_actor=SYSTEM_ACTOR,
-                    after=pay_snapshot(pay),
+                    after=audit_values(pay, correction=None),  # no amount (D-207)
                 )
             )
 

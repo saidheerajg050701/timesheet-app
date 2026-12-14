@@ -1,5 +1,5 @@
 """End-to-end fixtures (D-94): a live test server on the test databases, a fixed clock, and
-one browser context per person. Never touches db.sqlite3 or payroll.sqlite3."""
+one browser context per person. Never touches the real databases."""
 
 import os
 from datetime import date, datetime, time, timedelta

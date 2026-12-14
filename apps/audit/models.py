@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class AuditLog(models.Model):
@@ -23,15 +24,18 @@ class AuditLog(models.Model):
     system_actor = models.CharField(max_length=40, blank=True)  # e.g. "seed_demo" (D-14)
     entity_type = models.CharField(max_length=40)
     # A primary key, an ISO date, an email (≤ 254) or a team name (≤ 100): wide enough for all of
-    # them, because PostgreSQL refuses a longer value where SQLite kept it (D-188).
+    # them, because PostgreSQL refuses a longer value (D-188).
     entity_id = models.CharField(max_length=254)
     action = models.CharField(max_length=20, choices=Action.choices)
     before = models.JSONField(null=True, blank=True)
     after = models.JSONField(null=True, blank=True)
+    # PROTECT: a row is never changed after it is written, not even to empty this link (D-208).
     change_request = models.ForeignKey(
-        "timesheets.ChangeRequest", null=True, blank=True, on_delete=models.SET_NULL
+        "timesheets.ChangeRequest", null=True, blank=True, on_delete=models.PROTECT
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+    # Set when the row is written: by the clock, or by `at` for history (log.build). Never
+    # changed afterwards — the app's database login may only add audit rows (D-208).
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     class Meta:
         constraints = [

@@ -61,3 +61,7 @@ SQLite they use throwaway database files, not Django's in-memory databases (T-34
 - **Checked by:** [T-342](../testing.md#t-342), [T-343](../testing.md#t-343), [T-344](../testing.md#t-344), [T-345](../testing.md#t-345), [T-346](../testing.md#t-346), [T-347](../testing.md#t-347), [T-348](../testing.md#t-348), [T-349](../testing.md#t-349), [T-350](../testing.md#t-350), [T-351](../testing.md#t-351)
 - **Cited in code:** [`config/settings/databases.py`](../../config/settings/databases.py), [`apps/payroll/services/locks.py`](../../apps/payroll/services/locks.py), [`apps/timesheets/services/approvals.py`](../../apps/timesheets/services/approvals.py), [`apps/directory/checks.py`](../../apps/directory/checks.py), [`apps/directory/middleware.py`](../../apps/directory/middleware.py), [`apps/audit/models.py`](../../apps/audit/models.py), [`apps/timesheets/models.py`](../../apps/timesheets/models.py), [`apps/directory/management/commands/backup_db.py`](../../apps/directory/management/commands/backup_db.py)
 - **Related decisions:** [D-15](D-015-append-only-means-snapshot-and-hours-fields.md), [D-72](D-072-backup-db-copies-both-databases-with-sqlite.md), [D-173](D-173-refactor-r1-the-code-layout.md)
+
+## Changed by Change 17
+
+[D-206](D-206-change-17-postgresql-only.md): PostgreSQL only — no SQLite any more.

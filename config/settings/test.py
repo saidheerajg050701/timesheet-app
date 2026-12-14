@@ -1,12 +1,17 @@
 """Settings pytest uses (pyproject.toml, D-173). The same as base.py, except that email
 notifications are always off and always local, whatever .env says: a test that needs mail turns
-it on with the mail_on fixture and reads Django's in-memory mailbox (D-175). The test databases
-are separate in-memory/test SQLite files created by pytest-django, and the tests set the few
-other values they depend on themselves (tests/conftest.py)."""
+it on with the mail_on fixture and reads Django's in-memory mailbox (D-175). pytest-django
+creates its own test_ databases on the same PostgreSQL server, as the OWNER logins (D-208); each
+unit and integration test then works with the APP login's rights (tests/conftest.py). The tests
+set the few other values they depend on themselves."""
 
 from datetime import time
 
 from .base import *  # noqa: F403
+from .base import env
+from .databases import two_databases
+
+DATABASES = two_databases(env, login="owner")[0]
 
 NOTIFICATIONS_ENABLED = False
 EMAIL_ALLOW_EXTERNAL = False

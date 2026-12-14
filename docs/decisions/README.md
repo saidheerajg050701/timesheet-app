@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-206, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-210, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-205).
+and the guide write it (D-01 … D-209).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -216,3 +216,7 @@ and the guide write it (D-01 … D-205).
 | [D-203](D-203-change-16-real-data-import.md) | Change 16 – loading real data from files | Data | Change 16 – ready for real data | Accepted |
 | [D-204](D-204-change-16-no-demo-company-next-to-real-data.md) | Change 16 – no demo company next to real data | Data | Change 16 – ready for real data | Accepted |
 | [D-205](D-205-change-16-a-login-for-each-database.md) | Change 16 – a login for each database | Architecture | Change 16 – ready for real data | Accepted |
+| [D-206](D-206-change-17-postgresql-only.md) | Change 17 – PostgreSQL only | Architecture | Change 17 – PostgreSQL only, secured | Accepted |
+| [D-207](D-207-change-17-pay-in-the-payroll-database.md) | Change 17 – pay lives in the payroll database | Architecture | Change 17 – PostgreSQL only, secured | Accepted |
+| [D-208](D-208-change-17-owner-and-app-logins.md) | Change 17 – an owner and an app login for each database | Security | Change 17 – PostgreSQL only, secured | Accepted |
+| [D-209](D-209-change-17-backup-and-restore-of-both-databases.md) | Change 17 – backup and restore of both databases together | Operations | Change 17 – PostgreSQL only, secured | Accepted |

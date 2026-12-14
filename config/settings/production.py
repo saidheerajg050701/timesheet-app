@@ -1,8 +1,9 @@
 """A skeleton for a future server (D-173). NOT used yet: nothing points at it. To use it later
 set DJANGO_SETTINGS_MODULE=config.settings.production plus, in the environment:
-DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, DATABASE_URL and PAYROLL_DATABASE_URL
-(e.g. postgres://user:password@host:5432/timesheet). The two PostgreSQL databases themselves
-come from base.py, which reads those two addresses (D-188); here they are required."""
+DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, DATABASE_URL and PAYROLL_DATABASE_URL (the app
+logins, e.g. postgres://user:password@host:5432/timesheet) and, only where migrations run,
+DATABASE_OWNER_URL and PAYROLL_DATABASE_OWNER_URL (the owners). base.py reads them (D-206,
+D-208); here they are required and the four logins must be four different users."""
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -10,16 +11,17 @@ from .base import *  # noqa: F403
 
 DEBUG = False
 
-# Two PostgreSQL databases (base.py builds them from the two addresses): never the SQLite
-# files on a server.
-if "sqlite" in DATABASES["default"]["ENGINE"]:  # noqa: F405
+# Never docker.env.example's local databases on a server (D-206).
+if DATABASES_FROM_EXAMPLE:  # noqa: F405
     raise ImproperlyConfigured("Set DATABASE_URL and PAYROLL_DATABASE_URL for production.")
 
-# The payroll database has a login of its own, which the main login can't replace (D-205).
-if DATABASES["default"]["USER"] == DATABASES["payroll"]["USER"]:  # noqa: F405
+# Each database has an owner and an app login, and neither database's logins open the other
+# (D-205, D-208). Migrations run with TIMESHEET_DB_LOGIN=owner and the two owner addresses.
+_users = [*DATABASE_APP_USERS.values(), *DATABASE_OWNERS.values()]  # noqa: F405
+if len(set(_users)) != len(_users):
     raise ImproperlyConfigured(
-        "DATABASE_URL and PAYROLL_DATABASE_URL use the same database user. Give the payroll "
-        "database its own user and password (docs/handover.md)."
+        "Give each database an owner and an app login of its own: four different database "
+        'users (docs/runbooks/backup-restore.md, "On a company server").'
     )
 
 DEMO_ALLOWED = False  # the demo company is never built next to real data (D-204)

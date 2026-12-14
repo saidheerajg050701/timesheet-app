@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-205, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-209, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -10,9 +10,9 @@
 - Build only the change I ask for. Stop when that change is done.
 
 ## Stack (do not substitute without asking)
-Python 3.13 via uv; Django 5.2 LTS; two SQLite databases (default = db.sqlite3, payroll = payroll.sqlite3)
-with a database router for the payroll app — or two PostgreSQL databases (psycopg 3) when DATABASE_URL and
-PAYROLL_DATABASE_URL are both set (D-188); django-environ; argon2-cffi (Argon2 password hashing);
+Python 3.13 via uv; Django 5.2 LTS; two PostgreSQL databases only (psycopg 3; default = timesheet,
+payroll = timesheet_payroll, which also holds pay) with a database router, each with an owner and an
+app login (D-206–D-208); with no address set, the Docker db on 127.0.0.1:5433; django-environ; argon2-cffi (Argon2 password hashing);
 django-axes; Faker; Django templates + Bootstrap 5 + HTMX + Chart.js, the Inter font and Lucide
 icons (all vendored in static/vendor with their licences; no JS build step, no CDN); pytest, pytest-django, factory_boy, time-machine,
 pytest-cov, Playwright for Python; Ruff. Email uses Django's own mail framework (no extra
@@ -25,7 +25,7 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   apps/analytics/services/metrics.py); never a single services.py. Business rules live there as plain,
   tested functions. Views stay thin.
 - Every view enforces permissions server-side via apps/directory/services/permissions.py.
-- Payroll models live only in the payroll database; no foreign keys across databases; payroll
+- Payroll models and pay (compensation) live only in the payroll database; no foreign keys across databases; payroll
   records are append-only as defined in D-15 (supersede, never edit). publish_period must be idempotent.
 - Pay period registers (D-132–D-138): OPEN/READY are worked out live; only "Finalize & export"
   (apps/payroll/services/register/ → finalize) creates a batch and saves the frozen register and
@@ -57,7 +57,10 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
 - Pay (D-166, D-167): only through apps/compensation/services/pay.py (rate in force by date, suggested
   salary ÷ 2,080, labour_cost) and pay_import.py; PayRecord is append-only history (a change or
   correction is a new record); Decimal cents, never float; only admins see salaries or pay
-  history (can_manage_pay); never log an amount. Costs (D-169–D-171): only from
+  history (can_manage_pay); never log an amount. PayRecord is in the payroll database (D-207): people
+  by number (employee_id, created_by_id), a pay write and its audit row only inside
+  locks.both_databases(), audit rows of pay hold pay record numbers, never an amount (the Audit log
+  page reads them through pay.audit_amounts). Costs (D-169–D-171): only from
   apps/reports/services/project_costs.py, APPROVED hours only, rounded per entry; managers see
   their tree, payroll and admins everyone (can_see_costs / can_see_everyones_costs).
 - Email (D-175): only through apps/notifications. A service calls its hook
@@ -148,9 +151,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-420 and get a row in the
+  tests in the same change. New catalogued tests continue at T-430 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-206 …) as a new file
+- Decisions: a new decision takes the next number (D-210 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -168,16 +171,18 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   version only alone and only without a migration or behaviour difference; an update that
   brings a migration stops until the owner decides; vendored front-end files only for a
   security or relevant bug fix (T-340 keeps static/vendor/README.md true).
-- Both databases (D-188): everything must behave the same on SQLite and PostgreSQL, and every
-  test must pass on both (`bash scripts/test_all.sh` with and without DATABASE_URL +
-  PAYROLL_DATABASE_URL; config/settings/databases.py chooses). No raw SQL and no
-  database-specific function — the one exception is apps/payroll/services/locks.py
-  (`one_writer()`, first in every `transaction.atomic(using="payroll")`). Everything that changes
+- PostgreSQL only (D-188, D-206): config/settings/databases.py reads DATABASE_URL /
+  PAYROLL_DATABASE_URL (app logins) and DATABASE_OWNER_URL / PAYROLL_DATABASE_OWNER_URL (owners,
+  with TIMESHEET_DB_LOGIN=owner); none set = the Docker db on 127.0.0.1:TIMESHEET_DB_PORT (5433),
+  which tasks.py `database` starts (run, test, test-fast, e2e, migrate, demo, backup, restore call it).
+  Never add SQLite back. No raw SQL and no database-specific function — the two exceptions are
+  apps/payroll/services/locks.py (`one_writer()`, first in every `transaction.atomic(using="payroll")`)
+  and apps/directory/services/db_logins.py (the app logins' rights). Everything that changes
   one person's weeks or period approval calls `approvals.lock_person(employee)` first inside
   its transaction. Order by start time with `TimeEntry.BY_START_TIME` (empty first), and end a
   name ordering with a unique key ("pk"). PostgreSQL databases are created in "C" sort order
-  (check directory.W002). A value must fit its column (PostgreSQL refuses, SQLite doesn't):
-  check lengths before saving. backup_db is SQLite only. A browser test that reads the
+  (check directory.W002). A value must fit its column (PostgreSQL refuses): check lengths before
+  saving. A browser test that reads the
   database after a click calls helpers.forget_toasts(page) before the click (T-342).
 - Docker and any OS (D-189, D-190): `compose.yaml` (web = Django's own server, db = PostgreSQL in
   "C" order with the volume, mailpit on web's network so mail stays on localhost — never add a
@@ -241,10 +246,19 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   (T-415). Imports never email and never make accounts. Only made-up files in the repository.
 - Demo guard (D-204): seed_demo starts with demo/guard.check_demo_allowed; a new app with tables
   is added to OUR_APPS there; never read DEMO_ALLOWED from the environment.
-- Database logins (D-205): each PostgreSQL database has its own user
-  (docker/postgres/10-create-databases.sql, also used by ci.yml). Salaries are in the MAIN
-  database: never write that the payroll login protects them.
-- Never commit .env, db.sqlite3 or payroll.sqlite3. Keep .env.example up to date; if you change
+- Database logins (D-205, D-208): each database has an OWNER (migrations, backups) and an APP login
+  (the app; rows only), made by docker/postgres/10-create-databases.sql (also used by ci.yml). The
+  app login's rights are set only by db_logins.py after every migrate: rows everywhere, but only
+  read + add in audit_auditlog, audit_payview and compensation_payrecord (a new append-only table
+  goes into db_logins.APPEND_ONLY). Audit rows are only ever added: set created_at with
+  log.build(at=…), never update one. `migrate` refuses the app login (use make migrate); never
+  run the app with an owner. The unit and integration tests run as the app login (conftest
+  app_login); a test's own setup that needs the owner uses tests.factories.owner_rights. Salaries
+  are in the PAYROLL database (D-207).
+- Backups (D-209): only apps/directory/services/backups.py (make backup / make restore, both
+  databases together into backups/postgres/<date-time>/, checksums; restore refuses one without
+  the other, takes a safety backup, one transaction per database). Backups hold pay.
+- Never commit .env, docker.env, the old *.sqlite3 files or backups/. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).
 - Always run Python through uv (`uv run ...`); add packages with `uv add`, never pip.
@@ -253,12 +267,13 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
 - make help                                                # lists the everyday commands below
 - uv run python tasks.py                                   # the same tasks without make or bash (any OS)
 - docker compose up -d --build / docker compose run --rm tests   # the app / the tests in Docker, on PostgreSQL
-- uv run python manage.py runserver                       # http://127.0.0.1:8000 (make run)
-- uv run python manage.py migrate && uv run python manage.py migrate --database=payroll
-- uv run python manage.py seed_demo
+- make run                                                  # starts PostgreSQL in Docker, migrates, http://127.0.0.1:8000
+- make migrate                                              # both databases, as their owners
+- make demo                                                 # seed_demo
+- make database                                             # just start the Docker PostgreSQL (127.0.0.1:5433)
 - uv run pytest -m "not e2e"                              # fast tests
 - bash scripts/test_all.sh                                # everything (lint, checks, coverage, e2e)
-- uv run python manage.py backup_db
+- make backup / make restore BACKUP=backups/postgres/<date-time>   # both databases together (pay inside)
 - uv run python manage.py build_registers                 # registers for periods exported before Change 8
 - uv run python manage.py sync_payroll                    # repair payroll (records, adjustments, registers)
 - make hooks-run                                           # the pre-commit checks on every file + history secrets scan
@@ -269,4 +284,5 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
 1. `bash scripts/test_all.sh` passes (once it exists; before that: ruff + pytest).
 2. The server starts without errors.
 3. Summarize what changed, list the new test IDs, and give me exact browser steps to verify.
-4. Never delete or flush db.sqlite3 or payroll.sqlite3, or squash/delete migrations, without asking me.
+4. Never delete, flush or restore the databases (nor the old db.sqlite3 / payroll.sqlite3 files and
+   backups/), or squash/delete migrations, without asking me.

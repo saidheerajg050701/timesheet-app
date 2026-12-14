@@ -3,6 +3,7 @@ from django.contrib.admin import RelatedOnlyFieldListFilter
 
 from apps.audit.models import AuditLog, PayView
 from apps.audit.services.pay_views import What, record_view, shows_pay
+from apps.compensation.services.pay import audit_amounts
 from apps.directory.admin_base import ViewOnlyAdmin
 from apps.directory.models import Employee
 
@@ -37,6 +38,14 @@ class AuditLogAdmin(ViewOnlyAdmin):
     list_select_related = ("actor", "change_request")
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
+
+    def get_object(self, request, object_id, from_field=None):
+        """A pay change's row is shown with the amounts of its records, which are in the payroll
+        database (D-207); the row itself holds none."""
+        row = super().get_object(request, object_id, from_field)
+        if row is not None and shows_pay(row):
+            row.before, row.after = audit_amounts(row.before), audit_amounts(row.after)
+        return row
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         """The row of a pay change shows its amounts: opening it is recorded (D-202)."""

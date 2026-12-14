@@ -16,7 +16,6 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db import transaction
 from faker import Faker
 
 from apps.audit.models import AuditLog
@@ -31,6 +30,7 @@ from apps.directory.services.demo.payroll import approve_the_rest, seed_payroll
 from apps.directory.services.demo.people import PeopleMixin
 from apps.directory.services.demo.projects import ProjectsMixin
 from apps.directory.services.demo.writing import WritingMixin
+from apps.payroll.services.locks import both_databases
 from apps.timesheets.services.calendar import pay_period_for, week_start_for
 
 logger = logging.getLogger(__name__)
@@ -40,10 +40,10 @@ def seed_demo(*, now, password, large=False):
     """Build the demo company. Refuses (DemoRefused) where it may not be built: either database
     has data already, or these are production settings (guard.py, D-204)."""
     check_demo_allowed()
-    with transaction.atomic():
+    with both_databases():  # the people and their pay (payroll database, D-207), or neither
         summary = _Seeder(now, password, large).run()
-    # The payroll database is a separate file: it is filled only after the main seed has
-    # committed (D-65, D-73). If this part fails, sync_payroll completes it later.
+    # The payroll records and registers are filled only after the main seed has committed
+    # (D-65, D-73). If this part fails, sync_payroll completes it later.
     try:
         summary["payroll"] = seed_payroll(now)
     except Exception:

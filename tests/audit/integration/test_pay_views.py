@@ -18,6 +18,7 @@ from apps.audit.services import pay_views
 from apps.compensation.services.pay import add_pay
 from apps.payroll.models import PayrollWeek
 from apps.payroll.services.register import finalize
+from tests.factories import owner_rights
 from tests.payroll.integration import test_payroll_register as register_tests
 
 pytestmark = pytest.mark.django_db(databases=["default", "payroll"])
@@ -100,7 +101,8 @@ def test_every_view_of_pay_leaves_one_row(paid, login_as):
         if dated or what.startswith("BUDGET"):
             assert (row.period_start, row.period_end) == (PERIOD, END), what
         assert not AMOUNTS.search(str(PayView.objects.values()).encode())
-        PayView.objects.all()._raw_delete("default")  # the next address starts at none
+        with owner_rights():  # the app login may never delete one (D-208)
+            PayView.objects.all()._raw_delete("default")  # the next address starts at none
     upload = SimpleUploadedFile(
         "pay.csv",
         b"employee_code,pay_type,annual_salary,hourly_rate,effective_from\n"

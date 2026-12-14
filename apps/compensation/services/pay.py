@@ -5,15 +5,18 @@ correction with the same date — is a new record, never an edit, so the cost of
 stays what it was. Money is always Decimal (exact cents), never float. Only admins see or
 change pay in Admin; project costs use the hourly rate only
 (apps/reports/services/project_costs.py).
+
+Pay records live in the payroll database (Change 17, D-207); their audit rows, in the main
+database, say who changed whose pay and point at the records — they hold no amount.
 """
 
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from django.db import transaction
-
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.compensation.models import PayRecord
+from apps.directory.models import Employee
+from apps.payroll.services.locks import both_databases
 
 CENT = Decimal("0.01")
 YEAR_HOURS = Decimal("2080")  # 40 h × 52 weeks
@@ -69,16 +72,23 @@ def record_on(records, day):
     return found
 
 
+def records_of(employee):
+    """The pay records of one person, oldest first."""
+    return PayRecord.objects.filter(employee_id=employee.pk).order_by("effective_from", "pk")
+
+
 def current_pay(employee, today):
-    return record_on(list(employee.pay_records.order_by("effective_from", "pk")), today)
+    return record_on(list(records_of(employee)), today)
 
 
 def history(employee):
     """[(record, replaced)] newest first; `replaced` marks a record a same-date correction
     replaced."""
-    records = list(
-        employee.pay_records.select_related("created_by").order_by("effective_from", "pk")
-    )
+    records = list(records_of(employee))
+    entered_by = Employee.objects.in_bulk({pay.created_by_id for pay in records} - {None})
+    for pay in records:
+        pay.employee = employee
+        pay.created_by = entered_by.get(pay.created_by_id)
     rows = []
     for i, pay in enumerate(records):
         later = records[i + 1] if i + 1 < len(records) else None
@@ -87,7 +97,8 @@ def history(employee):
 
 
 def snapshot(pay):
-    """The audit view of a record — text, so the audit row stores exact cents."""
+    """What a pay record says — text, so it shows exact cents. Shown on the audit row of a pay
+    change (audit_amounts), never stored there (D-207)."""
     if pay is None:
         return None
     return {
@@ -151,26 +162,41 @@ def add_pay(actor, employee, pay_type, annual_salary, hourly_rate, effective_fro
         raise ValueError(" ".join(m for messages in errors.values() for m in messages))
     pay = build_pay(employee, pay_type, annual_salary, hourly_rate, effective_from)
     pay.created_by = actor
-    with transaction.atomic():
+    with both_databases():  # the pay record and its audit row, or neither (D-207)
         before = current_pay(employee, today)
         pay.save()
         save_audit(actor, employee, before, pay)
     return pay
 
 
+def audit_values(pay, correction=False):
+    """What the audit row of a pay change stores about a record: its number (and, for the new
+    one, whether it corrects a record of the same date) — never an amount (D-207)."""
+    if pay is None:
+        return None
+    return {"pay_record": pay.pk, **({"correction": correction} if correction is not None else {})}
+
+
 def save_audit(actor, employee, before, pay, system_actor=""):
-    after = {
-        **snapshot(pay),
-        "correction": employee.pay_records.filter(effective_from=pay.effective_from)
-        .exclude(pk=pay.pk)
-        .exists(),
-    }
+    correction = (
+        records_of(employee).filter(effective_from=pay.effective_from).exclude(pk=pay.pk).exists()
+    )
     return record(
         AuditLog.Action.CREATE,
         "Pay",
         employee.employee_code,
         actor=actor,
         system_actor=system_actor,
-        before=snapshot(before),
-        after=after,
+        before=audit_values(before, correction=None),
+        after=audit_values(pay, correction),
     )
+
+
+def audit_amounts(values):
+    """The audit row's part (before or after) as it is shown: with the record's amounts, read
+    from the payroll database. Rows from before Change 17 hold the amounts themselves."""
+    if not values or "pay_record" not in values:
+        return values
+    pay = PayRecord.objects.filter(pk=values["pay_record"]).first()
+    shown = {key: value for key, value in values.items() if key != "pay_record"}
+    return {**(snapshot(pay) or {"pay_record": "missing"}), **shown}

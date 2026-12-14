@@ -1,27 +1,21 @@
-# Setup: install and run the app
+# Setup: work on the app on your own computer
 
-From nothing to the app running in your browser (about 10 minutes), how to update an existing
-copy, and what you additionally need to change the app. Problems:
+To change the app you run it on your own computer with uv, and PostgreSQL runs in Docker: the
+tasks start it by themselves ([D-206](../decisions/D-206-change-17-postgresql-only.md)). About 10 minutes. Only want to use the app? The
+README's [quick start](../../README.md#quick-start) runs everything in Docker. Problems:
 [troubleshooting](troubleshooting.md).
-
-> **On Windows, or with a team?** Use Docker instead: [README, quick start A](../../README.md#a-docker-on-any-system-about-10-minutes)
-> and the [Docker runbook](docker.md) — Git and Docker are all you need, and the app runs on
-> PostgreSQL. This page is the way without Docker, on macOS or Linux, with the two SQLite files.
 
 ## What you need
 
-| Item | Minimum | Notes |
-|---|---|---|
-| Computer | a Mac with macOS 13 or newer (Linux works too) | 8 GB RAM and 5 GB free disk or more |
-| Git | any recent version | `git --version`; on a Mac `xcode-select --install` if missing |
-| uv | any recent version | `brew install uv` (Mac with Homebrew); Linux: `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
-| Internet | for the install | the app itself runs offline |
-
-uv downloads Python 3.13 by itself (the version is in `.python-version`).
+Everything in the README's [Before you start](../../README.md#before-you-start) (Git, Docker, a free
+port 8000), and **uv** (macOS: `brew install uv`; Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`;
+Windows: see [uv's install page](https://docs.astral.sh/uv/getting-started/installation/)). uv
+downloads Python 3.13 by itself. Port **5433** must be free, too: the Docker database is published
+there for this computer (`TIMESHEET_DB_PORT=5434` in `.env` and in your shell picks another).
 
 ## First run
 
-Type each command in **Terminal** and check the ✅ result before going on.
+Type each command in a terminal and check the ✅ result before going on.
 
 1. **Download the app**
    ```bash
@@ -30,17 +24,15 @@ Type each command in **Terminal** and check the ✅ result before going on.
    ```
    ✅ `ls` shows `manage.py`.
 
-   > **Keep it out of iCloud.** If your Mac syncs *Desktop & Documents Folders* to iCloud
-   > (System Settings → your name → iCloud → iCloud Drive), turn that off, or clone to
-   > `~/Projects/timesheet-app` instead. iCloud can lock or damage the database files.
+   > **Keep it out of iCloud.** If your Mac syncs *Desktop & Documents Folders* to iCloud, turn
+   > that off, or clone to `~/Projects/timesheet-app` instead.
 
-2. **Check your computer**
+2. **Check your computer** (macOS and Linux)
    ```bash
    bash scripts/doctor.sh
    ```
-   ✅ It prints `✅ Ready to RUN the app.` (the last line is about *Ready to BUILD*). It gives two answers ([D-147](../decisions/D-147-doctor-sh-gives-two-answers.md)): *Ready to RUN* needs only
-   Git, uv, Python 3.13 (via uv) and a free port 8000 — anything missing is ❌. *Ready to BUILD
-   with Claude Code* only matters if you want to change the app — missing items are ⚠️.
+   ✅ `✅ Ready to RUN the app.` It checks Git, uv, Python 3.13, Docker and port 8000
+   ([D-147](../decisions/D-147-doctor-sh-gives-two-answers.md)); *Ready to BUILD with Claude Code* matters only for working with Claude Code.
 
 3. **Install the app's software**
    ```bash
@@ -48,45 +40,41 @@ Type each command in **Terminal** and check the ✅ result before going on.
    ```
    ✅ It ends with `Installed … packages`.
 
-4. **Create your private settings file**
+4. **Create the two private settings files**
    ```bash
-   cp .env.example .env
+   cp docker.env.example docker.env      # the Docker database (and the Docker app)
+   cp .env.example .env                  # the app on your computer
    uv run python -c "import secrets; print(secrets.token_urlsafe(50))"
-   open -e .env             # opens it in TextEdit; on Linux use any text editor
    ```
-   In `.env`, **change these two lines** (the example values are refused,
-   [D-145](../decisions/D-145-the-secret-key-can-t-stay-the.md), [D-146](../decisions/D-146-seed-demo-refuses-the-example-demo-password.md)):
-   - `DJANGO_SECRET_KEY=` → the long random text the second command printed.
-   - `DEMO_PASSWORD=` → a password of your own, 12+ characters. All demo logins use it.
+   In **both** files change `DJANGO_SECRET_KEY=` (the long random text just printed) and
+   `DEMO_PASSWORD=` (12+ characters of your own); the example values are refused
+   ([D-145](../decisions/D-145-the-secret-key-can-t-stay-the.md), [D-146](../decisions/D-146-seed-demo-refuses-the-example-demo-password.md)). Leave the database lines of `docker.env` as
+   they are and those of `.env` commented out: the app then uses `docker.env`'s logins on
+   127.0.0.1:5433. Both files are private and never committed.
 
-   Leave the other lines as they are (every setting is explained in
-   [architecture → Settings](../architecture.md#settings-and-configuration)). Then:
+5. **Start the app**
    ```bash
-   uv run python manage.py check
+   make run                              # or: uv run python tasks.py run
    ```
-   ✅ `System check identified no issues (1 silenced).` `.env` is private and never committed.
+   ✅ `Container timesheet-db-1 Healthy`, `Applying … OK` the first time, then
+   `Starting development server at http://127.0.0.1:8000/`. It starts the Docker database,
+   migrates both databases as their owners and runs the app with the app logins
+   ([D-208](../decisions/D-208-change-17-owner-and-app-logins.md)). Stop the app with Control + C; the database keeps running
+   (`docker compose stop db` stops it, the data stays).
 
-5. **Create the two databases**
+6. **Fill in the demo company** (in a second terminal)
    ```bash
-   uv run python manage.py migrate
-   uv run python manage.py migrate --database=payroll
+   make demo                             # or: uv run python tasks.py demo
    ```
-   ✅ `Applying … OK` lines and no errors; `db.sqlite3` and `payroll.sqlite3` now exist.
-   (`make migrate` runs both.)
+   ✅ `Demo company created:` followed by counts. Open http://127.0.0.1:8000 and log in as
+   `dev2@yourcompany.com` with your `DEMO_PASSWORD`. What it builds: [demo data](demo-data.md).
 
-6. **Fill in the demo company**
+7. **Run the tests**
    ```bash
-   uv run python manage.py seed_demo
+   make test                             # everything; make test-fast: no browser
    ```
-   ✅ `Demo company created:` followed by counts. What it builds: [demo data](demo-data.md).
-
-7. **Start the app**
-   ```bash
-   uv run python manage.py runserver        # or: make run
-   ```
-   ✅ `Starting development server at http://127.0.0.1:8000/`. Open http://127.0.0.1:8000 and
-   log in as `dev2@yourcompany.com` with your `DEMO_PASSWORD`: you see Sara's **Dashboard**.
-   Stop the app with Control + C.
+   ✅ `All checks passed.` The tests make their own `test_` databases in the same Docker
+   PostgreSQL; your demo data is not touched.
 
 ## First look
 
@@ -103,31 +91,27 @@ explain every page.
 
 ## Updating an existing copy
 
-> An update can bring a database change (a *migration*), as Refactor R4b did (the audit log's
-> entity id became wider). Back up first (`make backup`), then run `make migrate`.
+> An update can bring a database change (a *migration*). Back up first.
 
 ```bash
 cd ~/Documents/timesheet-app
-uv run python manage.py backup_db                    # a backup of both databases first
+make backup                                          # both databases, backups/postgres/<date-time>/
 git pull
 uv sync
-uv run python manage.py migrate
-uv run python manage.py migrate --database=payroll
+make migrate                                         # both databases, as their owners
 ```
 Start the app again and reload the browser page once with ⌘⇧R. What changed in each version:
 [CHANGELOG](../../CHANGELOG.md). Notes for older copies:
 
+- **Change 17** (PostgreSQL only, [D-206](../decisions/D-206-change-17-postgresql-only.md) – [D-209](../decisions/D-209-change-17-backup-and-restore-of-both-databases.md)): the app no longer uses `db.sqlite3`
+  and `payroll.sqlite3` ([what to do with them](backup-restore.md#the-old-sqlite-files)). Copy the
+  database lines of `docker.env.example` into your `docker.env` (four logins), start the Docker
+  database over with `docker compose down --volumes`, then `make run` and `make demo`. A
+  database that still holds pay in the main database refuses migration `directory 0006`: that is
+  the moment to start over (demo data only).
 - `migrate` adds the 9 standard tasks (PLN, DES, DEV, TST, REL, SUP, SEC, DOC, MTG) and allows
-  them on every existing project; project work saved before tasks existed shows "Task not
-  recorded" and needs a task when its week is saved again (Change 10).
-- `migrate` renames older PRJ-xxx project codes to I-xxx (same number) and prints each rename
+  them on every existing project (Change 10), and renames older PRJ-xxx project codes to I-xxx
   (Change 10b).
-- Employee pay and project budgets start empty on an existing database (Change 12): HR enters
-  them in Admin, or [rebuild the demo data](demo-data.md#start-over-with-fresh-demo-data).
-- Refactor R2 adds four bookkeeping migrations that change no table and no row.
-- Change 13 adds the email log table and a new audit action (`notifications/0001`,
-  `audit/0003`; no data changes). Email stays **off** until you add the lines in
-  [email testing](email-testing.md#2-point-the-app-at-mailpit) to `.env`.
 - **Only once**, if you exported payroll with a version from before the pay period registers
   (Change 8): `uv run python manage.py build_registers` (safe to repeat; see
   [payroll run](payroll-run.md#registers-for-older-exports)).
@@ -135,9 +119,10 @@ Start the app again and reload the browser page once with ⌘⇧R. What changed 
 ## Letting others on your network use it
 
 For a small, trusted office network only (plain HTTP, [D-97](../decisions/D-097-manage-py-check-deploy-https-only-warnings.md)): add your computer's IP address to
-`DJANGO_ALLOWED_HOSTS` in `.env`, run `uv run python manage.py runserver 0.0.0.0:8000` and share
-`http://<your-ip>:8000`. For company-wide use, move to a server with PostgreSQL and HTTPS
-(`config/settings/production.py` is a skeleton for that, not used yet).
+`DJANGO_ALLOWED_HOSTS` in `.env`, run `make run` and then, instead, `uv run python manage.py
+runserver 0.0.0.0:8000`, and share `http://<your-ip>:8000`. For company-wide use, move to a server
+with HTTPS ([backup and restore → On a company server](backup-restore.md#on-a-company-server);
+`config/settings/production.py` is a skeleton for that, not used yet).
 
 ## To change the app (developers)
 

@@ -46,9 +46,13 @@ CMD ["python", "tasks.py", "docker-start"]
 FROM base AS test
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 # The development packages (pytest, Ruff, Playwright …) and Chromium with the system libraries
-# it needs (libatomic1 first: Playwright's own installer needs it on this slim image).
+# it needs (libatomic1 first: Playwright's own installer needs it on this slim image), and
+# PostgreSQL 18's own tools from PostgreSQL's apt repository, for the backup and restore
+# rehearsal (D-209): Debian's own are one version older than the server.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends libatomic1 \
+    && apt-get install --yes --no-install-recommends libatomic1 postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install --yes --no-install-recommends postgresql-client-18 \
     && uv sync --locked --no-install-project \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* \

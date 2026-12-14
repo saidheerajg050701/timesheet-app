@@ -18,6 +18,7 @@ from apps.payroll.services.register import READY, period_state, preview, unregis
 from apps.projects.models import Project, Task
 from apps.timesheets.models import ChangeRequest, PeriodApproval, TimeEntry, Timesheet
 from apps.timesheets.services.validation import validate_entries
+from tests.factories import owner_rights
 
 # fixed_now = Wednesday 2026-10-21, in week 2 of the pay period that starts Sun 2026-10-11.
 CURRENT_PERIOD = date(2026, 10, 11)
@@ -359,7 +360,8 @@ def test_the_demo_company_never_joins_other_data(demo_password, settings, org, p
         action="IMPORT", entity_type="Import", entity_id="teams", system_actor="test"
     )
     assert "already has data (audit logs)" in refusal()
-    row.delete()
+    with owner_rights():  # the app login may never delete one (D-208)
+        row.delete()
     PayrollRegister.objects.create(
         period_start=date(2026, 9, 27), period_end=date(2026, 10, 10), export_batch="EXP-0001",
         ready_reason="ALL_APPROVED", required_count=1, approved_count=1,

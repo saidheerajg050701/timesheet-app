@@ -32,7 +32,8 @@ def build(
 ):
     """An unsaved AuditLog row. Exactly one of actor (an Employee) or system_actor is required.
 
-    `at` back-dates created_at; used only when building historical demo data.
+    `at` is the row's created_at when it is not now (demo history, or the moment an action
+    counts from); it is written with the row, never changed afterwards (D-208).
     """
     if (actor is None) == (not system_actor):
         raise ValueError("An audit row needs exactly one of actor or system_actor (D-14).")
@@ -46,20 +47,14 @@ def build(
         after=_jsonable(after),
         change_request=change_request,
     )
-    row.backdate_to = at
+    if at is not None:
+        row.created_at = at
     return row
 
 
 def bulk_record(rows):
-    """Save rows made by build(), then apply any back-dated created_at values."""
-    created = AuditLog.objects.bulk_create(rows, batch_size=BATCH_SIZE)
-    backdate(
-        AuditLog, "created_at", {row.pk: row.backdate_to for row in created if row.backdate_to}
-    )
-    for row in created:
-        if row.backdate_to:
-            row.created_at = row.backdate_to
-    return created
+    """Save rows made by build(). Audit rows are only ever added (D-208)."""
+    return AuditLog.objects.bulk_create(rows, batch_size=BATCH_SIZE)
 
 
 def record(*args, **kwargs):
@@ -68,7 +63,8 @@ def record(*args, **kwargs):
 
 
 def backdate(model, field_name, timestamps):
-    """Overwrite an auto_now_add field for many rows: {pk: datetime}. Demo history only."""
+    """Overwrite an auto_now_add field for many rows: {pk: datetime}. Demo history only, and
+    never for audit rows (D-208)."""
     for chunk in batched(timestamps.items(), BATCH_SIZE, strict=False):
         whens = [When(pk=pk, then=Value(moment)) for pk, moment in chunk]
         model.objects.filter(pk__in=[pk for pk, _ in chunk]).update(

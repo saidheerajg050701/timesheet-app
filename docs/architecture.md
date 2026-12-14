@@ -37,8 +37,8 @@ flowchart LR
         Services["Services<br/>apps/*/services"]
         Templates["Templates + HTMX<br/>apps/*/templates, templates/"]
     end
-    Main[("db.sqlite3<br/>main database")]
-    Pay[("payroll.sqlite3<br/>payroll database")]
+    Main[("timesheet<br/>main database")]
+    Pay[("timesheet_payroll<br/>payroll database")]
     Browser -- "HTTP" --> MW --> Views --> Services
     Views --> Templates --> Browser
     Services --> Main
@@ -53,7 +53,7 @@ Every app lives in `apps/` and is imported as `apps.<app>`; its **label** is the
 
 | App | What it owns | Key places |
 |---|---|---|
-| `directory` | Employees, teams, login accounts (`User`), sign-up, the permission rules, the employee admin and CSV import/export, the demo seed, `backup_db` | `services/permissions.py`, `services/accounts.py`, `services/importer.py`, `services/directory_admin.py`, `services/demo/` |
+| `directory` | Employees, teams, login accounts (`User`), sign-up, the permission rules, the employee admin and CSV import/export, the demo seed, backup and restore of both databases, the app logins' rights | `services/permissions.py`, `services/accounts.py`, `services/importer.py`, `services/directory_admin.py`, `services/demo/` |
 | `timesheets` | Weeks, time entries, the weekly grid, change requests, period approvals | `services/calendar.py`, `services/validation.py`, `services/weeks.py`, `services/changes.py`, `services/approvals.py`, `services/pending.py`, `grid.py`, `views/` |
 | `projects` | Projects (I-codes), tasks, allowed tasks per project, budgets, the project search | `services/projects.py`, `services/tasks.py`, `services/project_admin.py` |
 | `compensation` | Employee pay records, the Pay pages and Pay CSV, who may see pay and costs | `services/pay.py`, `services/pay_import.py`, `services/access.py`, `admin.py` |
@@ -100,42 +100,48 @@ over or moved on its own (FR-11, [D-65](decisions/D-065-two-databases-fixed-orde
 
 ```mermaid
 flowchart LR
-    subgraph default["db.sqlite3 (alias: default)"]
-        d1[directory · timesheets · projects<br/>compensation · audit · notifications<br/>axes · auth · sessions]
+    subgraph default["timesheet (alias: default)"]
+        d1[directory · timesheets · projects<br/>audit · notifications<br/>axes · auth · sessions]
     end
-    subgraph payroll["payroll.sqlite3 (alias: payroll)"]
-        p1[PayrollWeek · PayrollAdjustment<br/>PayrollRegister · PayrollRegisterLine]
+    subgraph payroll["timesheet_payroll (alias: payroll)"]
+        p1[PayrollWeek · PayrollAdjustment<br/>PayrollRegister · PayrollRegisterLine<br/>PayRecord pay history]
     end
     R{{"apps/payroll/routers.py<br/>PayrollRouter"}}
-    R -- "label 'payroll'" --> payroll
+    R -- "labels 'payroll', 'compensation'" --> payroll
     R -- "every other app" --> default
 ```
 
 - `config/settings/base.py` defines both databases and `DATABASE_ROUTERS = ["apps.payroll.routers.PayrollRouter"]`.
-- The router sends every read, write and migration of the `payroll` app to the payroll database,
-  keeps every other app out of it, and refuses relations between the two.
-- Payroll records hold **plain copies** (employee code, name, team, hours …), never foreign keys:
-  Django cannot link across databases.
-- Migrate both: `make migrate` (= `migrate` + `migrate --database=payroll`).
+- The router sends every read, write and migration of the `payroll` and `compensation` (pay)
+  apps to the payroll database, keeps every other app out of it, and refuses relations between
+  the two ([D-207](decisions/D-207-change-17-pay-in-the-payroll-database.md)).
+- Payroll records hold **plain copies** (employee code, name, team, hours …) and pay records the
+  employee's number, never foreign keys: Django cannot link across databases. A pay change and
+  its audit row are written in one step across both (`locks.both_databases`).
+- Migrate both: `make migrate` (= `migrate` + `migrate --database=payroll`, as the owners).
 
-**SQLite or PostgreSQL** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)). The two
-databases are the two SQLite files by default. When `DATABASE_URL` and `PAYROLL_DATABASE_URL`
-are both in the environment they are two PostgreSQL databases instead — same router, same
-rules, same tests (`config/settings/databases.py`; only one of the two is refused). What keeps
-the two kinds behaving the same:
-- **Sort order:** PostgreSQL databases are created in "C" order, as SQLite sorts:
+**PostgreSQL only** ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md), [D-206](decisions/D-206-change-17-postgresql-only.md)). `config/settings/databases.py` reads four
+addresses: `DATABASE_URL` and `PAYROLL_DATABASE_URL` (the **app logins**, which the app runs
+with) and `DATABASE_OWNER_URL` and `PAYROLL_DATABASE_OWNER_URL` (the **owners**, used with
+`TIMESHEET_DB_LOGIN=owner` by migrations, backups and the tests). With none set, the Docker
+database on 127.0.0.1:5433 with `docker.env.example`'s logins; `tasks.py database` starts it.
+- **Least privilege** ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)): after every migrate `apps/directory/services/db_logins.py`
+  gives each app login rows only — and in `audit_auditlog`, `audit_payview` and
+  `compensation_payrecord` only reading and adding; `migrate` refuses the app login. The unit
+  and integration tests run with the app login's rights (`SET LOCAL ROLE`, tests/conftest.py).
+- **Sort order:** both databases are created in "C" order, as Python sorts:
   `CREATE DATABASE timesheet TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C';` (and the same for
   `timesheet_payroll`). `migrate` warns (`directory.W002`) when a database sorts differently.
-- **One writer at a time for payroll:** `apps/payroll/services/locks.py` → `one_writer()` is the
-  first line of every payroll transaction (SQLite does this by itself).
+- **One writer at a time for payroll and pay:** `apps/payroll/services/locks.py` →
+  `one_writer()` is the first line of every payroll transaction.
 - **One change at a time per person:** `approvals.lock_person(employee)` is taken first by
   save, submit, edits, unlock, approve and reject, so they can't deadlock.
 - **Stated order:** rows without a start time first (`TimeEntry.BY_START_TIME`); name orderings
   end with a unique key.
 - **Stricter input:** a NUL character in a request is refused (400); the CSV import checks
   lengths; the audit log's entity id is 254 wide.
-- **Not on PostgreSQL:** `backup_db` (SQLite files only — use `pg_dump` for both databases,
-  taken together). Moving existing SQLite data to PostgreSQL is not provided.
+- **Backup and restore** of both databases together: `make backup` / `make restore`
+  (`apps/directory/services/backups.py`, [D-209](decisions/D-209-change-17-backup-and-restore-of-both-databases.md)).
 
 ## How a request is handled
 
@@ -336,7 +342,7 @@ shape as payroll:
 ```mermaid
 sequenceDiagram
     participant S as timesheets service<br/>(e.g. approve_period)
-    participant DB as db.sqlite3
+    participant DB as main database
     participant E as notifications<br/>events · send · messages
     participant M as mail backend<br/>(Terminal or Mailpit)
     S->>DB: save the action + its audit row (one transaction)
@@ -366,7 +372,7 @@ sequenceDiagram
 
 ## Data model
 
-Main database (`db.sqlite3`):
+Main database (`timesheet`):
 
 | App | Model | Notes |
 |---|---|---|
@@ -378,13 +384,16 @@ Main database (`db.sqlite3`):
 | timesheets | `TimeEntry` | date, category, project + task (Project work only), start/end times (work and Break), minutes, reason |
 | timesheets | `PeriodApproval` | one per employee per pay period: PENDING / APPROVED / REJECTED, approver, comment |
 | timesheets | `ChangeRequest` | a request to change a week: OPEN / REJECTED / UNLOCKED / EDITED |
-| compensation | `PayRecord` | pay history, append-only: SALARIED or HOURLY, salary, hourly rate, effective from; table `directory_payrecord` ([D-166](decisions/D-166-employee-pay-is-history.md)) |
 | audit | `AuditLog` | action, entity, actor or system actor, before/after, linked change request |
 | audit | `PayView` | who viewed pay, costs or payroll hours: viewer, time, what, whose; append-only, never an amount ([D-202](decisions/D-202-change-16-who-viewed-pay.md)) |
 | notifications | `EmailLog` | one row per email per recipient: kind, unique key, recipient, subject, related week / pay period / change request, status QUEUED / SENT / SKIPPED / FAILED, error, created and sent times ([D-175](decisions/D-175-change-13-email-notifications-local-only.md)) |
 
-Payroll database (`payroll.sqlite3`): `PayrollWeek` (one live record per employee and week;
-versions), `PayrollAdjustment`, `PayrollRegister` and `PayrollRegisterLine` — all append-only.
+Payroll database (`timesheet_payroll`): `PayrollWeek` (one live record per employee and week;
+versions), `PayrollAdjustment`, `PayrollRegister` and `PayrollRegisterLine` — all append-only —
+and `PayRecord` (app compensation, table `compensation_payrecord`): pay history, append-only,
+SALARIED or HOURLY, salary, hourly rate, effective from, the employee by number
+([D-166](decisions/D-166-employee-pay-is-history.md), [D-207](decisions/D-207-change-17-pay-in-the-payroll-database.md)). The audit rows of pay changes, in the main database, hold the pay record
+numbers, never an amount.
 
 Durations are whole **minutes** (shown as hours with 2 decimals); work dates are `DateField`;
 moments are stored in UTC and shown in company time; money is `Decimal`, never float.
@@ -425,7 +434,8 @@ Settings are a package ([D-173](decisions/D-173-refactor-r1-the-code-layout.md))
 | `DJANGO_SECRET_KEY` | long random secret; the example value is refused ([D-145](decisions/D-145-the-secret-key-can-t-stay-the.md)) | — (required) |
 | `DJANGO_DEBUG` | `True` only while developing ([D-96](decisions/D-096-debug-off-for-daily-use.md)) | `False` |
 | `DJANGO_ALLOWED_HOSTS` | host names the app answers to | `127.0.0.1,localhost` |
-| `DATABASE_URL`, `PAYROLL_DATABASE_URL` | two PostgreSQL databases instead of the two SQLite files; both or neither ([D-188](decisions/D-188-refactor-r4b-postgresql-support.md)) | not set (SQLite) |
+| `DATABASE_URL`, `PAYROLL_DATABASE_URL` | the two PostgreSQL databases, opened with the app logins; both or none ([D-206](decisions/D-206-change-17-postgresql-only.md)) | not set: the Docker database on 127.0.0.1:`TIMESHEET_DB_PORT` (5433) |
+| `DATABASE_OWNER_URL`, `PAYROLL_DATABASE_OWNER_URL` | the owners, for migrations and backups (`TIMESHEET_DB_LOGIN=owner`); without them the app logins build the tables (warning W004, [D-208](decisions/D-208-change-17-owner-and-app-logins.md)) | not set |
 | `INVITATION_DAYS`, `PASSWORD_RESET_MINUTES` | how long an invitation and a reset link work | `7`, `60` |
 | `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` | when a login ends: without activity, and at the latest | `30`, `12` |
 | `LOCKOUT_ADDRESS_LIMIT`, `LOCKOUT_ACCOUNT_LIMIT` | wrong passwords in 15 minutes from one network address, and for one account from everywhere, before it locks | `50`, `50` |
@@ -473,7 +483,7 @@ password and the missing scheduler make this a development setup only
 
 ```
 config/
-  settings/       base.py (shared, reads .env) · databases.py (SQLite or PostgreSQL) · local.py
+  settings/       base.py (shared, reads .env) · databases.py (the two PostgreSQL databases) · local.py
                   (the default) · test.py (pytest)
                   · production.py (a skeleton for a future server, not used yet)
   urls.py  wsgi.py  asgi.py
@@ -570,8 +580,8 @@ with literal colours, kept equal to the tokens by a test.
 
 ## Tech stack
 
-Python 3.13 (managed by uv), Django 5.2 LTS, two SQLite databases (or two PostgreSQL databases,
-with psycopg 3), django-environ, Argon2
+Python 3.13 (managed by uv), Django 5.2 LTS, two PostgreSQL databases (psycopg 3; PostgreSQL 18
+in Docker), django-environ, Argon2
 (`argon2-cffi`) password hashing, django-axes (login lockout), Faker (demo data), openpyxl (Excel
 downloads); Django templates + Bootstrap 5 + HTMX + Chart.js + the Inter font and Lucide icons
 (all saved locally with their licences, no build step, no CDN);

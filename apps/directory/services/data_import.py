@@ -6,11 +6,10 @@ No import emails anyone or makes a login account: people get one through an invi
 
 from dataclasses import dataclass
 
-from django.db import transaction
-
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.notifications.services.switch import suppressed
+from apps.payroll.services.locks import both_databases
 
 DEMO_ENTITY = "DemoData"  # the audit row seed_demo writes
 
@@ -32,8 +31,8 @@ def check(run, upload, *, actor):
 
 def confirm(key, run, upload, *, actor):
     """Import the whole file or nothing, checked again, with one audit row for the file next to
-    the rows for what changed."""
-    with suppressed(), transaction.atomic():
+    the rows for what changed. Pay is in the payroll database: both databases or neither (D-207)."""
+    with suppressed(), both_databases():
         result = run(upload.rows, columns=upload.columns, actor=actor)
         counts = {name: value for name, value in vars(result).items() if isinstance(value, int)}
         record(

@@ -63,7 +63,7 @@ if [ "$OS" = "Darwin" ]; then
 else
   pass "Xcode tools, Homebrew and Antigravity checks skipped (not macOS)"
 fi
-command -v sqlite3 >/dev/null && pass "sqlite3 $(sqlite3 --version | awk '{print $1}')" || warn "sqlite3 command-line tool missing (optional)"
+command -v docker >/dev/null && pass "Docker $(docker --version | awk '{print $3}' | tr -d ,) (runs PostgreSQL for make run and make test)" || fail "Docker missing: the app's PostgreSQL runs in Docker (README, Before you start)"
 
 echo
 if [ $RUN_OK -eq 1 ]; then echo "✅ Ready to RUN the app."; else echo "❌ Not ready to run — fix the ❌ items above, then run this again."; fi

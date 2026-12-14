@@ -170,7 +170,8 @@ def test_the_templates_fill_an_empty_app(admin_employee, login_as, extension):
     assert (first.code, first.budget) == ("I-001", Decimal("25000.00"))
     assert {t.code for t in first.tasks.all()} == {"PLN", "DES", "DEV", "TST"} and not last.active
     assert PayRecord.objects.count() == 6
-    assert PayRecord.objects.get(employee__employee_code="EX-120").hourly_rate == Decimal("30.00")
+    ex120 = Employee.objects.get(employee_code="EX-120")
+    assert PayRecord.objects.get(employee_id=ex120.pk).hourly_rate == Decimal("30.00")
 
     before = AuditLog.objects.exclude(action="IMPORT").count()
     for key, data in files.items():

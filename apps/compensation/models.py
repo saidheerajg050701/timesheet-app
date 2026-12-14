@@ -1,5 +1,6 @@
-"""Employee pay (D-166, D-167). Moved from the directory app in Refactor R2 (D-174): the
-table keeps its name (directory_payrecord), so no row moved."""
+"""Employee pay (D-166, D-167). Since Change 17 it lives in the payroll database, behind the
+payroll login (D-207): the person is kept by number, as payroll records do, because there are no
+links between the two databases."""
 
 from decimal import Decimal
 
@@ -32,9 +33,8 @@ class PayRecord(models.Model):
         SALARIED = "SALARIED", "Salaried"
         HOURLY = "HOURLY", "Hourly"
 
-    employee = models.ForeignKey(
-        "directory.Employee", on_delete=models.PROTECT, related_name="pay_records"
-    )
+    # directory.Employee's pk. Not a link: the employee is in the main database (D-207).
+    employee_id = models.PositiveIntegerField(db_index=True)
     pay_type = models.CharField(max_length=10, choices=PayType.choices)
     annual_salary = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     hourly_rate = models.DecimalField(  # USD, exact cents
@@ -42,15 +42,13 @@ class PayRecord(models.Model):
     )
     effective_from = models.DateField()
     created_at = models.DateTimeField(auto_now_add=True)
-    created_by = models.ForeignKey(
-        "directory.Employee", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
-    )
+    created_by_id = models.PositiveIntegerField(null=True, blank=True)  # the same, or empty
     system_actor = models.CharField(max_length=40, blank=True)  # e.g. "seed_demo"
 
     objects = PayRecordQuerySet.as_manager()
 
     class Meta:
-        db_table = "directory_payrecord"  # the table it always had (D-174)
+        db_table = "compensation_payrecord"  # in the payroll database (D-207)
         ordering = ("employee_id", "effective_from", "pk")
         constraints = [
             models.CheckConstraint(condition=models.Q(hourly_rate__gt=0), name="pay_rate_positive"),
@@ -60,6 +58,15 @@ class PayRecord(models.Model):
                 name="pay_salary_only_when_salaried",
             ),
         ]
+
+    # The people, read from the main database: pay.employee, pay.created_by, and
+    # PayRecord(employee=…, created_by=…) as before (D-207).
+    employee = property(
+        lambda self: _person(self, "employee"), lambda self, e: _keep(self, "employee", e)
+    )
+    created_by = property(
+        lambda self: _person(self, "created_by"), lambda self, e: _keep(self, "created_by", e)
+    )
 
     def __str__(self):  # no amounts: pay never shows up in logs or error pages (D-167)
         return f"Pay of {self.employee.employee_code} from {self.effective_from}"
@@ -71,3 +78,19 @@ class PayRecord(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PayHistoryError("Pay records are never deleted.")
+
+
+def _person(pay, name):
+    pk = getattr(pay, f"{name}_id")
+    found = pay.__dict__.get(f"_{name}")
+    if found is None or found.pk != pk:
+        from apps.directory.models import Employee
+
+        found = None if pk is None else Employee.objects.get(pk=pk)
+        pay.__dict__[f"_{name}"] = found
+    return found
+
+
+def _keep(pay, name, employee):
+    setattr(pay, f"{name}_id", None if employee is None else employee.pk)
+    pay.__dict__[f"_{name}"] = employee

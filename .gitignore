@@ -3,6 +3,7 @@
 .claude/settings.local.json
 
 # Databases (never commit real data)
+# SQLite files from before Change 17 (D-206): never committed, though the app no longer uses them
 *.sqlite3
 *.sqlite3-journal
 backups/

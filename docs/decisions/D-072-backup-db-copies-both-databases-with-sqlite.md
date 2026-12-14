@@ -17,3 +17,7 @@ A decision in the **Ops** area, recorded during Version 1 (Phases 1–12). It af
 
 - **Checked by:** [T-113](../testing.md#t-113)
 - **Cited in code:** [`apps/directory/management/commands/backup_db.py`](../../apps/directory/management/commands/backup_db.py)
+
+## Changed by Change 17
+
+[D-209](D-209-change-17-backup-and-restore-of-both-databases.md): backup_db is gone; make backup / make restore handle both PostgreSQL databases.

@@ -276,14 +276,15 @@ def test_seed_pay_and_budgets(demo_password, fixed_now):
     from django.core.management import call_command
 
     call_command("seed_demo", stdout=io.StringIO())
-    without = Employee.objects.filter(pay_records__isnull=True)
+    paid = PayRecord.objects.values_list("employee_id", flat=True)
+    without = Employee.objects.exclude(pk__in=list(paid))
     assert without.count() == 1 and without.get().team.name == "Data"
     salaried = PayRecord.objects.filter(pay_type="SALARIED")
     assert all(
         p.hourly_rate == (p.annual_salary / 2080).quantize(Decimal("0.01")) for p in salaried
     )
     assert PayRecord.objects.filter(pay_type="HOURLY").count() >= 5
-    raised = [e for e in Employee.objects.all() if e.pay_records.count() == 2]
+    raised = [e for e in Employee.objects.all() if list(paid).count(e.pk) == 2]
     assert len(raised) == 1
     admin = Employee.objects.filter(is_admin=True, status="ACTIVE").first()
     statuses = {p.project.code: p.status for p in costs_for(admin, period="12w").by_project}

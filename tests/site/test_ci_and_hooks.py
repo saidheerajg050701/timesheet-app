@@ -94,10 +94,12 @@ def test_ci_needs_no_secrets_and_leaks_nothing():
     artifact; it installs the locked packages, runs the pre-commit checks, the secrets scan of
     the history and scripts/test_all.sh (lint, checks, tests with coverage, browser tests),
     and a separate vulnerability check that also runs weekly; every action is pinned to an
-    exact commit (D-187). Since Refactor R4b the tests job runs twice — on SQLite and on a
-    throwaway PostgreSQL in "C" order — and a third job builds both Docker images, checks the
-    compose file with the example settings and checks the app image for private files and a
-    non-root user; nothing is pushed (D-188, D-189)."""
+    exact commit (D-187). The tests run once, on a throwaway PostgreSQL in "C" order — the only
+    database since Change 17 — made by the Docker script with an owner and an app login for
+    each database, the app logins being what the app runs with, and PostgreSQL 18's own tools
+    for the restore rehearsal; a second job builds both Docker images, checks the compose file
+    with the example settings and checks the app image for private files and a non-root user;
+    nothing is pushed (D-188, D-189, D-206, D-208)."""
     triggers = WORKFLOW[True]  # YAML reads the key "on" as true
     assert {"push", "pull_request", "schedule"} <= set(triggers)
     assert "pull_request_target" not in WORKFLOW_TEXT  # never runs a stranger's code with access
@@ -123,27 +125,33 @@ def test_ci_needs_no_secrets_and_leaks_nothing():
                if s.get("uses", "").startswith("actions/checkout"))  # fmt: skip
     assert WORKFLOW["jobs"]["tests"]["if"] == "github.event_name != 'schedule'"
 
-    # Since Refactor R4b: the tests run on SQLite and on PostgreSQL, and the Docker images build.
+    # PostgreSQL only (Change 17), and the Docker images build.
     tests = WORKFLOW["jobs"]["tests"]
-    assert tests["strategy"]["matrix"] == {"database": ["sqlite", "postgresql"]}
-    assert tests["strategy"]["fail-fast"] is False
+    assert "strategy" not in tests and "sqlite" not in WORKFLOW_TEXT.lower()
     postgres = tests["services"]["postgres"]
     assert re.fullmatch(r"postgres:18-alpine@sha256:[0-9a-f]{64}", postgres["image"])
     assert postgres["env"]["POSTGRES_INITDB_ARGS"] == "--locale=C --encoding=UTF8"  # D-188
     throwaway = postgres["env"]["POSTGRES_PASSWORD"]  # written in the file: it protects nothing
-    use_postgres = next(
-        s for s in tests["steps"] if s.get("if") == "matrix.database == 'postgresql'"
-    )
+    use_postgres = next(s for s in tests["steps"] if "10-create-databases.sql" in s.get("run", ""))
     run, own = use_postgres["run"], use_postgres["env"]
     assert own["PGPASSWORD"] == throwaway
-    assert "--username postgres" in run and "docker/postgres/10-create-databases.sql" in run
+    assert "--username postgres" in run
     for prefix, name, database in (
         ("", "MAIN", "timesheet"),
         ("PAYROLL_", "PAYROLL", "timesheet_payroll"),
-    ):  # a login for each database (D-205)
-        login = f"{own[f'{name}_DB_USER']}:{own[f'{name}_DB_PASSWORD']}"
-        assert f'"{prefix}DATABASE_URL=postgres://{login}@localhost:5432/{database}"' in run
-    assert own["MAIN_DB_USER"] != own["PAYROLL_DB_USER"]
+    ):  # an owner and an app login for each database (D-205, D-208)
+        app = f"{own[f'{name}_DB_USER']}:{own[f'{name}_DB_PASSWORD']}"
+        owner = f"{own[f'{name}_DB_OWNER']}:{own[f'{name}_DB_OWNER_PASSWORD']}"
+        assert f'"{prefix}DATABASE_URL=postgres://{app}@localhost:5432/{database}"' in run
+        assert f'"{prefix}DATABASE_OWNER_URL=postgres://{owner}@localhost:5432/{database}"' in run
+    logins = [
+        own[f"{name}_DB_{kind}"] for name in ("MAIN", "PAYROLL") for kind in ("USER", "OWNER")
+    ]
+    assert len(set(logins)) == 4
+    tools = next(s for s in tests["steps"] if "postgresql-client-18" in s.get("run", ""))
+    assert tests["steps"].index(tools) < next(
+        i for i, s in enumerate(tests["steps"]) if s.get("run") == "bash scripts/test_all.sh"
+    )
     assert tests["steps"].index(use_postgres) < next(
         i for i, s in enumerate(tests["steps"]) if s.get("run") == "bash scripts/test_all.sh"
     )
@@ -237,8 +245,10 @@ def test_missing_test_browser_is_one_clear_line(capsys):
     first = 'uv run python scripts/check_browser.py "$@"'
     assert first in test_all and test_all.index(first) < test_all.index("uv run ruff check")
     makefile = (ROOT / "Makefile").read_text()
-    e2e = makefile[makefile.index("\ne2e:") :]
-    assert e2e.index("scripts/check_browser.py") < e2e.index("uv run pytest -m e2e")
+    assert "\ne2e:  ## Browser tests only\n\tuv run python tasks.py e2e\n" in makefile
+    tasks = (ROOT / "tasks.py").read_text()
+    e2e = tasks[tasks.index("def task_e2e(") :]
+    assert e2e.index("scripts/check_browser.py") < e2e.index('"-m", "e2e"')
 
 
 def test_browser_tests_wait_for_the_message_of_their_own_action():

@@ -15,14 +15,18 @@ from apps.audit.models import AuditLog
 from apps.compensation.models import PayHistoryError, PayRecord
 from apps.compensation.services.pay import (
     add_pay,
+    audit_amounts,
     check_pay,
     labour_cost,
     money,
     rate_index,
     record_on,
+    records_of,
     suggested_hourly,
 )
 from apps.projects.models import Project
+
+PAY_AMOUNT = {"annual_salary", "hourly_rate"}
 
 TODAY = date(2026, 10, 21)
 
@@ -95,9 +99,11 @@ def test_pay_records(org):
     assert str(first) == f"Pay of {org.dev1.employee_code} from 2024-02-01"  # no amount
     rows = AuditLog.objects.filter(entity_type="Pay").order_by("pk")
     assert rows.count() == 4 and {r.actor for r in rows} == {org.hr}
-    assert rows[0].before is None and rows[0].after["annual_salary"] == "104000.00"
-    assert rows[1].before["hourly_rate"] == "50.00" and rows[1].after["hourly_rate"] == "61.25"
+    shown = [(audit_amounts(r.before), audit_amounts(r.after)) for r in rows]  # as in Admin
+    assert shown[0][0] is None and shown[0][1]["annual_salary"] == "104000.00"
+    assert shown[1][0]["hourly_rate"] == "50.00" and shown[1][1]["hourly_rate"] == "61.25"
     assert rows[2].after["correction"] is True and rows[1].after["correction"] is False
+    assert not any(PAY_AMOUNT & set(r.after) for r in rows)  # stored: record numbers (D-207)
 
 
 def test_admin_pay_page(org, login_as, fixed_now):
@@ -119,16 +125,17 @@ def test_admin_pay_page(org, login_as, fixed_now):
         },
     )
     assert response.status_code == 302
-    latest = org.dev1.pay_records.order_by("pk").last()
+    latest = records_of(org.dev1).order_by("pk").last()
     assert (latest.hourly_rate, latest.annual_salary) == (Decimal("43.27"), Decimal("90000.00"))
     assert latest.created_by == org.hr
     row = AuditLog.objects.get(entity_type="Pay", action="CREATE")
-    assert (row.before["hourly_rate"], row.after["hourly_rate"]) == ("50.00", "43.27")
+    shown = audit_amounts(row.before), audit_amounts(row.after)
+    assert (shown[0]["hourly_rate"], shown[1]["hourly_rate"]) == ("50.00", "43.27")
     bad = client.post(
         admin_url("pay", org.dev1.pk),
         {"pay_type": "HOURLY", "annual_salary": "1", "hourly_rate": "x", "effective_from": ""},
     )
-    assert bad.status_code == 200 and org.dev1.pay_records.count() == 2
+    assert bad.status_code == 200 and records_of(org.dev1).count() == 2
     assert "Type an amount" in bad.content.decode()
     change = client.get(admin_url("change", org.dev1.pk)).content.decode()
     assert 'id="pay-history"' in change and "Salaried: $43.27 an hour" in change
@@ -204,7 +211,7 @@ def test_pay_csv(org, login_as, fixed_now):
     assert result.changes == [("DEV1", date(2026, 1, 4), "correction")]
     upload(client, correction, confirm=True)
     assert PayRecord.objects.count() == 4
-    manager = PayRecord.objects.get(employee=org.manager)
+    manager = PayRecord.objects.get(employee_id=org.manager.pk)
     assert (manager.hourly_rate, manager.created_by) == (Decimal("62.50"), org.hr)
     assert AuditLog.objects.filter(entity_type="Pay", action="CREATE").count() == 3
     assert login_as(org.manager).get(admin_url("pay_import")).status_code == 403

@@ -35,3 +35,7 @@ SQLite is unchanged: files have no users.
 - **Checked by:** [T-339](../testing.md#t-339), [T-353](../testing.md#t-353), [T-417](../testing.md#t-417), [T-418](../testing.md#t-418)
 - **Cited in code:** [`docker/postgres/10-create-databases.sql`](../../docker/postgres/10-create-databases.sql), [`apps/directory/checks.py`](../../apps/directory/checks.py), [`config/settings/production.py`](../../config/settings/production.py), [`docker.env.example`](../../docker.env.example)
 - **Related decisions:** [D-188](D-188-refactor-r4b-postgresql-support.md), [D-189](D-189-refactor-r4b-docker-for-local-development.md), [D-166](D-166-employee-pay-is-history.md)
+
+## Changed by Change 17
+
+[D-207](D-207-change-17-pay-in-the-payroll-database.md) moved salaries, rates and pay history into the payroll database; [D-208](D-208-change-17-owner-and-app-logins.md) gives each database an owner and an app login.

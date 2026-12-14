@@ -5,17 +5,18 @@
 A web app for weekly timesheets, two-week approvals and a separate payroll database. Employees
 enter their hours in a weekly grid (Sunday to Saturday, due Saturday 12:00), managers approve
 every two weeks, payroll finalizes one register per pay period, and HR manages people,
-projects, pay and budgets. Built with Python 3.13 and Django 5.2; it runs on SQLite (two files,
-nothing to install) or PostgreSQL, on Windows, macOS and Linux, with or without Docker. No
-cloud services. **New to the project? Start with the [handover](docs/handover.md).**
+projects, pay and budgets. Built with Python 3.13 and Django 5.2 on two PostgreSQL databases —
+the main one and the payroll one, which also holds all pay — each with an owner login and a
+rows-only app login. It runs in Docker on Windows, macOS and Linux. No cloud services.
+**New to the project? Start with the [handover](docs/handover.md).**
 
 ## Before you start
 
-For Docker (quick starts A and C); measured in December 2026.
+For the quick start below (Docker); measured in December 2026.
 
 - [ ] **System:** Windows 10/11 with WSL 2 (`wsl --version` ✅ 2.1.5 or higher), macOS 13 or newer, or
   Linux. Docker Desktop itself needs Windows 10 22H2 / 11 23H2, or one of the three newest macOS
-  versions (now 15 or newer). Nobody has tried Windows yet. On an older Mac use [quick start B](#b-macos-or-linux-without-docker-about-10-minutes).
+  versions (now 15 or newer). Nobody has tried Windows yet.
 - [ ] **Git** ([download](https://git-scm.com/downloads)): `git --version` ✅ `git version 2.47` or higher.
 - [ ] **Docker with Compose v2 or newer** ([Docker Desktop](https://docs.docker.com/get-started/get-docker/) for Windows and macOS, [Docker Engine](https://docs.docker.com/engine/install/) for Linux): `docker --version` ✅ `27.5` or higher,
   `docker compose version` ✅ `v2.33` or higher (tested from these up to Git 2.56, Docker 29.10, Compose `v5.8`).
@@ -36,18 +37,9 @@ For Docker (quick starts A and C); measured in December 2026.
 
 ## Quick start
 
-Three ways in. All three end at the same app and the same demo logins.
-
-| | You need | Database | Best for |
-|---|---|---|---|
-| [A. Docker](#a-docker-on-any-system-about-10-minutes) | Git and Docker | PostgreSQL | a team; Windows, macOS, Linux |
-| [B. Without Docker](#b-macos-or-linux-without-docker-about-10-minutes) | Git and uv | SQLite (two files) | one person on a Mac or Linux |
-| [C. Windows notes](#c-windows-notes) | Git and Docker Desktop | PostgreSQL | Windows |
-
-### A. Docker, on any system (about 10 minutes)
-
-First go through [Before you start](#before-you-start). You need **Git** and **Docker** (Docker
-Desktop on Windows and macOS; Docker Engine with the Compose plugin on Linux). Nothing else: Python, PostgreSQL and the test browser are inside the
+About 10 minutes, on any system. First go through [Before you start](#before-you-start). You
+need **Git** and **Docker** (Docker Desktop on Windows and macOS; Docker Engine with the Compose
+plugin on Linux). Nothing else: Python, PostgreSQL and the test browser are inside the
 containers. More detail and troubleshooting: [Docker](docs/runbooks/docker.md).
 
 ```bash
@@ -79,56 +71,35 @@ almost always that `docker.env` still has an example value: change the two lines
 | stop (the data stays) | `docker compose down` |
 | start again | `docker compose up -d` |
 | start over with empty databases | `docker compose down --volumes`, then the two commands above |
+| back up both databases / restore them | `make backup` / `make restore BACKUP=backups/postgres/<date-time>` (or `uv run python tasks.py backup` / `restore`) — [backup and restore](docs/runbooks/backup-restore.md) |
 | an everyday task (`check`, `migrate`, `demo`, `reminders-dry-run` …) | `docker compose exec web python tasks.py` lists them |
 | lint or one kind of test (`lint`, `test-fast`, `e2e`) | `docker compose run --rm tests python tasks.py <task>` — the test tools are only in the `tests` container |
 
-`docker.env` is private and never committed. Its database password is a public example for the
+`docker.env` is private and never committed. Its database passwords are public examples for the
 PostgreSQL container on your own computer only — **never use this setup on a server**.
 
-### B. macOS or Linux, without Docker (about 10 minutes)
+### Windows notes
 
-You need macOS 13 or newer or Linux, **Git** (`git --version`; on a Mac
-`xcode-select --install` if missing) and **uv** (macOS: `brew install uv`; Linux: see [uv's install page](https://docs.astral.sh/uv/getting-started/installation/)). Type each command in
-Terminal and check the ✅ result. More detail: [setup](docs/runbooks/setup.md).
-
-```bash
-git clone https://github.com/saidheerajg050701/timesheet-app.git ~/Documents/timesheet-app
-cd ~/Documents/timesheet-app
-bash scripts/doctor.sh                # ✅ "Ready to RUN the app."
-uv sync                               # ✅ "Installed … packages" (downloads Python 3.13 if needed)
-cp .env.example .env
-uv run python -c "import secrets; print(secrets.token_urlsafe(50))"
-open -e .env                          # any text editor on Linux
-```
-In `.env`, **change two lines** (the example values are refused): `DJANGO_SECRET_KEY=` → the
-long random text just printed; `DEMO_PASSWORD=` → a password of your own, 12+ characters. Then:
-```bash
-uv run python manage.py check                         # ✅ "System check identified no issues"
-uv run python manage.py migrate
-uv run python manage.py migrate --database=payroll    # ✅ db.sqlite3 and payroll.sqlite3 exist
-uv run python manage.py seed_demo                     # ✅ "Demo company created:"
-uv run python manage.py runserver                     # ✅ open http://127.0.0.1:8000
-```
-Log in as **`dev2@yourcompany.com`** with your `DEMO_PASSWORD` — what you see then, and the other
-demo logins: [After you log in](#after-you-log-in). Stop the app with Control + C.
-
-> Keep the folder out of iCloud *Desktop & Documents* syncing: it can damage the databases.
-> `.env`, `db.sqlite3` and `payroll.sqlite3` are private and never committed.
-
-### C. Windows notes
-
-- **Use quick start A,** after [Before you start](#before-you-start). With Docker Desktop (WSL 2 backend, the default) everything runs in
-  Linux containers; Git and Docker are all you install. The commands in A work in PowerShell,
-  Command Prompt and Git Bash (only `cp` differs: `copy` in Command Prompt).
+- **Use the quick start,** after [Before you start](#before-you-start). With Docker Desktop (WSL 2
+  backend, the default) everything runs in Linux containers; Git and Docker are all you install.
+  The commands work in PowerShell, Command Prompt and Git Bash (only `cp` differs: `copy` in
+  Command Prompt).
 - **Line endings:** the repository's `.gitattributes` makes Git check every text file out with
   Unix line endings, so scripts work inside the containers whatever your Git settings are.
 - **No `make`, no bash needed.** Every `make` task has a twin in [`tasks.py`](tasks.py):
   `docker compose exec web python tasks.py` lists them (`check`, `migrate`, `demo`,
   `reminders-dry-run` …); the tasks that need the test tools (`test`, `test-fast`, `e2e`,
-  `lint`) run in the tests container: `docker compose run --rm tests python tasks.py <task>`. `scripts/doctor.sh`, the `Makefile` and the launchd
-  file are conveniences for macOS and Linux only.
-- **Running it without Docker on Windows** (uv and Python directly) is not tested; the team can
-  decide whether to support it. `uv run python tasks.py <task>` is the entry point if you try.
+  `lint`) run in the tests container: `docker compose run --rm tests python tasks.py <task>`.
+  `scripts/doctor.sh`, the `Makefile` and the launchd file are conveniences for macOS and
+  Linux only.
+
+### Working on the code
+
+To change the app, run it on your own computer with [uv](https://docs.astral.sh/uv/getting-started/installation/)
+(`uv sync` once) and PostgreSQL in Docker: `make run` (or `uv run python tasks.py run`) starts
+the Docker database on 127.0.0.1:5433 by itself, migrates and serves http://127.0.0.1:8000;
+`make test`, `make test-fast` and `make e2e` start it, too. It uses your `docker.env`; leave the
+database lines in `.env` commented out. More: [setup](docs/runbooks/setup.md).
 
 ## After you log in
 
@@ -157,7 +128,7 @@ Every demo login, and addresses for trying sign-up: [demo data](docs/runbooks/de
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
 | **Running it** | [Handover](docs/handover.md) · [Setup and updating](docs/runbooks/setup.md) · [Docker](docs/runbooks/docker.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Real data import](docs/runbooks/real-data-import.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-205)](docs/decisions/README.md) · [Testing (T-01 … T-419)](docs/testing.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-209)](docs/decisions/README.md) · [Testing (T-01 … T-429)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data). Each has a twin that
