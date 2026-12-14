@@ -46,7 +46,7 @@ Log in at http://127.0.0.1:8000 as `dev2@yourcompany.com` (employee), `eng.manag
 | after `git pull` | `docker compose up -d --build` (the web container migrates on start) |
 | **start over** with empty databases | `docker compose down --volumes`, then *First start*'s last two commands |
 | remove everything Docker made here | `docker compose down --volumes --rmi local` |
-| back up both databases / restore them (from this computer, with uv) | `make backup` / `make restore BACKUP=backups/postgres/<date-time>` — [backup and restore](backup-restore.md) |
+| back up both databases / restore them | From the project folder on this computer (not inside a container): `python tasks.py backup` / `python tasks.py restore backups/postgres/<date-time>` (any Python 3; or `make backup` / `make restore BACKUP=…`). With only `docker.env` (no `.env`) they run in a one-off container of the app image (`docker compose run --rm web …`), which reads `docker.env` itself — nothing is read or shown here — and writes to `backups/postgres/` of this folder ([D-222](../decisions/D-222-backup-and-restore-on-a-docker-only-copy.md)). After updating the code, `docker compose up -d --build` first. [Backup and restore](backup-restore.md) |
 
 **Four database logins** ([D-205](../decisions/D-205-change-16-a-login-for-each-database.md), [D-208](../decisions/D-208-change-17-owner-and-app-logins.md)). Each database has an **owner** (builds the
 tables: the web container migrates with it when it starts) and an **app login** (rows only: the

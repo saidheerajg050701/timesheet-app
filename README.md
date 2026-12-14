@@ -71,7 +71,7 @@ almost always that `docker.env` still has an example value: change the two lines
 | stop (the data stays) | `docker compose down` |
 | start again | `docker compose up -d` |
 | start over with empty databases | `docker compose down --volumes`, then the two commands above |
-| back up both databases / restore them | `make backup` / `make restore BACKUP=backups/postgres/<date-time>` (or `uv run python tasks.py backup` / `restore`) — [backup and restore](docs/runbooks/backup-restore.md) |
+| back up both databases / restore them | `python tasks.py backup` / `python tasks.py restore backups/postgres/<date-time>` from the project folder, with any Python 3 (or `make backup` / `make restore BACKUP=…`). With only `docker.env` they run in a one-off app container, which reads it; the backup lands in `backups/postgres/` here — [backup and restore](docs/runbooks/backup-restore.md) |
 | an everyday task (`check`, `migrate`, `demo`, `reminders-dry-run` …) | `docker compose exec web python tasks.py` lists them |
 | lint or one kind of test (`lint`, `test-fast`, `e2e`) | `docker compose run --rm tests python tasks.py <task>` — the test tools are only in the `tests` container |
 
@@ -128,7 +128,7 @@ Every demo login, and addresses for trying **Create your login** (the link arriv
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
 | **Running it** | [Handover](docs/handover.md) · [Setup and updating](docs/runbooks/setup.md) · [Docker](docs/runbooks/docker.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Real data import](docs/runbooks/real-data-import.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-221)](docs/decisions/README.md) · [Testing (T-01 … T-464)](docs/testing.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-222)](docs/decisions/README.md) · [Testing (T-01 … T-466)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data). Each has a twin that

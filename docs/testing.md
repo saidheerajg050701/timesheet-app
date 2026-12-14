@@ -1,6 +1,6 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-464)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-466)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
 **Latest full run** (`bash scripts/test_all.sh`, December 14, 2026, after Change 19), on
@@ -8,10 +8,10 @@ PostgreSQL 18 — the only database since Change 17 ([D-206](decisions/D-206-cha
 
 | Where | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| PostgreSQL 18 in Docker (`docker compose run --rm tests`) | 490 passed | 58 passed | **98.73 %** |
+| PostgreSQL 18 in Docker (`docker compose run --rm tests`) | 492 passed | 58 passed | **98.73 %** |
 
-548 tests in all, none skipped. Parametrised cases are counted separately. The script fails
-below 80 % coverage. The 464 catalogued tests (two retired) are the ones with an ID; the rest are small helper
+550 tests in all, none skipped. Parametrised cases are counted separately. The script fails
+below 80 % coverage. The 466 catalogued tests (two retired) are the ones with an ID; the rest are small helper
 checks without one (D-17). The unit and integration tests run with the **app login's rights**
 ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)): each test's own transaction acts as the app login (`app_login` in
 `tests/conftest.py`), so a rule that needs more than reading and writing rows — or that changes
@@ -214,7 +214,7 @@ tests/
     test_ci_and_hooks.py  # Refactor R4a: pre-commit guard (private files, secrets), the CI workflow needs no secrets and leaks nothing, recorded versions, the missing-test-browser check, browser tests wait for their own message (T-338–T-342)
     test_databases.py     # which two PostgreSQL databases the settings choose, and the rules PostgreSQL needs stated (T-344–T-350, T-417, T-418)
     test_database_logins.py  # Change 17: the app login works with rows only (T-420–T-422)
-    test_backups.py       # Change 17: backup and restore of both databases (T-427, T-428)
+    test_backups.py       # Change 17: backup and restore of both databases (T-427, T-428); with no .env (T-466)
     test_docker_and_any_os.py # Refactor R4b: Docker files hold nothing private, tasks.py = Makefile = test_all.sh, line endings, the handover's NOT DONE list (T-353–T-356, T-374)
     test_protections.py   # Refactor R4c: every address needs a login, CSRF, security headers, no-store, the error log, and the rules the review found untested (T-357, T-363–T-373)
     test_smooth.py        # Change 15: boosted pages and what is not boosted, page scripts through TS.onPage, motion tokens, shortcuts dialog, palette and phone day bar on the page (T-315–T-317, T-333)
@@ -262,8 +262,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-465**, …): its docstring starts with the ID, e.g.
-  `"""T-465: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-467**, …): its docstring starts with the ID, e.g.
+  `"""T-467: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -703,7 +703,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-426"></a>T-426 | Pay | The old pay table goes only when empty | Migration `directory 0006` refuses while the main database holds pay and says to start over; an empty old table is removed; no table, nothing to do (D-207) | `tests/compensation/integration/test_pay_in_payroll.py` | ✅ Pass |
 | <a id="t-427"></a>T-427 | Operations | A full restore brings both databases back | `backup_databases` writes main.dump, payroll.dump and backup.json (sizes, checksums), private to the user; after changes in both databases `restore_databases` puts rows and the app login's rights back, after a safety backup (D-209) | `tests/site/test_backups.py` | ✅ Pass |
 | <a id="t-428"></a>T-428 | Operations | A restore refuses anything but a whole unchanged backup | Not a backup, one database only, a missing or changed file, an answer other than "restore", the app connected: refused; missing tools named; a failing tool stops it; when the second database fails the first is put back (D-209) | `tests/site/test_backups.py` | ✅ Pass |
-| <a id="t-429"></a>T-429 | Tooling | The tasks start PostgreSQL only where no address is set | `database` starts the Docker `db` container and waits; run, test-fast, e2e, migrate, demo, backup, restore call it first; with DATABASE_URL in the environment or .env nothing starts; without docker.env it says what to do; restore stops and restarts the web container, as the owners (D-206, D-209) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
+| <a id="t-429"></a>T-429 | Tooling | The tasks start PostgreSQL only where no address is set | `database` starts the Docker `db` container and waits; run, test-fast, e2e, migrate, demo, backup, restore call it first; with DATABASE_URL in the environment or .env nothing starts; without docker.env it says what to do; restore stops and restarts the web container, as the owners (D-206, D-209) *Since the fix after Change 20:* the backup of a copy with only docker.env runs in a container (T-465), and the restore here is checked with a .env (D-222). | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
 | <a id="t-430"></a>T-430 | Import | Full names are split sensibly | Last word = last name, with particles (van, de …) and suffixes (Jr., III); "Last, First" by the comma; one word refused (D-210) | `tests/directory/unit/test_file_values.py` | ✅ Pass |
 | <a id="t-431"></a>T-431 | Import | Dates in the usual ways | Excel dates and day numbers, ISO, 3 Apr 2026, April 3, 2026, 03-Apr-2026; 03/04/2026 two days, 13/04/2026 one; the column's order from its values; both ways a conflict; impossible dates refused (D-210) | `tests/directory/unit/test_file_values.py` | ✅ Pass |
 | <a id="t-432"></a>T-432 | Import | The company file is matched, saved and offered again | Columns proposed from usual names; an unneeded one ignored and named; the date question asked once; names split and leavers shown in the preview; the matching saved with the import, audited, offered next time and editable; "Change the matching"; an expired file; the same file again changes nothing (D-210, D-212) | `tests/directory/integration/test_company_file.py` | ✅ Pass |
@@ -739,6 +739,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-462"></a>T-462 | E2E | Add a project by its code | In a browser: + Add row → "i-7781" → "Add project with code I-7781" → name, description → chosen, "HR will review it" announced, DEV → row → 09:00–12:00 → Draft saved; then Other "warehouse Audit" + Enter → "These projects look like yours" → Use I-7781 (D-218) | [`e2e/test_projects.py`](../tests/e2e/test_projects.py) `test_add_a_project_by_its_code` | ✅ Pass |
 | <a id="t-463"></a>T-463 | E2E | Other on a phone | At 390 px: ⋮ Change row → "zzz" → Other (fits the width) → "Portal customer" → Use I-001 offered → add mine anyway → "Portal customer (Code pending)", DEV → the row moves (2.00 h), charge code Code pending; saved; no sideways scroll (D-218, D-220, D-186) | [`e2e/test_projects.py`](../tests/e2e/test_projects.py) `test_other_on_a_phone` | ✅ Pass |
 | <a id="t-464"></a>T-464 | E2E | HR reviews and merges | In a browser: Projects to review (2) → Mark reviewed (stays, Code pending) → Set code " i-5555 " → saved I-5555 → Merge into… I-001 → "1 entry, 8.00 hours" → Merge → nothing left to review; the entry is on I-001 (D-219) | [`e2e/test_projects.py`](../tests/e2e/test_projects.py) `test_hr_reviews_and_merges` | ✅ Pass |
+| <a id="t-465"></a>T-465 | Operations | Backup and restore on a copy used with Docker only | With only docker.env (no .env, no database address): backup and restore run as `docker compose run --rm -T [--user uid:gid] --volume <project>/backups:/app/backups --env TIMESHEET_DB_LOGIN=owner web python manage.py …`; the backups folder is made first; `--dir` is shared as /backup-to, a backup outside backups/ read-only as /restore-from; a missing folder is refused; web stops and starts around a restore; no setting's value appears in a command or on screen; with a .env both run here as before (D-222) | [`site/test_docker_and_any_os.py`](../tests/site/test_docker_and_any_os.py) `test_backup_and_restore_on_a_docker_only_copy` | ✅ Pass |
+| <a id="t-466"></a>T-466 | Operations | Backup and restore with no .env | A copy of the app without .env, the settings only in the environment (as docker.env gives a container): `backup_databases` then `restore_databases` bring a changed name and deleted pay back; nothing printed holds the secret key or a password (D-222, D-209) | [`site/test_backups.py`](../tests/site/test_backups.py) `test_backup_and_restore_with_no_dotenv` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

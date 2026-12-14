@@ -39,3 +39,7 @@ approvals in the main database.
 - **Checked by:** [T-427](../testing.md#t-427), [T-428](../testing.md#t-428), [T-429](../testing.md#t-429)
 - **Cited in code:** [`apps/directory/services/backups.py`](../../apps/directory/services/backups.py), [`apps/directory/management/commands/backup_databases.py`](../../apps/directory/management/commands/backup_databases.py), [`apps/directory/management/commands/restore_databases.py`](../../apps/directory/management/commands/restore_databases.py), [`tasks.py`](../../tasks.py)
 - **Related decisions:** [D-206](D-206-change-17-postgresql-only.md), [D-207](D-207-change-17-pay-in-the-payroll-database.md), [D-208](D-208-change-17-owner-and-app-logins.md)
+
+## Changed after Change 20
+
+[D-222](D-222-backup-and-restore-on-a-docker-only-copy.md): on a copy used with Docker only (only `docker.env`), backup and restore run in a one-off container of the app image, which has PostgreSQL's tools now.

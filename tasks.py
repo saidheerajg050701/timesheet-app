@@ -16,7 +16,9 @@ with the Python that runs this file — so it works the same in the project's ow
 The app needs two PostgreSQL databases (D-206). With no database address set (your own
 computer), the tasks that need them start the Docker `db` container first (`database`); inside
 Docker, on GitHub and on a server an address is set and nothing is started. Migrations and
-backups run as the databases' owners, everything else as the app logins (D-208).
+backups run as the databases' owners, everything else as the app logins (D-208). A copy used
+with Docker only (docker.env, no .env) runs backup and restore in a one-off container of the
+app's image, which reads docker.env itself (D-222).
 """
 
 import importlib.util
@@ -241,9 +243,70 @@ def task_audit(extra):
         )
 
 
+def settings_only_in_docker():
+    """A copy used with Docker only (README, quick start): no .env here and no database address
+    in the environment. Its settings are in docker.env, which only the containers read — so
+    backup and restore run in a one-off container (D-222), never here with half the settings."""
+    return not (ROOT / ".env").is_file() and not os.environ.get("DATABASE_URL")
+
+
+CONTAINER_BACKUPS = "/app/backups"  # BASE_DIR/backups inside the web image
+SHARED_TO, SHARED_FROM = "/backup-to", "/restore-from"  # other folders of this computer
+
+
+def owners_in_a_container(words, shared=()):
+    """`python manage.py <words>` as the databases' owners, in a one-off container of the web
+    image (docker compose run): it reads docker.env as the app does, so no setting is read or
+    shown here. The backups folder is shared with this computer (made first, so it is yours,
+    and the container writes as you); `shared` adds (folder here, folder inside, read only)."""
+    (ROOT / "backups" / "postgres").mkdir(parents=True, exist_ok=True)
+    you = ["--user", f"{os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []  # not Windows
+    volumes = []
+    for here, inside, read_only in ((ROOT / "backups", CONTAINER_BACKUPS, False), *shared):
+        volumes += ["--volume", f"{here}:{inside}{':ro' if read_only else ''}"]
+    docker_compose(
+        "run", "--rm", "-T", *you, *volumes, "--env", "TIMESHEET_DB_LOGIN=owner",
+        "web", "python", "manage.py", *words,
+    )  # fmt: skip
+
+
+def here(folder):
+    path = Path(folder).expanduser()
+    return (path if path.is_absolute() else ROOT / path).resolve()
+
+
+def backup_words(extra):
+    """The backup's words for the container: `--dir FOLDER` becomes the shared /backup-to."""
+    words, shared, rest = [], [], iter(extra)
+    for word in rest:
+        if word == "--dir" or word.startswith("--dir="):
+            folder = here(word.partition("=")[2] or next(rest, ""))
+            folder.mkdir(parents=True, exist_ok=True)
+            words += ["--dir", SHARED_TO]
+            shared.append((folder, SHARED_TO, False))
+        else:
+            words.append(word)
+    return words, shared
+
+
+def restore_folder(folder):
+    """The backup folder as the container sees it: inside backups/, or shared read-only."""
+    path = here(folder)
+    if not path.is_dir():
+        sys.exit(f"There is no folder {folder}.")
+    backups = here(ROOT / "backups")
+    if path.is_relative_to(backups):
+        return f"{CONTAINER_BACKUPS}/{path.relative_to(backups).as_posix()}", []
+    return SHARED_FROM, [(path, SHARED_FROM, True)]
+
+
 def task_backup(extra):
     """Back up both databases together into backups/postgres/ (they hold pay: keep them safe)"""
     task_database([])
+    if settings_only_in_docker():
+        words, shared = backup_words(extra)
+        owners_in_a_container(["backup_databases", *words], shared)
+        return
     manage("backup_databases", *extra, owner=True)
 
 
@@ -252,11 +315,16 @@ def task_restore(extra):
     if not extra:
         sys.exit("Name the backup folder: python tasks.py restore backups/postgres/<date-time>")
     task_database([])
+    in_docker = settings_only_in_docker()
+    folder, shared = restore_folder(extra[0]) if in_docker else (extra[0], [])
     stopped = not database_address_set() and web_is_running()
     if stopped:  # the app must not be connected while its databases are replaced
         docker_compose("stop", "web")
     try:
-        manage("restore_databases", *extra, owner=True)
+        if in_docker:
+            owners_in_a_container(["restore_databases", folder, *extra[1:]], shared)
+        else:
+            manage("restore_databases", *extra, owner=True)
     finally:
         if stopped:
             docker_compose("start", "web")

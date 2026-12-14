@@ -13,26 +13,42 @@ together: **they are always backed up and restored together**, never one without
 ## Back up
 
 ```bash
-make backup                          # or: uv run python tasks.py backup
+python tasks.py backup               # or: make backup   (or: uv run python tasks.py backup)
 ```
+Run it from the project folder, on this computer (macOS, Linux or Windows; any Python 3 — the
+tasks need nothing else).
+
+- **Which settings:** with a `.env` here (or `DATABASE_URL` set), the backup runs here with those
+  settings, as always. With **only `docker.env`** — a copy used with Docker only, as the README's
+  quick start sets it up — it runs in a **one-off container of the app image** (`docker compose
+  run --rm web python manage.py backup_databases`), which reads `docker.env` itself: no setting
+  is read or shown on this computer, and PostgreSQL's tools come with the image
+  ([D-222](../decisions/D-222-backup-and-restore-on-a-docker-only-copy.md)). The backups folder of this project is shared with the container,
+  so the backup lands here; on macOS and Linux the container writes as you.
 - Starts the Docker database first if needed, then, as the databases' **owners**, writes one new
   folder `backups/postgres/<date-time>/` (e.g. `2026-12-14_103000`) with
   - `payroll.dump` and `main.dump` — PostgreSQL's own `pg_dump` files;
   - `backup.json` — when, and each file's size and checksum.
 - While both are written, nothing is written to payroll or pay (the payroll writer lock), so
   the two match. The app keeps running.
-- Another folder: `uv run python tasks.py backup --dir /Volumes/backup-disk/timesheet`.
-- PostgreSQL's tools must be version 18 or newer: installed ones are used when they are, else
-  those inside the Docker `db` container (a Mac usually has older ones).
+- Another folder: `python tasks.py backup --dir /Volumes/backup-disk/timesheet` (with only
+  `docker.env`, that folder is shared with the container too).
+- PostgreSQL's tools must be version 18 or newer: installed ones are used when they are (both
+  Docker images have them), else those inside the Docker `db` container (a Mac usually has older
+  ones).
+- Updated the code? `docker compose up -d --build` first, so the one-off container has it too.
 
 Your old SQLite copies in `backups/` are not touched (see [the old SQLite files](#the-old-sqlite-files)).
 
 ## Restore
 
 ```bash
-make restore BACKUP=backups/postgres/2026-12-14_103000
-# or: uv run python tasks.py restore backups/postgres/2026-12-14_103000
+python tasks.py restore backups/postgres/2026-12-14_103000
+# or: make restore BACKUP=backups/postgres/2026-12-14_103000
 ```
+With only `docker.env` it runs in a one-off app container, like the backup; a backup folder
+outside `backups/` (a USB disk …) is shared with it read-only. A folder that isn't there is
+refused before anything starts.
 1. It checks the folder: **both** files must be there, named in `backup.json` and unchanged
    (same size and checksum). Otherwise it refuses and changes nothing.
 2. It tells you what it will replace and asks you to type `restore`.

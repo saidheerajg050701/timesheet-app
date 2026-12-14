@@ -12,8 +12,9 @@ off this computer (docs/runbooks/backup-restore.md).
   in one transaction (as its owner); if the second fails, both are put back from the safety
   backup. The app must not be connected meanwhile (tasks.py restore stops the web container).
 
-PostgreSQL's tools must be of the server's version or newer: installed ones when they are, else
-those inside the Docker `db` container (your own computer).
+PostgreSQL's tools must be of the server's version or newer: installed ones when they are (both
+Docker images have them), else those inside the Docker `db` container (your own computer). A
+copy used with Docker only runs backup and restore in a one-off app container (tasks.py, D-222).
 """
 
 import hashlib
@@ -43,6 +44,14 @@ class BackupRefused(Exception):
 
 def default_folder():
     return Path(settings.BASE_DIR) / "backups" / "postgres"
+
+
+def shown(folder):
+    """A folder as people read it: relative to the project folder when inside it — the same on
+    this computer and in the one-off container that shares backups/ (D-222)."""
+    folder = Path(folder).resolve()
+    base = Path(settings.BASE_DIR).resolve()
+    return str(folder.relative_to(base)) if folder.is_relative_to(base) else str(folder)
 
 
 # --- PostgreSQL's tools --------------------------------------------------------------------
@@ -102,7 +111,8 @@ def tools_for(alias):
         return Tools(in_docker, "127.0.0.1", "5432")
     raise BackupRefused(
         f"PostgreSQL {needed}'s tools (pg_dump, pg_restore, psql) are needed: install them, or "
-        "use the Docker database (make backup / make restore start it)."
+        "use the Docker database (make backup / make restore start it). In a container, build "
+        "its image again: docker compose up -d --build."
     )
 
 

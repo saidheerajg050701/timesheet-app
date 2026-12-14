@@ -8,7 +8,7 @@ The files hold salaries, rates and everything else: keep them encrypted and off 
 
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.directory.services.backups import BackupRefused, back_up
+from apps.directory.services.backups import BackupRefused, back_up, shown
 
 
 class Command(BaseCommand):
@@ -22,5 +22,5 @@ class Command(BaseCommand):
             folder = back_up(options["dir"])
         except BackupRefused as refused:
             raise CommandError(str(refused)) from None
-        self.stdout.write(f"Both databases backed up to {folder}")
+        self.stdout.write(f"Both databases backed up to {shown(folder)}")
         self.stdout.write("It holds salaries and rates: keep it encrypted, off this computer.")

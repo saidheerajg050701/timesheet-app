@@ -1,10 +1,17 @@
 """Backup and restore of both databases together (Change 17, D-209)."""
 
 import json
+import os
+import secrets
+import shutil
 import stat
+import subprocess
+import sys
 from datetime import date
 from decimal import Decimal
 from io import StringIO
+from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from django.conf import settings
@@ -165,3 +172,77 @@ def test_a_restore_refuses_anything_but_a_whole_unchanged_backup(tmp_path, monke
     with pytest.raises(BackupRefused, match="main database failed"):
         backups.restore(folder)
     assert replaced == [("payroll", folder.name), ("default", folder.name), ("payroll", "safety")]
+
+
+def environment_without_dotenv():
+    """What a container of the app gets from docker.env, and nothing else: no .env, none of
+    this test run's own settings. The databases are this test run's, as their owners."""
+    keep = (
+        "PATH", "HOME", "LANG", "SYSTEMROOT", "TMPDIR", "DOCKER_HOST", "DOCKER_CONTEXT",
+        "COMPOSE_PROJECT_NAME", "TIMESHEET_DB_PORT", "TIMESHEET_ENV_FILE",  # which Docker db
+    )  # fmt: skip
+    found = {name: os.environ[name] for name in keep if name in os.environ}
+    for alias, prefix in (("default", ""), ("payroll", "PAYROLL_")):
+        database = connections[alias].settings_dict
+        at = f"{database['HOST'] or '127.0.0.1'}:{database['PORT'] or 5432}/{database['NAME']}"
+        owner = f"{quote(database['USER'])}:{quote(database['PASSWORD'] or '')}"
+        found[f"{prefix}DATABASE_OWNER_URL"] = f"postgres://{owner}@{at}"
+        found[f"{prefix}DATABASE_URL"] = (
+            f"postgres://{settings.DATABASE_APP_USERS[alias]}:not-used@{at}"
+        )
+    found.setdefault("TIMESHEET_ENV_FILE", str(Path(settings.BASE_DIR) / "docker.env.example"))
+    found.update(DJANGO_SECRET_KEY=secrets.token_urlsafe(50), TIMESHEET_DB_LOGIN="owner")
+    return found
+
+
+@pytest.mark.django_db(databases=["default", "payroll"], transaction=True)
+def test_backup_and_restore_with_no_dotenv(tmp_path):
+    """T-466: in a copy of the app with no .env — the settings only in the environment, as
+    docker.env gives the one-off container tasks.py starts on a copy used with Docker only —
+    backup_databases and restore_databases bring both databases back, and nothing they print
+    holds a setting's value (D-222, D-209)."""
+    copy = tmp_path / "fresh-copy"
+    for name in ("apps", "config", "templates", "static", "data"):
+        shutil.copytree(
+            Path(settings.BASE_DIR) / name,
+            copy / name,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    for name in ("manage.py", "compose.yaml"):
+        shutil.copy(Path(settings.BASE_DIR) / name, copy / name)
+    assert not (copy / ".env").exists() and not (copy / "docker.env").exists()
+    environment = environment_without_dotenv()
+    hidden = [environment["DJANGO_SECRET_KEY"]] + [
+        connections[alias].settings_dict["PASSWORD"] for alias in ("default", "payroll")
+    ]
+
+    def manage(*words):
+        done = subprocess.run(
+            [sys.executable, "manage.py", *words],
+            cwd=copy,
+            env=environment,
+            capture_output=True,
+            text=True,
+            input="",
+        )
+        shown = done.stdout + done.stderr
+        assert done.returncode == 0, shown
+        assert not [value for value in hidden if value and value in shown]
+        return done.stdout
+
+    hr = EmployeeFactory(employee_code="HR1", is_admin=True)
+    dev = EmployeeFactory(employee_code="DEV1", first_name="John")
+    add_pay(hr, dev, "HOURLY", None, Decimal("42"), date(2026, 1, 4), today=TODAY)
+    assert "Both databases backed up" in manage("backup_databases", "--dir", str(tmp_path / "b"))
+    (folder,) = (tmp_path / "b").iterdir()
+    Employee.objects.filter(pk=dev.pk).update(first_name="Changed")
+    with connections["payroll"].cursor() as cursor:
+        cursor.execute("DELETE FROM compensation_payrecord")
+    restored = manage(
+        "restore_databases", str(folder), "--yes", "--safety-dir", str(tmp_path / "safety")
+    )
+    assert "Both databases restored" in restored
+    in_project = backups.shown(Path(settings.BASE_DIR) / "backups" / "postgres" / "x")
+    assert in_project == str(Path("backups", "postgres", "x"))  # as on this computer
+    assert Employee.objects.get(pk=dev.pk).first_name == "John"
+    assert PayRecord.objects.get().hourly_rate == Decimal("42.00")

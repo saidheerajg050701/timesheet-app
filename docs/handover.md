@@ -33,7 +33,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-221).
+[decisions](decisions/README.md) (D-01 … D-222).
 
 ## Start it
 
@@ -62,7 +62,7 @@ tasks.py test`), which starts the Docker database first. Either runs, in order: 
 forgotten migration", Django's system check, the unit and integration tests with coverage, and
 the browser tests (Playwright, Chromium).
 
-- **548 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
+- **550 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
   ([D-206](decisions/D-206-change-17-postgresql-only.md)). The unit and integration tests run with the app login's rights
   ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)); one rehearses a full backup and restore.
 - **GitHub Actions** runs the same script on every push and pull request,
@@ -70,7 +70,7 @@ the browser tests (Playwright, Chromium).
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-464).
+  catalogue of every rule's test (T-01 … T-466).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,

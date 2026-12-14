@@ -10,7 +10,7 @@ Afterwards it migrates (the app login's rights, and any newer tables).
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.directory.services.backups import BackupRefused, check_backup, restore
+from apps.directory.services.backups import BackupRefused, check_backup, restore, shown
 
 CONFIRM = "restore"
 
@@ -40,5 +40,5 @@ class Command(BaseCommand):
             raise CommandError(str(refused)) from None
         for database in ("default", "payroll"):
             call_command("migrate", database=database, verbosity=0)
-        self.stdout.write(f"Both databases restored from {options['folder']}.")
-        self.stdout.write(f"The safety backup taken before: {safety}")
+        self.stdout.write(f"Both databases restored from {shown(options['folder'])}.")
+        self.stdout.write(f"The safety backup taken before: {shown(safety)}")

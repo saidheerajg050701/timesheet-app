@@ -161,9 +161,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-465 and get a row in the
+  tests in the same change. New catalogued tests continue at T-467 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-222 …) as a new file
+- Decisions: a new decision takes the next number (D-223 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -288,7 +288,10 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   are in the PAYROLL database (D-207).
 - Backups (D-209): only apps/directory/services/backups.py (make backup / make restore, both
   databases together into backups/postgres/<date-time>/, checksums; restore refuses one without
-  the other, takes a safety backup, one transaction per database). Backups hold pay.
+  the other, takes a safety backup, one transaction per database). Backups hold pay. A copy
+  with only docker.env (no .env, no DATABASE_URL) runs them in a one-off web container
+  (tasks.owners_in_a_container, D-222) that reads docker.env itself: never read docker.env or
+  print a setting on the host to make them work.
 - Never commit .env, docker.env, the old *.sqlite3 files or backups/. Keep .env.example up to date; if you change
   its DJANGO_SECRET_KEY or DEMO_PASSWORD example values, update apps/directory/checks.py and seed_demo
   (they refuse those values, D-145, D-146; T-225/T-226 check they match).

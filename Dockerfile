@@ -1,6 +1,6 @@
 # The app as a container image (Refactor R4b, D-189). Two images come out of this file:
 #
-#   app   (the default)  the app and nothing else: what `docker compose up` runs
+#   app   (the default)  the app and PostgreSQL's backup tools: what `docker compose up` runs
 #   test                 the app plus the test tools and the test browser: `docker compose run --rm tests`
 #
 # Nothing secret is in either image: no .env, no database, no password (.dockerignore keeps them
@@ -27,6 +27,15 @@ ENV PYTHONUNBUFFERED=1 \
 RUN useradd --create-home --uid 1000 app
 WORKDIR /app
 
+# PostgreSQL 18's own tools (pg_dump, pg_restore, psql) from PostgreSQL's apt repository, for
+# backups and restores in both images (D-209; a copy used with Docker only runs them in a
+# one-off app container, D-222): Debian's own are one version older than the server.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install --yes --no-install-recommends postgresql-client-18 \
+    && rm -rf /var/lib/apt/lists/*
+
 # The packages first, on their own: this step is reused until pyproject.toml or uv.lock change.
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-install-project
@@ -46,13 +55,10 @@ CMD ["python", "tasks.py", "docker-start"]
 FROM base AS test
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 # The development packages (pytest, Ruff, Playwright …) and Chromium with the system libraries
-# it needs (libatomic1 first: Playwright's own installer needs it on this slim image), and
-# PostgreSQL 18's own tools from PostgreSQL's apt repository, for the backup and restore
-# rehearsal (D-209): Debian's own are one version older than the server.
+# it needs (libatomic1 first: Playwright's own installer needs it on this slim image). PostgreSQL's
+# tools come from the base above.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends libatomic1 postgresql-common \
-    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
-    && apt-get install --yes --no-install-recommends postgresql-client-18 \
+    && apt-get install --yes --no-install-recommends libatomic1 \
     && uv sync --locked --no-install-project \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* \

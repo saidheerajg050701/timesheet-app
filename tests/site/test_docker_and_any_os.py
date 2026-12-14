@@ -4,6 +4,7 @@ make task has a twin that needs no make or shell, and the handover names what is
 
 import ast
 import importlib.util
+import os
 import re
 import shlex
 import sys
@@ -349,7 +350,7 @@ def test_the_tasks_start_postgresql_only_where_no_address_is_set(monkeypatch, tm
         monkeypatch.setattr(tasks, "needs", lambda tool, task: None)
         assert tasks.main([name]) == 0, name
         assert ran[0] == up, name
-    assert ran[-1][-1] == "backup_databases" and logins[-1] == "owner"
+    assert ran[-1][-1] == "backup_databases" and "TIMESHEET_DB_LOGIN=owner" in ran[-1]  # T-465
 
     (tmp_path / ".env").write_text("# a comment\nDATABASE_URL=postgres://elsewhere/timesheet\n")
     assert tasks.database_address_set()
@@ -364,6 +365,7 @@ def test_the_tasks_start_postgresql_only_where_no_address_is_set(monkeypatch, tm
     with pytest.raises(SystemExit, match="Name the backup folder"):
         tasks.main(["restore"])
     monkeypatch.setattr(tasks, "web_is_running", lambda: True)
+    (tmp_path / ".env").write_text("DJANGO_SECRET_KEY=your-own\n")  # settings here: no container
     ran.clear(), logins.clear()
     assert tasks.main(["restore", "backups/postgres/2026-12-14_103000"]) == 0
     assert ran[1] == ["docker", "compose", "stop", "web"] and ran[-1] == [
@@ -371,6 +373,78 @@ def test_the_tasks_start_postgresql_only_where_no_address_is_set(monkeypatch, tm
     ]  # fmt: skip
     assert ran[2][-2:] == ["restore_databases", "backups/postgres/2026-12-14_103000"]
     assert logins[2] == "owner"
+
+
+def test_backup_and_restore_on_a_docker_only_copy(monkeypatch, tmp_path, capsys):
+    """T-465: on a copy used with Docker only (docker.env, no .env, no database address) backup
+    and restore run in a one-off container of the app's image (docker compose run --rm), as the
+    databases' owners, with docker.env's settings read by the container, never here: nothing
+    shown holds a setting's value. The backups folder is shared (made first; the container
+    writes as you, except on Windows); --dir and a backup outside backups/ are shared too, the
+    latter read-only; a folder that isn't there is refused; the web container stops and starts
+    around a restore. With .env (your own set-up) both run here as before (D-222, D-209)."""
+    tasks = script("tasks.py")
+    ran, logins = [], []
+
+    def remember(command, **options):
+        ran.append([Path(command[0]).name, *command[1:]])
+        logins.append((options.get("env") or {}).get("TIMESHEET_DB_LOGIN"))
+
+    monkeypatch.setattr(tasks, "run", remember)
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("TIMESHEET_ENV_FILE", raising=False)
+    monkeypatch.setattr(tasks.shutil, "which", lambda tool: f"/usr/bin/{tool}")
+    monkeypatch.setattr(tasks, "web_is_running", lambda: True)
+    secret = "never-shown-" + "s3cr3t" * 8
+    (tmp_path / "docker.env").write_text(
+        f"DJANGO_SECRET_KEY={secret}\nMAIN_DB_OWNER_PASSWORD={secret}\n"
+    )
+    you = ["--user", f"{os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
+    shared = ["--volume", f"{tmp_path / 'backups'}:/app/backups"]
+    container = ["docker", "compose", "run", "--rm", "-T", *you, *shared]
+    as_owner = ["--env", "TIMESHEET_DB_LOGIN=owner", "web", "python", "manage.py"]
+
+    assert tasks.settings_only_in_docker()
+    assert tasks.main(["backup"]) == 0
+    assert ran == [
+        ["docker", "compose", "up", "--detach", "--wait", "db"],
+        [*container, *as_owner, "backup_databases"],
+    ]
+    assert (tmp_path / "backups" / "postgres").is_dir()
+    ran.clear()
+    assert tasks.main(["backup", "--dir", "usb/timesheet"]) == 0
+    usb = tmp_path / "usb" / "timesheet"
+    assert ran[-1] == [*container, "--volume", f"{usb}:/backup-to", *as_owner,
+                       "backup_databases", "--dir", "/backup-to"]  # fmt: skip
+    assert usb.is_dir()
+
+    inside = tmp_path / "backups" / "postgres" / "2026-12-14_103000"
+    inside.mkdir()
+    ran.clear()
+    assert tasks.main(["restore", "backups/postgres/2026-12-14_103000"]) == 0
+    assert ran[1] == ["docker", "compose", "stop", "web"]
+    assert ran[2] == [*container, *as_owner, "restore_databases",
+                      "/app/backups/postgres/2026-12-14_103000"]  # fmt: skip
+    assert ran[3] == ["docker", "compose", "start", "web"]
+    outside = tmp_path / "usb" / "2026-12-01_090000"
+    outside.mkdir()
+    ran.clear()
+    assert tasks.main(["restore", str(outside), "--yes"]) == 0
+    assert ran[2] == [*container, "--volume", f"{outside}:/restore-from:ro", *as_owner,
+                      "restore_databases", "/restore-from", "--yes"]  # fmt: skip
+    with pytest.raises(SystemExit, match="There is no folder backups/postgres/nope"):
+        tasks.main(["restore", "backups/postgres/nope"])
+    assert secret not in repr(ran) + capsys.readouterr().out
+    assert not any(logins)  # TIMESHEET_DB_LOGIN goes into the container, nowhere else
+
+    (tmp_path / ".env").write_text("DJANGO_SECRET_KEY=your-own\n")  # your own set-up
+    assert not tasks.settings_only_in_docker()
+    ran.clear(), logins.clear()
+    assert tasks.main(["backup"]) == 0 and ran[-1][1:] == ["manage.py", "backup_databases"]
+    assert tasks.main(["restore", "backups/postgres/2026-12-14_103000"]) == 0
+    assert ran[-2][1:] == ["manage.py", "restore_databases", "backups/postgres/2026-12-14_103000"]
+    assert logins[1] == logins[-2] == "owner"
 
 
 def test_tasks_wait_for_the_start_up(monkeypatch, tmp_path, capsys):

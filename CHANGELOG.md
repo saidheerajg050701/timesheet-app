@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.6 | [Change 20 – The company's project codes; add a missing project](#56--change-20--the-companys-project-codes-add-a-missing-project) | commit pending | 2026-12-14 |
+| 5.7 | [Fix – Backup and restore with only docker.env](#57--fix--backup-and-restore-with-only-dockerenv) | commit pending | 2026-12-14 |
+| 5.6 | [Change 20 – The company's project codes; add a missing project](#56--change-20--the-companys-project-codes-add-a-missing-project) | `af58f6a` | 2026-12-14 |
 | 5.5 | [Change 19 – Employees create their own login](#55--change-19--employees-create-their-own-login) | `9cb59ab` | 2026-12-14 |
 | 5.4 | [Change 18 – The company's employee file as it is](#54--change-18--the-companys-employee-file-as-it-is) | `83bbf5d` | 2026-12-14 |
 | 5.3 | [Change 17 – PostgreSQL only, secured as in a company](#53--change-17--postgresql-only-secured-as-in-a-company) | `561facf` | 2026-12-14 |
@@ -43,6 +44,22 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.7 – Fix – Backup and restore with only docker.env
+
+Found while rehearsing a hand-over on a fresh copy (`git archive`: no `.env`, only `docker.env`):
+`python tasks.py restore …` stopped with "Set the DJANGO_SECRET_KEY environment variable" before
+changing anything ([D-222](docs/decisions/D-222-backup-and-restore-on-a-docker-only-copy.md), T-465, T-466).
+- On a copy with **only `docker.env`**, `python tasks.py backup` / `restore` (and `make backup` /
+  `make restore`) now run in a one-off container of the app image (`docker compose run --rm
+  web …`), which reads `docker.env` itself: nothing is read or shown on the computer. The
+  backups folder is shared, so backups still land in `backups/postgres/`; `--dir` and a backup
+  folder elsewhere are shared too. macOS, Linux and Windows alike.
+- The app image now has PostgreSQL 18's tools (they were only in the test image).
+- With a `.env` (your own set-up) nothing changes.
+- **Tests:** T-465 (the commands on a Docker-only copy, no setting shown), T-466 (a real backup
+  and restore from a copy with no `.env`); T-429 adjusted. 550 tests (492 + 58 browser), coverage
+  98.73 %. Rehearsed for real on a fresh copy with only `docker.env`.
 
 ## 5.6 – Change 20 – The company's project codes; add a missing project
 
