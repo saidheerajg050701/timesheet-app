@@ -102,7 +102,8 @@
 | Change 16, Part B | Who viewed pay, costs and payroll hours is recorded; Admin → Pay views (post-release) | `388d9ef` | Done |
 | Change 16, Part C | Real data from CSV and Excel files (teams, employees, projects, pay), demo guard, a login for each database (post-release) | `5274f9e` | Done |
 | Change 17 | PostgreSQL only; all pay in the payroll database; an owner and a rows-only app login for each database; backup and restore of both databases together (post-release) | `561facf` | Done |
-| Change 18 | The company's employee file as it is: column matching, roles never from a file, leavers, hours after the last working day count nowhere, tasks wait for the start-up (post-release) | commit pending | Done |
+| Change 18 | The company's employee file as it is: column matching, roles never from a file, leavers, hours after the last working day count nowhere, tasks wait for the start-up (post-release) | `83bbf5d` | Done |
+| Change 19 | Employees create their own login with a link sent to their company email; one request count with Forgot your password; HR admins hear of logins with a role (post-release) | commit pending | Done |
 
 ---
 

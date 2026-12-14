@@ -103,8 +103,15 @@ step, look at http://localhost:8025. Each email has a plain-text and an HTML ver
 10. **Password reset.** Log out → **Forgot your password?** → `dev2@yourcompany.com`. ✅ "Reset your
     Timesheets password" to Sara; its link works once, for an hour. Try `nobody@yourcompany.com`:
     ✅ the same answer on the page, and no email.
+11. **Create your login.** Log out → **Create your login** → `ops1@yourcompany.com`. ✅ "Create your
+    Timesheets login" to him; its link leads to choosing a password and into the app. Try
+    `dev1@yourcompany.com`: ✅ the same answer, and "You already have a Timesheets login" to John.
+    Try `nobody@yourcompany.com`: ✅ the same answer, and no email.
+12. **New login with a role.** As `hr@` give `ops2@` the **Payroll** role on her page, log out, and
+    create her login as in step 11. ✅ "New Timesheets login with the Payroll role: …" to the other
+    HR admins with a login (`hr@`, `ceo@`), naming her and the role — no pay.
 
-That is all eleven. Repeat any step: an action that is refused or fails sends nothing; refreshing
+That is all of them. Repeat any step: an action that is refused or fails sends nothing; refreshing
 a page never sends anything.
 
 ## 4. See the log, send reminders, preview

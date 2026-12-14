@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-215, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-217, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-214).
+and the guide write it (D-01 … D-216).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -225,3 +225,5 @@ and the guide write it (D-01 … D-214).
 | [D-212](D-212-change-18-leavers-from-a-file.md) | Change 18 – leavers from a file, and people missing from it | Data | Change 18 – the company's file as it is | Accepted |
 | [D-213](D-213-change-18-hours-after-the-last-working-day.md) | Change 18 – hours after the last working day count nowhere | Timesheets | Change 18 – the company's file as it is | Accepted |
 | [D-214](D-214-change-18-tasks-wait-for-the-start-up.md) | Change 18 – tasks wait for the start-up | Operations | Change 18 – the company's file as it is | Accepted |
+| [D-215](D-215-change-19-create-your-own-login.md) | Change 19 – employees create their own login with their company email | Login | Change 19 – create your own login | Accepted |
+| [D-216](D-216-change-19-hr-hears-of-logins-with-a-role.md) | Change 19 – HR hears of every new login with a role | Login | Change 19 – create your own login | Accepted |

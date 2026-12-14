@@ -287,6 +287,9 @@ def test_the_first_day_in_docker_says_what_to_do(monkeypatch, capsys):
             tasks.TASKS[name]([])
     assert ran == []  # nothing was started
     monkeypatch.setattr(tasks, "database_address_set", lambda: True)  # as in the container
+    # The databases are ready (D-214, T-442): never ask a real one from a test.
+    ready = SimpleNamespace(returncode=0)
+    monkeypatch.setattr(tasks.subprocess, "run", lambda command, **options: ready)
     for name in ("check", "migrate", "reminders-dry-run"):  # these need no test tool
         tasks.TASKS[name]([])
     assert ran

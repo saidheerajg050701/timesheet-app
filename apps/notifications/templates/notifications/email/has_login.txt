@@ -1,0 +1,4 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}Someone — we hope you — asked to create a Timesheets login for {{ address }}. You already have one: log in with this address and your password.
+
+Forgot your password? Ask for a new one with the link below. If it wasn't you, do nothing: nothing changes.
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px">Welcome to Timesheets, where you enter your hours each week. Someone — we hope you — asked to create a login for <strong>{{ address }}</strong>. Choose a password with the link below and your login is ready.</p>
+<p style="margin:0 0 12px">The link works once, until <strong>{{ until }}</strong>. It is for you alone: please don't forward it. If it wasn't you, do nothing: no login is created.</p>
+{% endblock %}
+{% block button %}Choose my password{% endblock %}

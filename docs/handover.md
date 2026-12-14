@@ -33,7 +33,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-214).
+[decisions](decisions/README.md) (D-01 … D-216).
 
 ## Start it
 
@@ -62,7 +62,7 @@ tasks.py test`), which starts the Docker database first. Either runs, in order: 
 forgotten migration", Django's system check, the unit and integration tests with coverage, and
 the browser tests (Playwright, Chromium).
 
-- **528 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
+- **535 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
   ([D-206](decisions/D-206-change-17-postgresql-only.md)). The unit and integration tests run with the app login's rights
   ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)); one rehearses a full backup and restore.
 - **GitHub Actions** runs the same script on every push and pull request,
@@ -70,7 +70,7 @@ the browser tests (Playwright, Chromium).
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-444).
+  catalogue of every rule's test (T-01 … T-451).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -133,9 +133,10 @@ quietly; the notes say what is there today and what to watch for.
    is one command (`send_timesheet_reminders --scheduled`, safe to call repeatedly); emails are
    sent inside the web request after the database commit. Decide on cron, a cloud scheduler or
    a queue (Celery, RQ …), and whether email should move off the request.
-3. **Company login / single sign-on.** People sign up with an invitation from HR and log in with
-   a password (Argon2, lockout, reset by email, logins that end by themselves; D-197 – D-201).
-   There is no SSO, no SAML/OIDC and no MFA.
+3. **Company login / single sign-on.** The team leader decided: no SSO. Employees create their
+   own login with a link sent to their company email (or an HR invitation) and log in with a
+   password (Argon2, lockout, reset by email, logins that end by themselves; D-197 – D-201,
+   D-215, D-216). There is no SAML/OIDC and no MFA: decide whether two-step sign-in is needed.
 4. **Real email.** Mail is refused unless it goes to a local test inbox
    (`EMAIL_LOCAL_ONLY`, `notifications.E001`, D-175); only addresses of the company domain are
    ever emailed. The production skeleton already switches the local-only rule off
@@ -219,8 +220,10 @@ DONE" above.
 
 1. Decide all eight "NOT DONE" items (server and HTTPS, scheduler, login, real email, backups,
    monitoring, hosting, moving data).
-2. ✅ **Done in the code (Change 16, D-198):** sign-up only through an invitation HR emails to the
-   employee's company address. Still yours: real email (NOT DONE, 4), or SSO instead.
+2. ✅ **Done in the code (Change 16 and 19, D-198, D-215):** a login is made only with a one-time
+   link sent to the employee's company address — asked for on "Create your login", or an HR
+   invitation; HR admins hear of every new login with a role (D-216). Still yours: **real email**
+   (NOT DONE, 4): without it nobody can create a login.
 3. Decide who may see hourly rates. Managers (their tree) and payroll (everyone) see them on
    Project budget, and a salaried person's rate × 2,080 is the salary; the page also shows
    each rate used, so a raise can be read off.

@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.4 | [Change 18 – The company's employee file as it is](#54--change-18--the-companys-employee-file-as-it-is) | commit pending | 2026-12-14 |
+| 5.5 | [Change 19 – Employees create their own login](#55--change-19--employees-create-their-own-login) | commit pending | 2026-12-14 |
+| 5.4 | [Change 18 – The company's employee file as it is](#54--change-18--the-companys-employee-file-as-it-is) | `83bbf5d` | 2026-12-14 |
 | 5.3 | [Change 17 – PostgreSQL only, secured as in a company](#53--change-17--postgresql-only-secured-as-in-a-company) | `561facf` | 2026-12-14 |
 | 5.2 | [Change 16 – Ready for real data, Part C: imports and guards](#52--change-16--ready-for-real-data-part-c-imports-and-guards) | `5274f9e` | 2026-12-10 |
 | 5.1 | [Change 16 – Ready for real data, Part B: who viewed pay](#51--change-16--ready-for-real-data-part-b-who-viewed-pay) | `388d9ef` | 2026-12-10 |
@@ -41,6 +42,29 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.5 – Change 19 – Employees create their own login
+
+No company SSO: an employee whose company email is in the app creates their own login, proving the
+address is theirs with a link sent to it ([D-215](docs/decisions/D-215-change-19-create-your-own-login.md), [D-216](docs/decisions/D-216-change-19-hr-hears-of-logins-with-a-role.md), T-445 … T-451).
+- **Create your login** on the login page: type the company email; the page answers the same
+  whatever was typed, in about the same time. An active employee without a login gets a one-time
+  link (1 hour, used once, only its hash stored) to choose a password and is logged in; one who
+  has a login gets an email saying so, pointing to "Forgot your password?"; nobody else gets
+  anything.
+- **One request count** with "Forgot your password?" (3 an hour per address, 10 per network
+  address). Every request, link, use and expiry is audited; an address of nobody only as a
+  fingerprint. Without email the page says it is unavailable and to contact HR.
+- **HR invitations stay**, with the same link code and password page.
+- **A new login with the HR admin or payroll role** emails every other HR admin (no pay).
+- **Migrations:** `directory 0008`, `notifications 0003` (choices only, no SQL).
+- **GitHub fixed:** the runs for Changes 17 and 18 stopped at their first step: the workflow's
+  database step, rewritten in Change 17, broke a style rule of the workflow checker (shellcheck
+  SC2129), so their tests never ran on GitHub. The step now writes its four lines at once; the
+  pre-commit checks and the history scan pass. T-374 no longer asks a real database whether it
+  is migrated (it waited two minutes where it isn't, as on GitHub).
+- **Tests:** 535 (480 + 55 browser, none skipped), coverage 98.82 %; every new rule passed
+  the "remove one rule" check (18 of 18 caught).
 
 ## 5.4 – Change 18 – The company's employee file as it is
 

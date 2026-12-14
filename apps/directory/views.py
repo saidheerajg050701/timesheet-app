@@ -24,6 +24,7 @@ from apps.directory.services import (
     lockout,
     palette,
     password_reset,
+    self_signup,
     sessions,
 )
 from apps.directory.services import styleguide as styleguide_service
@@ -68,18 +69,25 @@ def admin_login(request):
     return redirect_to_login(request.GET.get("next") or reverse("admin:index"))
 
 
-# --- one-time links: sign-up by invitation, forgot password (Change 16, D-197–D-199) --------
+# --- one-time links: create your login, invitations, forgot password (D-197–D-199, D-215) ----
 
 INVITATION_KEY, RESET_KEY = "invitation", "password_reset"  # session: the link's hash
+# The links that make a login: the one asked for on "Create your login" (D-215), and an HR
+# invitation (D-198). Both open the same password page.
+SIGNUP_KINDS = (AccountLink.Kind.LOGIN, AccountLink.Kind.INVITATION)
 
 
-def _take_link(request, kind, key, token, page):
+def _valid_link(kinds, hashed, now):
+    return next((link for kind in kinds if (link := links.find_valid(kind, hashed, now))), None)
+
+
+def _take_link(request, kinds, key, token, page):
     """The address in the email. The secret is taken out of it at once: the person goes on at
     `page`, whose address holds nothing. Only setting the password uses the link up, so a mail
     program that opens it first does no harm."""
     hashed = links.hash_of(token)
-    if links.find_valid(kind, hashed, timezone.now()) is None:
-        return render(request, "registration/link_ended.html", {"kind": kind}, status=410)
+    if _valid_link(kinds, hashed, timezone.now()) is None:
+        return render(request, "registration/link_ended.html", {"kind": kinds[0]}, status=410)
     request.session[key] = hashed
     return redirect(page)
 
@@ -94,20 +102,23 @@ def signup_link(request, token):
             "invitation again.",
         )
         return redirect("home")
-    return _take_link(request, AccountLink.Kind.INVITATION, INVITATION_KEY, token, "signup")
+    return _take_link(request, SIGNUP_KINDS, INVITATION_KEY, token, "signup")
 
 
 @login_not_required
 def signup(request):
-    """Sign up with an invitation (FR-2, D-198); without one the page says to ask HR."""
+    """Choose a password with a "Create your login" link or an invitation (FR-2, D-198, D-215);
+    without a link, "Create your login" asks for the company email."""
     if request.user.is_authenticated:
         return redirect("home")
-    kind, hashed = AccountLink.Kind.INVITATION, request.session.get(INVITATION_KEY)
-    link = links.find_valid(kind, hashed, timezone.now())
+    hashed = request.session.get(INVITATION_KEY)
+    link = _valid_link(SIGNUP_KINDS, hashed, timezone.now())
     if link is None:
         if hashed:
+            kind = AccountLink.Kind.LOGIN
             return render(request, "registration/link_ended.html", {"kind": kind}, status=410)
-        return render(request, "registration/signup_by_invitation.html")
+        return create_login(request)
+    kind = link.kind
     form = NewPasswordForm(link.employee, request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = invitations.accept(link, form.cleaned_data["password1"], now=timezone.now())
@@ -118,6 +129,27 @@ def signup(request):
         messages.success(request, f"Welcome, {user.employee.first_name}! Your account is ready.")
         return _logged_in(request, redirect("home"), user)
     return render(request, "registration/signup.html", {"form": form, "employee": link.employee})
+
+
+def create_login(request):
+    """ "Create your login" (D-215): the company email in, the same answer out, whoever asks for
+    whatever address. Without email nobody can create a login here."""
+    form = ForgotPasswordForm(request.POST or None)
+    sent = request.method == "POST" and form.is_valid()
+    if sent:
+        self_signup.request_login(
+            form.cleaned_data["email"], client_address(request), now=timezone.now()
+        )
+    return render(
+        request,
+        "registration/create_login.html",
+        {
+            "form": form,
+            "sent": sent,
+            "unavailable": bool(self_signup.unavailable()),
+            "minutes": int(self_signup.LIFETIME.total_seconds() // 60),
+        },
+    )
 
 
 @login_not_required
@@ -144,7 +176,7 @@ def forgot_password(request):
 @login_not_required
 @require_GET
 def reset_link(request, token):
-    return _take_link(request, AccountLink.Kind.RESET, RESET_KEY, token, "reset_password")
+    return _take_link(request, (AccountLink.Kind.RESET,), RESET_KEY, token, "reset_password")
 
 
 @login_not_required

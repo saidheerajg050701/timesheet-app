@@ -12,7 +12,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.directory.models import AccountLink
+from apps.directory.models import AccountLink, Employee
 from apps.directory.services.permissions import approvers_for
 from apps.notifications.models import EmailLog
 from apps.notifications.services.changes import compare, reopening
@@ -89,6 +89,12 @@ def subject_for(kind, c):
             return "Your invitation to Timesheets"
         case Kind.RESET:
             return "Reset your Timesheets password"
+        case Kind.LOGIN_LINK:
+            return "Create your Timesheets login"
+        case Kind.HAS_LOGIN:
+            return "You already have a Timesheets login"
+        case Kind.ROLE_LOGIN:
+            return f"New Timesheets login with the {c['roles']} role: {c['person']}"
     raise ValueError(f"Unknown email kind {kind!r}")
 
 
@@ -337,3 +343,45 @@ def invitation_emails(link_pk, token):
 
 def password_reset_emails(link_pk, token):
     return _link_email(Kind.RESET, link_pk, "reset_link", token)
+
+
+def login_link_emails(link_pk, token):
+    """The link to create a login, to the address that asked (D-215)."""
+    return _link_email(Kind.LOGIN_LINK, link_pk, "signup_link", token)
+
+
+def has_login_emails(employee_pk, at):
+    """Someone with a login asked to create one: they hear they have one, and how to get back in
+    (D-215). No secret in it: "Forgot your password?" sends its own link."""
+    employee = Employee.objects.get(pk=employee_pk)
+    context = {"link": link("forgot_password"), "address": employee.email}
+    return [make(Kind.HAS_LOGIN, f"has-login:{employee.employee_code}:{at}", employee, context)]
+
+
+def role_login_emails(audit_pk):
+    """A login with the HR admin or payroll role was created: every other active HR admin with a
+    login hears of it (D-216). Who and which role — never pay."""
+    row = AuditLog.objects.get(pk=audit_pk)
+    person = Employee.objects.get(email=row.entity_id)
+    hr = (
+        Employee.objects.filter(is_admin=True, status=Employee.Status.ACTIVE, account__isnull=False)
+        .exclude(pk=person.pk)
+        .order_by("employee_code")
+    )
+    context = {
+        "person": full_name(person),
+        "code": person.employee_code,
+        "roles": " and ".join(row.after["roles"]),
+        "via": row.after["via"],
+        "when": moment(row.created_at),
+        "link": link("admin:directory_employee_change", person.pk),
+    }
+    return [
+        make(
+            Kind.ROLE_LOGIN,
+            f"role-login:{person.employee_code}:{row.pk}:{admin.employee_code}",
+            admin,
+            context,
+        )  # fmt: skip
+        for admin in hr
+    ]

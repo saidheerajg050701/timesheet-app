@@ -35,3 +35,7 @@ guess, short-lived, and useless to anyone who reads the database, a log or the e
 - **Checked by:** [T-375](../testing.md#t-375), [T-379](../testing.md#t-379), [T-398](../testing.md#t-398)
 - **Cited in code:** [`apps/directory/services/links.py`](../../apps/directory/services/links.py), [`apps/directory/models.py`](../../apps/directory/models.py), [`apps/directory/logs.py`](../../apps/directory/logs.py), [`apps/directory/views.py`](../../apps/directory/views.py)
 - **Related decisions:** [D-175](D-175-change-13-email-notifications-local-only.md), [D-195](D-195-refactor-r4c-server-errors-are-logged-without-data.md)
+
+## Changed by Change 19
+
+[D-215](D-215-change-19-create-your-own-login.md): a third kind of link, LOGIN ("Create your login"), through the same code.

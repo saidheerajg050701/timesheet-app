@@ -40,10 +40,18 @@ written to the audit log with your name. Nothing can be deleted: deactivate inst
   `uv run python manage.py createsuperuser` (asks for the employee code, e.g. EMP-0007). In an app
   with no active HR admin yet, it makes that person the first one (audited).
 
-## Invitations
+## Logins and invitations
 
-Nobody can sign up without one. An invitation is an email to the employee's company address with
-a personal link that works once, for 7 days; it names no role and no pay.
+Employees **create their own login**: on the login page, **Create your login** emails a link to
+their company address — only if they are an active employee here without a login; the page says
+the same to everybody. You don't need to do anything. When a login is created for someone with
+the **HR admin** or **payroll** role, every other HR admin gets an email "New Timesheets login with
+the … role": if you didn't expect it, open their page and deactivate them or take the role away.
+Every request and link is in the audit log (LoginRequest, LoginLink).
+
+**Invitations** are the extra option, e.g. for someone who can't find the page: an email to the
+employee's company address with a personal link that works once, for 7 days; it names no role and
+no pay.
 - **One person:** their page → **Send invitation**. In **Team**, the page of someone without an
   account shows "no login account yet" with the same link.
 - **Several:** select them in the employee list → action **Send an invitation**.

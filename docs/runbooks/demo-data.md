@@ -54,16 +54,18 @@ All use your `DEMO_PASSWORD`.
 
 ### For trying sign-up
 
-Sign-up needs an invitation ([HR guide](../user-guides/hr-admin.md#invitations)), and an invitation needs email: in Docker it is
-on (read the mail at http://127.0.0.1:8025); elsewhere turn it on first
-([email testing](email-testing.md)). Log in as `hr@`, open the person in Admin → Employees:
+Creating a login needs email: in Docker it is on (read the mail at http://127.0.0.1:8025);
+elsewhere turn it on first ([email testing](email-testing.md)). On the login page choose
+**Create your login** and type an address — the page answers the same every time:
 
-| Person | Expected result |
+| Address | Expected email |
 |---|---|
-| `qa1@`, `ops1@`, `ops2@yourcompany.com` | ✅ **Send invitation** is offered; the link in the email leads to choosing a password |
-| `former@yourcompany.com` (inactive) | ❌ no Send invitation |
-| `dev1@yourcompany.com` (has an account) | ❌ no Send invitation |
-| `/signup/` without an invitation | ❌ "Ask HR to send your invitation" |
+| `qa1@`, `ops1@`, `ops2@yourcompany.com` | ✅ "Create your Timesheets login" with a link to choose a password |
+| `dev1@yourcompany.com` (has a login) | ✅ "You already have a Timesheets login", pointing to "Forgot your password?" |
+| `former@yourcompany.com` (inactive), `nobody@yourcompany.com` | ❌ none |
+
+HR can also send an invitation from the person's page in Admin → Employees
+([HR guide](../user-guides/hr-admin.md#logins-and-invitations)).
 
 ## Start over with fresh demo data
 

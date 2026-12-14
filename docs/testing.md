@@ -1,17 +1,17 @@
 # Testing
 
-How the app is tested, how to run the tests, and every catalogued test (T-01 … T-444)
+How the app is tested, how to run the tests, and every catalogued test (T-01 … T-451)
 with what it checks, where it lives and its status. Tests never touch your real databases.
 
-**Latest full run** (`bash scripts/test_all.sh`, December 14, 2026, after Change 18), on
+**Latest full run** (`bash scripts/test_all.sh`, December 14, 2026, after Change 19), on
 PostgreSQL 18 — the only database since Change 17 ([D-206](decisions/D-206-change-17-postgresql-only.md)):
 
 | Where | Unit + integration | Browser (e2e) | Coverage |
 |---|---|---|---|
-| PostgreSQL 18 in Docker (`docker compose run --rm tests`) | 474 passed | 54 passed | **98.80 %** |
+| PostgreSQL 18 in Docker (`docker compose run --rm tests`) | 480 passed | 55 passed | **98.82 %** |
 
-528 tests in all, none skipped. Parametrised cases are counted separately. The script fails
-below 80 % coverage. The 444 catalogued tests (two retired) are the ones with an ID; the rest are small helper
+535 tests in all, none skipped. Parametrised cases are counted separately. The script fails
+below 80 % coverage. The 451 catalogued tests (two retired) are the ones with an ID; the rest are small helper
 checks without one (D-17). The unit and integration tests run with the **app login's rights**
 ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)): each test's own transaction acts as the app login (`app_login` in
 `tests/conftest.py`), so a rule that needs more than reading and writing rows — or that changes
@@ -136,6 +136,7 @@ tests/
       test_import_employees.py
       test_data_import.py # Change 16: teams, employees, projects, pay from CSV and Excel (T-407 – T-415)
       test_company_file.py # Change 18: the company's own employee file, matched; roles; leavers (T-432 – T-437)
+      test_create_login.py # Change 19: Create your login by a link to the company email; HR told of roles (T-445 – T-450)
       test_palette.py     # Change 15: the command palette finds only what a person may open; every result opens (T-331, T-332)
       test_seed_demo.py
   timesheets/
@@ -255,8 +256,8 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
   fixture (notifications on, returns Django's in-memory mailbox — nothing is really sent) and
   wraps the action in `django_capture_on_commit_callbacks(execute=True)`, because emails go out
   only after the action commits (D-175).
-- If it checks a rule, give it the next ID (**T-445**, …): its docstring starts with the ID, e.g.
-  `"""T-445: …"""` (D-16, D-17), and add a row to the table below in the same change.
+- If it checks a rule, give it the next ID (**T-452**, …): its docstring starts with the ID, e.g.
+  `"""T-452: …"""` (D-16, D-17), and add a row to the table below in the same change.
 
 ## Coverage targets
 
@@ -269,7 +270,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | ID | Area | Test case | Expected | File and test | Status |
 |---|---|---|---|---|---|
 | <a id="t-01"></a>T-01 | Sign-up | Address with another domain | Can't get an account, look-alike domains neither | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_wrong_domain_is_refused` | ✅ Pass |
-| <a id="t-02"></a>T-02 | Sign-up | Signing up without an invitation | No form, "ask HR"; a form sent by hand creates nothing (D-198) | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_email_not_in_directory_is_refused_with_contact_hr` | ✅ Pass |
+| <a id="t-02"></a>T-02 | Sign-up | Signing up without an invitation | No form, "ask HR"; a form sent by hand creates nothing (D-198) *Since Change 19:* without a link the page asks only for the company email (D-215). | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_email_not_in_directory_is_refused_with_contact_hr` | ✅ Pass |
 | <a id="t-03"></a>T-03 | Sign-up | Inactive employee | Can't get an account | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_inactive_employee_is_refused` | ✅ Pass |
 | <a id="t-04"></a>T-04 | Sign-up | Employee already has account | "Already exists" | [`directory/unit/test_signup.py`](../tests/directory/unit/test_signup.py) `test_existing_account_is_refused` | ✅ Pass |
 | <a id="t-05"></a>T-05 | Sign-up | Invitation opened, password chosen | Account created for that employee, address stored lower-case, logged in, audited | [`directory/integration/test_auth_views.py`](../tests/directory/integration/test_auth_views.py) `test_signup_creates_account_with_lowercase_email` | ✅ Pass |
@@ -413,7 +414,7 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-143"></a>T-143 | Admin | Employee CSV export round-trip | Import columns + end_date; formula cells exported as `'=…` and read back unchanged; exporting then importing changes nothing; list filters apply; EXPORT audit row (D-92) | [`directory/integration/test_admin_csv.py`](../tests/directory/integration/test_admin_csv.py) `test_csv_export_round_trip` | ✅ Pass |
 | <a id="t-144"></a>T-144 | Admin | Admin access 403s | Employee, manager, payroll-only and payroll+manager users → 403 on `/admin/`, model pages, import, export, reset password and actions; anonymous → `/login/`; a deactivated admin's session ends (D-93, D-29) | [`directory/integration/test_admin_edit.py`](../tests/directory/integration/test_admin_edit.py) `test_only_directory_admins_reach_admin` | ✅ Pass |
 | <a id="t-145"></a>T-145 | Admin | Search and filters | Employees by name, manager, payroll flag, status, department; teams by name; timesheets by status; AuditLog by action, actor, entity type and date range (D-93) | [`directory/integration/test_admin_edit.py`](../tests/directory/integration/test_admin_edit.py) `test_search_and_filters` | ✅ Pass |
-| <a id="t-146"></a>T-146 | E2E | Sign-up by invitation in a real browser | Without one the page says to ask HR; HR sends one from the person's Admin page; its link leads to a password and into the app (D-198) | [`e2e/test_auth.py`](../tests/e2e/test_auth.py) `test_signup_refused_then_accepted` | ✅ Pass |
+| <a id="t-146"></a>T-146 | E2E | Sign-up by invitation in a real browser | Without one the page says to ask HR; HR sends one from the person's Admin page; its link leads to a password and into the app (D-198) *Since Change 19:* without a link the page is "Create your login" (D-215). | [`e2e/test_auth.py`](../tests/e2e/test_auth.py) `test_signup_refused_then_accepted` | ✅ Pass |
 | <a id="t-147"></a>T-147 | E2E | Save a draft, then submit before Saturday 12:00 (fixed clock: Wed Oct 21 10:00) | I-001 08:00–13:00 and a Break 13:00–14:00 on Monday; "+ Add row" for I-001 again shows the "already has a row" notice; reopening the I-001 cell lists its slot plus an empty, focused one, filled with 14:00–17:00 → the cell shows "8.00 · 2 slots", Total worked hours 8.00 (Break not counted); saved as Draft (3 entries); reopening shows both slots, reasons and the tooltip "08:00–13:00, 14:00–17:00"; Submit → Submitted and read-only, still "8.00 · 2 slots" (D-127) | [`e2e/test_timesheets.py`](../tests/e2e/test_timesheets.py) `test_save_draft_then_submit_before_the_deadline` | ✅ Pass |
 | <a id="t-148"></a>T-148 | E2E | Week after the deadline (clock moved to Sat Oct 24 12:00) | The draft week shows Locked, with no inputs, Save draft or Submit | [`e2e/test_timesheets.py`](../tests/e2e/test_timesheets.py) `test_week_locks_after_the_deadline` | ✅ Pass |
 | <a id="t-149"></a>T-149 | E2E | Change request → manager Edit directly | Employee sends a request; manager edits Monday's end time and saves; the employee sees the week Submitted with 18:00; UPDATE audit row linked to the request, actor = manager | [`e2e/test_approvals.py`](../tests/e2e/test_approvals.py) `test_change_request_then_manager_edits_directly` | ✅ Pass |
@@ -712,6 +713,13 @@ databases only (D-105, D-176). `SCREENSHOT_ONLY=dashboard,approvals` limits it t
 | <a id="t-442"></a>T-442 | Tooling | Tasks wait for the start-up | In Docker demo and the reminder tasks wait (migrate --check on both databases, allowed to the app login) then run, or stop after two minutes with one line; on your own computer they migrate first (D-214) | `tests/site/test_docker_and_any_os.py` | ✅ Pass |
 | <a id="t-443"></a>T-443 | E2E | HR imports the company file as it is | The example Excel downloaded and uploaded unchanged, columns matched, checked without a date question, confirmed; the saved matching offered again (D-210) | `tests/e2e/test_import.py` | ✅ Pass |
 | <a id="t-444"></a>T-444 | E2E | Days after the last working day are marked | Marked "After last working day", can't be opened; the browser's week total leaves their hours out while typing (D-213) | `tests/e2e/test_timesheets.py` | ✅ Pass |
+| <a id="t-445"></a>T-445 | Login | Create your login answers the same whatever was typed | The same page for an employee without a login, an unknown address, someone with a login, an inactive or ended employee, a disabled login, another domain and a request over the limit; only the first gets the link, the one with a login an email pointing to "Forgot your password?" (no secret); every answer takes the set minimum time (D-215) | `tests/directory/integration/test_create_login.py` | ✅ Pass |
+| <a id="t-446"></a>T-446 | Login | The link makes the login once, within an hour | Hash only; one hour; opening it uses nothing; the password rules; logs in; used, expired or replaced: "no longer works"; requests, links and the login audited, an address of nobody only as a fingerprint (D-215, D-197) | `tests/directory/integration/test_create_login.py` | ✅ Pass |
+| <a id="t-447"></a>T-447 | Login | Without email nobody creates a login | The page says it is unavailable and to contact HR, has no form; a request sent by hand makes no link and no login (D-215) | `tests/directory/integration/test_create_login.py` | ✅ Pass |
+| <a id="t-448"></a>T-448 | Login | Both pages share one count | "Forgot your password?" and "Create your login" together: 3 link requests an hour per address, 10 per network address (D-215, D-199) | `tests/directory/integration/test_create_login.py` | ✅ Pass |
+| <a id="t-449"></a>T-449 | Login | HR hears of a login with a role | A login made for someone with the payroll or HR admin role — by the new link or an invitation (the same code) — emails every other active HR admin with a login, never pay; an HR admin's own login tells the others; no role: nobody (D-216) | `tests/directory/integration/test_create_login.py` | ✅ Pass |
+| <a id="t-450"></a>T-450 | Login | Create your login is on the login page | The login page offers it next to "Forgot your password?"; it asks for the company email (D-215) | `tests/directory/integration/test_create_login.py` | ✅ Pass |
+| <a id="t-451"></a>T-451 | E2E | Create your login, then forgot password | In a browser: Create your login → the emailed link → a password → logged in; log out; Forgot your password? → the link → a new password; logged in with it, not with the first (D-215, D-199) | `tests/e2e/test_auth.py` | ✅ Pass |
 
 ### Notes on how existing tests were updated
 

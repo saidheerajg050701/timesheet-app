@@ -14,6 +14,9 @@ class EmailLog(models.Model):  # one row per email per recipient (D-175)
         EDITED = "EDITED", "Edited by the manager"
         INVITATION = "INVITATION", "Invitation to sign up"  # Change 16 (D-198)
         RESET = "RESET", "Password reset link"  # D-199
+        LOGIN_LINK = "LOGIN_LINK", "Create your login link"  # Change 19 (D-215)
+        HAS_LOGIN = "HAS_LOGIN", "You already have a login"  # D-215
+        ROLE_LOGIN = "ROLE_LOGIN", "New login with a role"  # to HR admins (D-216)
 
     class Status(models.TextChoices):
         QUEUED = "QUEUED"  # the row is written, sending is under way

@@ -18,11 +18,12 @@ def test_wrong_domain_is_refused():
 
 
 @pytest.mark.django_db
-def test_signing_up_without_an_invitation_is_refused(client, employee):
-    """T-02: without an invitation the sign-up page has no form and says to ask HR; a form sent
-    by hand, for an unknown address or a real employee's, creates nothing (D-198)."""
+def test_signing_up_without_a_link_is_refused(client, employee):
+    """T-02: without a link the sign-up page asks only for the company email ("Create your
+    login", D-215) and has no password form; a password form sent by hand, for an unknown
+    address or a real employee's, creates nothing (D-198)."""
     page = client.get(reverse("signup")).content.decode()
-    assert "Ask HR to send your invitation" in page and "password1" not in page
+    assert "Create your login" in page and "password1" not in page
     for email in ("nobody@yourcompany.com", employee.email):
         data = {
             "email": email,
@@ -30,7 +31,7 @@ def test_signing_up_without_an_invitation_is_refused(client, employee):
             "password2": "Long-Enough-Pass-1",
         }
         answer = client.post(reverse("signup"), data)
-        assert "Ask HR to send your invitation" in answer.content.decode()
+        assert "password1" not in answer.content.decode()
     assert not User.objects.exists() and "_auth_user_id" not in client.session
 
 

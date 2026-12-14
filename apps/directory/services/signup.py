@@ -1,7 +1,9 @@
-"""Sign-up by invitation (FR-2; Change 16, D-198): who may get an account, and making it.
+"""Who may get a login, and making it (FR-2; Change 16, D-198; Change 19, D-215).
 
-An account is made only through a valid invitation link (services/invitations.py), or with the
-createsuperuser command for the first admin.
+A login is made only through a valid one-time link — the one an employee asks for on "Create
+your login" (services/self_signup.py) or an HR invitation (services/invitations.py) — or with
+the createsuperuser command for the first admin. A login with the HR admin or payroll role is
+told to the other HR admins by email (D-216).
 """
 
 from dataclasses import dataclass
@@ -65,8 +67,12 @@ def check_eligibility(employee):
     return Eligibility(employee)
 
 
-def create_account(employee, password):
-    """Create the account (Argon2 hash) linked to the directory record and audit it.
+VIA = {"INVITATION": "invitation", "LOGIN": "login link"}
+
+
+def create_account(employee, password, via="INVITATION"):
+    """Create the account (Argon2 hash) linked to the directory record and audit it; `via` is the
+    kind of link that proved the address.
 
     Returns (user, None), or (None, Eligibility) when the employee may not have one, or when
     someone else created it meanwhile.
@@ -77,13 +83,19 @@ def create_account(employee, password):
     try:
         with transaction.atomic():
             user = get_user_model().objects.create_user(password=password, employee=employee)
-            record(
+            roles = [name for name, has in (("HR admin", employee.is_admin),
+                                            ("Payroll", employee.is_payroll)) if has]  # fmt: skip
+            row = record(
                 AuditLog.Action.CREATE,
                 "User",
                 user.email,
                 actor=employee,
-                after={"email": user.email, "via": "invitation"},
+                after={"email": user.email, "via": VIA.get(via, via), "roles": roles},
             )
+            if roles:  # the other HR admins hear of it (D-216)
+                from apps.notifications.services import events
+
+                events.role_login_created(row)
     except IntegrityError:
         return None, Eligibility(employee, Refusal.ACCOUNT_EXISTS)
     return user, None

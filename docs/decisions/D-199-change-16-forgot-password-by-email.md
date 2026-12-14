@@ -32,3 +32,7 @@ themselves, without the page telling a stranger who has an account.
 - **Checked by:** [T-381](../testing.md#t-381), [T-382](../testing.md#t-382), [T-383](../testing.md#t-383), [T-392](../testing.md#t-392)
 - **Cited in code:** [`apps/directory/services/password_reset.py`](../../apps/directory/services/password_reset.py), [`apps/directory/views.py`](../../apps/directory/views.py), [`config/settings/base.py`](../../config/settings/base.py)
 - **Related decisions:** [D-197](D-197-change-16-one-time-links-by-email.md), [D-91](D-091-password-reset-by-hr.md)
+
+## Changed by Change 19
+
+[D-215](D-215-change-19-create-your-own-login.md): its request count is shared with "Create your login" (link_requests.py).

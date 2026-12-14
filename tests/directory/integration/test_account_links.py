@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.directory.models import AccountLink, Employee, ResetRequest, User
-from apps.directory.services import invitations, links, password_reset
+from apps.directory.services import invitations, link_requests, links
 from apps.notifications.models import EmailLog
 from tests.factories import TEST_PASSWORD, EmployeeFactory, UserFactory
 
@@ -333,7 +333,7 @@ def test_reset_requests_are_limited(org, client, sent, clock, settings):
     waits = []
     settings.PASSWORD_RESET_MIN_SECONDS = 1.0
     pause = pytest.MonkeyPatch()
-    pause.setattr(password_reset.time, "sleep", waits.append)
+    pause.setattr(link_requests.time, "sleep", waits.append)
     started = time.monotonic()
     ask(client, "nobody9@yourcompany.com")
     pause.undo()

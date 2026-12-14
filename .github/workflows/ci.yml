@@ -110,10 +110,12 @@ jobs:
           PAYROLL_DB_PASSWORD: ci-throwaway-payroll-app
         run: |
           psql --host localhost --username postgres --dbname postgres --set ON_ERROR_STOP=1 --file docker/postgres/10-create-databases.sql
-          echo "DATABASE_URL=postgres://timesheet_app:ci-throwaway-app@localhost:5432/timesheet" >> "$GITHUB_ENV"
-          echo "PAYROLL_DATABASE_URL=postgres://timesheet_payroll_app:ci-throwaway-payroll-app@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
-          echo "DATABASE_OWNER_URL=postgres://timesheet_owner:ci-throwaway-owner@localhost:5432/timesheet" >> "$GITHUB_ENV"
-          echo "PAYROLL_DATABASE_OWNER_URL=postgres://timesheet_payroll_owner:ci-throwaway-payroll-owner@localhost:5432/timesheet_payroll" >> "$GITHUB_ENV"
+          {
+            echo "DATABASE_URL=postgres://timesheet_app:ci-throwaway-app@localhost:5432/timesheet"
+            echo "PAYROLL_DATABASE_URL=postgres://timesheet_payroll_app:ci-throwaway-payroll-app@localhost:5432/timesheet_payroll"
+            echo "DATABASE_OWNER_URL=postgres://timesheet_owner:ci-throwaway-owner@localhost:5432/timesheet"
+            echo "PAYROLL_DATABASE_OWNER_URL=postgres://timesheet_payroll_owner:ci-throwaway-payroll-owner@localhost:5432/timesheet_payroll"
+          } >> "$GITHUB_ENV"
 
       - name: Lint, Django checks, tests with coverage, browser tests
         run: bash scripts/test_all.sh

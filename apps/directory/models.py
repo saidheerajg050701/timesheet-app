@@ -80,13 +80,15 @@ class User(AbstractUser):  # login account — exists before the first migrate (
 
 
 class AccountLink(models.Model):
-    """A one-time link sent by email: an invitation to sign up, or a password reset (Change 16,
-    D-197). Only the SHA-256 of its secret is stored; apps/directory/services/links.py is the
-    only code that makes, checks, uses and ends one."""
+    """A one-time link sent by email: an invitation to sign up, a password reset (Change 16,
+    D-197), or the link an employee asks for to create their own login (Change 19, D-215). Only
+    the SHA-256 of its secret is stored; apps/directory/services/links.py is the only code that
+    makes, checks, uses and ends one."""
 
     class Kind(models.TextChoices):
         INVITATION = "INVITATION", "Invitation"
         RESET = "RESET", "Password reset"
+        LOGIN = "LOGIN", "Create your login"
 
     kind = models.CharField(max_length=20, choices=Kind.choices)
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="account_links")
@@ -94,7 +96,7 @@ class AccountLink(models.Model):
     token_hash = models.CharField(max_length=64, unique=True)
     created_at = models.DateTimeField()
     expires_at = models.DateTimeField()
-    created_by = models.ForeignKey(  # the HR admin; empty for "Forgot your password?"
+    created_by = models.ForeignKey(  # the HR admin; empty for links people ask for themselves
         Employee, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     # At most one of these is ever set; none of them = the link is open.
@@ -133,8 +135,9 @@ class Invitation(AccountLink):
 
 
 class ResetRequest(models.Model):
-    """One "Forgot your password?" request, kept for a day to count them (D-199). The address
-    typed is stored as a keyed hash only, whether or not anyone has it."""
+    """One request for a link by email — "Forgot your password?" (D-199) or "Create your login"
+    (D-215), counted together — kept for a day to count them. The address typed is stored as a
+    keyed hash only, whether or not anyone has it."""
 
     address_hash = models.CharField(max_length=64, db_index=True)
     network = models.CharField(max_length=45, db_index=True)

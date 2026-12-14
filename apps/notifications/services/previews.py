@@ -165,6 +165,26 @@ def sample_context(kind):
                 "address": "dev2@yourcompany.com",
                 "until": messages.moment(_at(WEEK, 10)),
             }
+        case Kind.LOGIN_LINK:  # Change 19 (D-215)
+            return {
+                "link": "http://127.0.0.1:8000/signup/an-example-not-a-real-link/",
+                "address": "dev2@yourcompany.com",
+                "until": messages.moment(_at(WEEK, 10)),
+            }
+        case Kind.HAS_LOGIN:
+            return {
+                "link": "http://127.0.0.1:8000/password/forgot/",
+                "address": "dev2@yourcompany.com",
+            }
+        case Kind.ROLE_LOGIN:  # D-216
+            return {
+                "person": "Omar Diaz",
+                "code": "FINANCE",
+                "roles": "Payroll",
+                "via": "login link",
+                "when": messages.moment(_at(WEEK, 10)),
+                "link": "http://127.0.0.1:8000/admin/directory/employee/1/change/",
+            }
     raise ValueError(f"Unknown email kind {kind!r}")
 
 

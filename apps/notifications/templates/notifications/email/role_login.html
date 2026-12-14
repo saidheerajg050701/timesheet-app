@@ -1,0 +1,6 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px"><strong>{{ person }}</strong> ({{ code }}) created a Timesheets login on {{ when }}, by {{ via }}. They have the <strong>{{ roles }}</strong> role.</p>
+<p style="margin:0 0 12px">If you didn't expect this, open their page in Admin → Employees and deactivate them, or take the role away.</p>
+{% endblock %}
+{% block button %}Open their page{% endblock %}

@@ -113,12 +113,13 @@ def revoke(actor, link, *, now):
 
 
 def accept(link, password, *, now):
-    """Use the invitation up and make the account: both or neither. Returns the user, or None
-    when the link no longer works or the person may not have an account."""
+    """Use the link up — an invitation or a "Create your login" link (D-215) — and make the
+    account: both or neither. Returns the user, or None when the link no longer works or the
+    person may not have an account."""
     with transaction.atomic():
         if not links.use(link, now=now):
             return None
-        user, refused = create_account(link.employee, password)
+        user, refused = create_account(link.employee, password, via=link.kind)
         if refused:
             transaction.set_rollback(True)
             return None

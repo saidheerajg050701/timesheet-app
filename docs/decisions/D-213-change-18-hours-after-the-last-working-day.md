@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Timesheets
-- **From:** Change 18 – import the company's employee file as it is (commit pending)
+- **From:** Change 18 – import the company's employee file as it is (`83bbf5d`)
 - **Recorded:** 2026-12-14
 
 ## Context

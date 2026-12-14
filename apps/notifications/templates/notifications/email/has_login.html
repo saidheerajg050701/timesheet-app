@@ -1,0 +1,6 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px">Someone — we hope you — asked to create a Timesheets login for <strong>{{ address }}</strong>. You already have one: log in with this address and your password.</p>
+<p style="margin:0 0 12px">Forgot your password? Ask for a new one with the link below. If it wasn't you, do nothing: nothing changes.</p>
+{% endblock %}
+{% block button %}Forgot your password?{% endblock %}

@@ -2,47 +2,25 @@
 
 The page answers the same for every address, whether or not anyone has it, and takes about the
 same time. Only an ACTIVE employee at the company domain who has an account gets an email, with
-a link from services/links.py. Requests are counted per address typed and per network address.
+a link from services/links.py. Requests are counted with "Create your login" (link_requests.py).
 """
 
-import time
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.utils.crypto import salted_hmac
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
-from apps.directory.models import AccountLink, ResetRequest
+from apps.directory.models import AccountLink
 from apps.directory.services import links, lockout
 from apps.directory.services.invitations import email_problem
+from apps.directory.services.link_requests import allowed, at_least_the_usual_time
 from apps.directory.services.signup import company_domain, normalize_email
 
 RESET = AccountLink.Kind.RESET
-WINDOW = timedelta(hours=1)
-KEEP = timedelta(days=1)  # older requests are removed: they are only for counting
-PER_ADDRESS, PER_NETWORK = 3, 10  # requests an hour
 SYSTEM_ACTOR = "forgot_password"
-
-
-def _address_hash(email):
-    return salted_hmac("reset-request", email, algorithm="sha256").hexdigest()
-
-
-def _allowed(email, network, now):
-    """Count this request; False when the address or the network had too many this hour. A
-    refused request isn't counted, so nobody can keep someone else out for longer."""
-    ResetRequest.objects.filter(created_at__lt=now - KEEP).delete()
-    recent = ResetRequest.objects.filter(created_at__gt=now - WINDOW)
-    hashed = _address_hash(email)
-    if recent.filter(address_hash=hashed).count() >= PER_ADDRESS:
-        return False
-    if recent.filter(network=network).count() >= PER_NETWORK:
-        return False
-    ResetRequest.objects.create(address_hash=hashed, network=network, created_at=now)
-    return True
 
 
 def account_for(email):
@@ -58,10 +36,9 @@ def request_reset(email, network, *, now):
     queued — for the tests; the page never shows it."""
     from apps.notifications.services import events
 
-    started = time.monotonic()
     email = normalize_email(email)
-    try:
-        if email_problem() or not _allowed(email, network, now):
+    with at_least_the_usual_time():
+        if email_problem() or not allowed(email, network, now):
             return False
         user = account_for(email)
         if user is None:
@@ -76,10 +53,6 @@ def request_reset(email, network, *, now):
             )
             events.password_reset_requested(link, token)
         return True
-    finally:
-        # Sending an email takes longer than not sending one: every answer takes at least this
-        # long, so the time doesn't tell whether the address exists.
-        time.sleep(max(0.0, settings.PASSWORD_RESET_MIN_SECONDS - (time.monotonic() - started)))
 
 
 def set_password(link, password, *, now):

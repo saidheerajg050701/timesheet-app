@@ -7,9 +7,12 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
 ## Logging in
 
 - Log in at `/login/` with your **company email** and password.
-- **First time?** HR emails you a personal **invitation**. Open its link and choose a password
-  (at least 12 characters, not too common or too close to your email); you are then logged in.
-  The link works once, for 7 days. Expired or lost? Ask HR for a new one.
+- **First time?** On the login page choose **Create your login** and type your company email. If
+  you are in the company's employee list, an email with a link arrives (it works once, for an
+  hour); open it and choose a password (at least 12 characters, not too common or too close to
+  your email); you are then logged in. Already have a login? The email says so and points you to
+  "Forgot your password?". HR can also send you an **invitation** instead: its link works once,
+  for 7 days. Nothing arrives? Check the spelling and the spam folder, or ask HR.
 - **Forgot your password?** Use the link on the login page and type your company email. If it has
   an account, an email with a link arrives; it works once, for an hour. Choosing a new password
   logs you out everywhere else. No email? Check the spelling, or ask HR to reset it.

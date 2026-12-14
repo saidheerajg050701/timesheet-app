@@ -1,5 +1,5 @@
 """One-time links sent by email (Change 16, D-197): the one place that makes, checks, uses and
-ends them, for invitations and for password resets alike.
+ends them, for invitations, password resets and "Create your login" links (D-215) alike.
 
 The secret in the link is 32 random bytes. Only its SHA-256 is stored, so nobody who reads the
 database can use one. A link works once, until it expires, for the employee and the address it
@@ -21,6 +21,7 @@ SYSTEM_ACTOR = "account_links"
 ENTITY = {
     AccountLink.Kind.INVITATION: "Invitation",
     AccountLink.Kind.RESET: "PasswordReset",
+    AccountLink.Kind.LOGIN: "LoginLink",
 }
 PENDING, USED, EXPIRED, REVOKED = "Pending", "Used", "Expired", "Revoked"
 

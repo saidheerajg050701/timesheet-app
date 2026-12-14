@@ -46,3 +46,18 @@ def invitation_sent(link, token):
 def password_reset_requested(link, token):
     """directory/services/password_reset.request_reset (D-199)."""
     queue(messages.password_reset_emails, link.pk, token)
+
+
+def login_link_sent(link, token):
+    """directory/services/self_signup.request_login: the link to create a login (D-215)."""
+    queue(messages.login_link_emails, link.pk, token)
+
+
+def already_has_login(employee, at):
+    """self_signup.request_login for someone who has a login: they hear so (D-215)."""
+    queue(messages.has_login_emails, employee.pk, at.isoformat())
+
+
+def role_login_created(audit_row):
+    """signup.create_account made a login with the HR admin or payroll role (D-216)."""
+    queue(messages.role_login_emails, audit_row.pk)

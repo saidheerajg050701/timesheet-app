@@ -2,7 +2,7 @@
 
 ## Source of truth
 - What the app must do: docs/requirements.md. How it is built: docs/architecture.md. Every
-  decision: docs/decisions/ (one file per decision, D-01 … D-214, index in README.md). Tests:
+  decision: docs/decisions/ (one file per decision, D-01 … D-216, index in README.md). Tests:
   docs/testing.md. Follow them exactly; if something is unclear, ask me before guessing.
 - If a decision file conflicts with anything else, the decision wins.
 - docs/BUILD_GUIDE.md is the historical build log (phase prompts, Part A/C); its B.x and D.x
@@ -151,9 +151,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-445 and get a row in the
+  tests in the same change. New catalogued tests continue at T-452 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-215 …) as a new file
+- Decisions: a new decision takes the next number (D-217 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -220,9 +220,13 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   unchanged example value of docker.env in its first line (read from docker.env.example,
   never from a private file). One address in docs and example settings: http://127.0.0.1:8000
   (inbox :8025), never localhost.
-- Login safety (Change 16, D-197–D-201): accounts are made only through an invitation
-  (apps/directory/services/invitations.py → signup.create_account) or `createsuperuser`; never
-  add another way to sign up. Every one-time link goes through services/links.py (hash only,
+- Login safety (Change 16, D-197–D-201; Change 19, D-215, D-216): a login is made only with a
+  one-time link to the company address — "Create your login" (services/self_signup.py) or an
+  HR invitation (invitations.py), both → invitations.accept → signup.create_account — or
+  `createsuperuser`; never add another way. "Create your login" and "Forgot your password?"
+  answer the same for every address, take at least the same time and share one request count
+  (services/link_requests.py); an unknown address is audited only as a fingerprint. A login
+  with the HR admin or payroll role emails the other HR admins (events.role_login_created). Every one-time link goes through services/links.py (hash only,
   once, expiry, one open per person; opening it never uses it up) and its secret is never
   logged, audited or shown. "Forgot your password?" answers the same for every address
   (password_reset.py); don't add a message that tells who has an account. When a login ends is

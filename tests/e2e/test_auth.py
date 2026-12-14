@@ -12,6 +12,7 @@ from tests.e2e.helpers import (
 )
 
 pytestmark = E2E
+OTHER_PASSWORD = "Another-Long-Pass-2"
 
 
 def link_in(email):
@@ -20,11 +21,12 @@ def link_in(email):
 
 
 def test_signup_refused_then_accepted(e2e_org, anonymous, open_as, mail_on):
-    """T-146: E2E sign-up is refused without an invitation; HR sends one from the person's Admin
-    page, and the link in the email leads to choosing a password and into the app (D-198)."""
+    """T-146: E2E without a link /signup/ only asks for the company email ("Create your login",
+    D-215), never a password; HR sends an invitation from the person's Admin page, and the link
+    in the email leads to choosing a password and into the app (D-198)."""
     page = anonymous
     page.goto("/signup/")
-    expect(page.get_by_text("Ask HR to send your invitation")).to_be_visible()
+    expect(page.get_by_role("heading", name="Create your login")).to_be_visible()
     expect(page.get_by_label("Password")).to_have_count(0)
 
     hr = open_as(e2e_org.hr)
@@ -87,3 +89,42 @@ def test_forbidden_pages(e2e_org, open_as):
             assert response.status == 403, (person, url)
             expect(page.get_by_role("heading", name="Not allowed")).to_be_visible()
     assert not PeriodApproval.objects.exists()
+
+
+def test_create_your_login_then_forgot_password(e2e_org, anonymous, mail_on):
+    """T-451: E2E the whole cycle by email links: "Create your login" on the login page, the link
+    in the email, a password, logged in; log out; "Forgot your password?", the new link, a new
+    password; logged in with it — and not with the first one (D-215, D-199)."""
+    page = anonymous
+    page.goto("/login/")
+    page.get_by_role("link", name="Create your login").click()
+    page.get_by_label("Email").fill("qa1@yourcompany.com")
+    page.get_by_role("button", name="Send me a link").click()
+    expect(page.locator("#create-login-asked")).to_contain_text("an email is on its way")
+    (email,) = mail_on
+    assert email.subject == "Create your Timesheets login"
+    page.goto(link_in(email))
+    expect(page.locator("#signup-email")).to_have_text("qa1@yourcompany.com")
+    page.get_by_label("Password", exact=True).fill(NEW_PASSWORD)
+    page.get_by_label("Confirm password").fill(NEW_PASSWORD)
+    page.get_by_role("button", name="Sign up").click()
+    expect(page.locator("#who-am-i")).to_contain_text("Ravi Kumar")
+    page.locator("#who-am-i").click()
+    page.get_by_role("button", name="Log out").click()
+    expect(page.get_by_role("button", name="Log in")).to_be_visible()
+
+    page.get_by_role("link", name="Forgot your password?").click()
+    page.get_by_label("Email").fill("qa1@yourcompany.com")
+    page.get_by_role("button", name="Send me a link").click()
+    expect(page.locator("#reset-asked")).to_be_visible()
+    reset = mail_on[-1]
+    assert reset.subject == "Reset your Timesheets password"
+    page.goto(link_in(reset))
+    page.get_by_label("Password", exact=True).fill(OTHER_PASSWORD)
+    page.get_by_label("Confirm password").fill(OTHER_PASSWORD)
+    page.get_by_role("button", name="Change password").click()
+    expect(page.get_by_text("Your password was changed.")).to_be_visible()
+    log_in_here(page, "qa1@yourcompany.com", NEW_PASSWORD)
+    expect(page.get_by_text("Wrong email or password.")).to_be_visible()
+    log_in_here(page, "qa1@yourcompany.com", OTHER_PASSWORD)
+    expect(page.locator("#who-am-i")).to_contain_text("Ravi Kumar")

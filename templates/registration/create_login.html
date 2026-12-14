@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Create your login — Timesheets{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <div class="card-body">
+      {% include "includes/auth_brand.html" %}
+      <h1 class="h4">Create your login</h1>
+      {% if unavailable %}
+        <p class="mt-3" id="create-login-unavailable">Creating a login isn't available here, because the app can't send email. Please contact HR.</p>
+      {% elif sent %}
+        <div class="alert alert-info mt-3" role="status" id="create-login-asked">If this address belongs to someone who works here, an email is on its way. Its link works for {{ minutes }} minutes.</div>
+        <p>Nothing after a few minutes? Check the spelling and the spam folder, or contact HR.</p>
+      {% else %}
+        <p class="text-body-secondary mb-4">Type your company email. We send a link to it; with that link you choose your password, and your login is ready.</p>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "includes/field.html" with field=form.email %}
+          <button type="submit" class="btn btn-primary w-100">Send me a link</button>
+        </form>
+      {% endif %}
+      <p class="auth-foot mt-4 mb-0"><a href="{% url 'login' %}">Back to log in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

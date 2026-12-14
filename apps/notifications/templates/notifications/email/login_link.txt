@@ -1,0 +1,4 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}Welcome to Timesheets, where you enter your hours each week. Someone — we hope you — asked to create a login for {{ address }}. Choose a password with the link below and your login is ready.
+
+The link works once, until {{ until }}. It is for you alone: please don't forward it. If it wasn't you, do nothing: no login is created.
+{% endblock %}

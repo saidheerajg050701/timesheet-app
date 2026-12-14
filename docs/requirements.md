@@ -36,7 +36,7 @@ How it grew: [CHANGELOG](../CHANGELOG.md) and the historical [BUILD_GUIDE](BUILD
 | 16 | Overtime (payroll) | Per week: worked minutes up to that week's expected minutes are **regular**, the rest **overtime**; PTO, Sick, Holiday are separate and never overtime; Break never counts ([D-64](decisions/D-064-overtime-rule.md)) | Default — confirm with payroll |
 | 17 | Hours granularity | 15-minute steps; at most 24 h a day; stored as whole minutes | Default |
 | 18 | Expected hours | 40 h a week, can differ per employee; partial weeks (hire / end date) prorated by active weekdays ([D-19](decisions/D-019-add-employee-end-date-nullable-set-on.md)) | Default |
-| 19 | Sign-up | Only through an invitation HR emails to the employee's company address; it works once, for **7 days** — `.env` → `INVITATION_DAYS` ([D-198](decisions/D-198-change-16-sign-up-by-invitation.md)) | Decided |
+| 19 | Sign-up | **Create your login**: the employee types their company email and gets a one-time link (**1 hour**) to choose a password; an HR invitation (**7 days**, `.env` → `INVITATION_DAYS`) is the extra option ([D-215](decisions/D-215-change-19-create-your-own-login.md), [D-198](decisions/D-198-change-16-sign-up-by-invitation.md)) | Decided |
 | 19a | End of a login | After **30 minutes** without activity, at most **12 hours** — `.env` → `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` ([D-200](decisions/D-200-change-16-a-login-ends-by-itself.md)) | Default |
 | 20 | Project codes | **I-001, I-002, …** assigned by the app, never edited or reused ([D-155](decisions/D-155-project-i-codes.md)) | Decided |
 | 21 | Tasks | Project work is booked to a project **and** one of its allowed tasks; charge code = project + task, e.g. `I-001-DEV` ([D-148](decisions/D-148-tasks.md)–[D-151](decisions/D-151-the-entry-rule-for-tasks.md)) | Decided |
@@ -48,7 +48,7 @@ All `.env` settings: [architecture → Settings and configuration](architecture.
 
 | Capability | Employee | Manager | Payroll | Admin (HR) |
 |---|---|---|---|---|
-| Sign up with an invitation, log in, reset one's password by email; own profile | ✅ | ✅ | ✅ | ✅ |
+| Create one's login by email link (or with an invitation), log in, reset one's password by email; own profile | ✅ | ✅ | ✅ | ✅ |
 | Send, send again and revoke invitations; clear a login lockout | — | — | — | ✅ |
 | Enter and submit own weekly timesheet; raise a change request on own week | ✅ | ✅ | ✅ | ✅ |
 | Own Dashboard | ✅ | ✅ | ✅ | ✅ |
@@ -90,12 +90,18 @@ Admin ([D-29](decisions/D-029-there-is-one-login-page-login-admin.md)).
   two minutes before; the open week saves itself; hours that can't be saved are offered back
   after the same person logs in again in the same browser tab.
 
-### FR-2 Sign-up by invitation and secure password storage
-1. **Only with an invitation** ([D-198](decisions/D-198-change-16-sign-up-by-invitation.md)): an HR admin sends it to one employee or to everyone without an
-   account; HR can send it again (the old one ends) and revoke it.
-2. The employee must be **ACTIVE**, have an address ending in `COMPANY_EMAIL_DOMAIN`, and have no
-   account yet — checked when it is sent and when it is used.
-3. The link works once, for 7 days, for that person only. Without one, sign-up says to ask HR.
+### FR-2 Creating a login and secure password storage
+1. **Create your login** ([D-215](decisions/D-215-change-19-create-your-own-login.md)): on the login page the employee types their company email; the
+   page answers the same whatever was typed. An ACTIVE employee at the company domain with no
+   login gets a one-time link (1 hour); one who has a login gets an email saying so, pointing to
+   "Forgot your password?"; nobody else gets anything. Counted with "Forgot your password?" (3
+   an hour per address, 10 per network address); every request audited (an unknown address only
+   as a fingerprint). Without email the page says it is unavailable and to contact HR.
+2. **Or with an invitation** ([D-198](decisions/D-198-change-16-sign-up-by-invitation.md)): an HR admin sends it to one employee or to everyone without an
+   account; HR can send it again (the old one ends) and revoke it. It works once, for 7 days.
+3. Either way the employee must be **ACTIVE**, have an address ending in `COMPANY_EMAIL_DOMAIN`,
+   and have no account yet — checked when the link is sent and when it is used. A login with the
+   HR admin or payroll role is emailed to the other HR admins ([D-216](decisions/D-216-change-19-hr-hears-of-logins-with-a-role.md)).
 4. Passwords: at least 12 characters plus Django's standard checks (not common, not all
    numbers, not too similar to the email).
 5. **The password is never stored as typed**: only its Argon2 hash (one-way, salted) is saved.
@@ -348,7 +354,9 @@ Rules: [D-175](decisions/D-175-change-13-email-notifications-local-only.md). Off
      open until when), **Unlocked** (open until when, the note), **Change request raised** (to
      the approver) and **Edited by your manager** (Edit directly or the edit from Approvals,
      hours before → after).
-   - **Invitation** to sign up and **Password reset** (Change 16): a one-time link and until when
+   - **Invitation** to sign up and **Password reset** (Change 16), **Create your login** and
+     **You already have a login** (Change 19): a one-time link (or the way to "Forgot your
+     password?") and until when; **New login with a role** to the other HR admins (D-216)
      it works ([D-197](decisions/D-197-change-16-one-time-links-by-email.md)). The email log never holds the link.
 2. **Only after the action is saved, at most once:** emails are queued until the action's
    transaction commits; an action that fails or rolls back sends nothing; every email per
