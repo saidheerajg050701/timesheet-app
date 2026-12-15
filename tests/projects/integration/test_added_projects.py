@@ -14,7 +14,7 @@ from apps.notifications.services.send import ALREADY_SENT, deliver
 from apps.projects.models import Project, Task
 from apps.projects.services.added_projects import similar_projects
 from apps.timesheets.models import TimeEntry
-from tests.factories import EmployeeFactory, ProjectFactory, UserFactory
+from tests.factories import EmployeeFactory, ProjectFactory, UserFactory, task
 from tests.forms import form, work
 
 WEEK = date(2026, 10, 18)  # the open week at fixed_now
@@ -46,7 +46,7 @@ def test_the_list_offers_to_add(org, project, login_as, settings, fixed_now):
     assert "No matching project" in html and "Not in the list?" in html
     assert 'data-add="code" data-code="I-7781"' in html and "Add project with code" in html
     assert 'data-value="add-other"' in html and "Other – project not in the list" in html
-    assert 'type="application/json"' in html and f'"{project.pk}": [["PLN"' in html
+    assert 'type="application/json"' in html and f'"{project.pk}": [["{task("PLN").pk}"' in html
     taken = options(client, "I-001")
     assert 'data-label="I-001 Customer Portal"' in taken and 'data-add="code"' not in taken
     assert 'data-value="add-other"' in taken

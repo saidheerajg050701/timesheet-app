@@ -59,6 +59,18 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   merge (D-219): review.py and merge.py only (permissions.can_review_projects); a merge changes
   only the entries' project, never hours, approvals or payroll; the week form reads a merged
   project as its target (merge.current_projects). The projects file takes codes as given (D-221).
+- Tasks (Change 21, D-223–D-227) follow the project rules and reuse their pieces: task codes
+  through codes.TASKS only (TASK_CODE_PATTERN / TASK_CODE_FORMAT; empty = Code pending, shown
+  with Task.code_label / str(task) / reference; sort with Task.BY_ORDER / Task.sort_key); a
+  task is known by its id, never by its code (grid row keys PROJECT:<project id>:<task id>, the
+  posted task read only by tasks.task_reader, totals keyed by id); messages name a row with
+  tasks.row_name. A new project starts with tasks.standard_tasks (Task.standard), never every
+  active task. A missing task from a week grid: only apps/projects/services/added_tasks.py
+  (add_task, use_task, TASK_ADDS_PER_DAY, events.task_added) through GET /projects/tasks/ and
+  /projects/tasks/add/ (permissions.can_add_task); what adding a project and a task share is
+  adding.py; the Project and Task boxes are one script (projects/search_box.js). HR's Tasks to
+  review, Make available on all projects and the task merge: review.py and merge.py only
+  (permissions.can_review_projects); a task merge changes only the entries' task.
 - Reports → Project hours (D-160–D-164): every number comes from
   apps/reports/services/project_report/ (page, Excel and CSV alike; who is in it only from
   report_people; which People / Group by choices are offered only from scope_options /
@@ -161,9 +173,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-467 and get a row in the
+  tests in the same change. New catalogued tests continue at T-481 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-223 …) as a new file
+- Decisions: a new decision takes the next number (D-228 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.

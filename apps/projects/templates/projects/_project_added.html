@@ -1,5 +1,5 @@
-{# The answer to adding a project from a week grid (D-218). Context: added (added_projects.Added), task_lists (every active project's tasks). project_search.js picks the new project, or shows the projects to pick instead. #}{% if added.project %}
-<div data-role="project-added" data-value="{{ added.project.pk }}" data-label="{{ added.project }}" hidden></div>
+{# The answer to adding a project from a week grid (D-218). Context: added (added_projects.Added), task_lists (every active project's tasks). search_box.js picks the new project, or shows the projects to pick instead. #}{% if added.project %}
+<div data-role="project-added" data-value="{{ added.project.pk }}" data-label="{{ added.project }}" data-status="Project added: {{ added.project }}. HR will review it." hidden></div>
 {% elif added.same_code %}{% with p=added.same_code %}
 <div class="project-add-similar" data-role="add-similar">
   <p class="mb-2"><strong>{{ p.code }}</strong> is already the code of <strong>{{ p.name }}</strong>.{% if not p.active %} It is closed: ask HR to open it again.{% endif %}</p>

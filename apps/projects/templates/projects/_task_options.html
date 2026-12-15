@@ -1,0 +1,12 @@
+{# The task search box's list (Change 21, D-224): the project's allowed, active tasks in list order (Task.BY_ORDER), or "No matching task"; then "Not in the list?" (added_tasks.TaskChoices): "Use <task> on this project" (an existing task the project doesn't allow yet), "Add task with code X", "Other – task not in the list". Context: project, tasks, choices (None: nothing can be added), task_lists (the project's tasks, merged into the page's task choices). #}<div role="group" aria-label="Tasks of {{ project }}">
+  <div class="project-combo-heading" role="presentation">Tasks of {{ project.reference }}</div>
+  {% for task in tasks %}<div class="project-combo-option" role="option" aria-selected="false" data-value="{{ task.pk }}" data-label="{{ task }}"><span class="project-combo-code">{{ task.code_label }}</span> {{ task.name }}</div>{% empty %}<div class="project-combo-empty" role="presentation">No matching task</div>{% endfor %}
+</div>
+{% if choices %}<div role="group" aria-label="Not in the list?">
+  <div class="project-combo-heading" role="presentation">Not in the list?</div>
+  {% if choices.use %}<div class="project-combo-option project-combo-add" role="option" aria-selected="false" data-value="allow-{{ choices.use.pk }}" data-add="allow" data-task="{{ choices.use.pk }}">{% include "includes/icon.html" with name="plus" only %} <span>Use <strong>{{ choices.use }}</strong> on this project</span></div>{% endif %}
+  {% if choices.limit_note %}<div class="project-combo-empty" role="presentation" data-role="add-limit">{{ choices.limit_note }}</div>
+  {% else %}{% if choices.code %}<div class="project-combo-option project-combo-add" role="option" aria-selected="false" data-value="add-code" data-add="code" data-code="{{ choices.code }}">{% include "includes/icon.html" with name="plus" only %} Add task with code <strong>{{ choices.code }}</strong></div>{% endif %}
+  <div class="project-combo-option project-combo-add" role="option" aria-selected="false" data-value="add-other" data-add="other">{% include "includes/icon.html" with name="plus" only %} Other – task not in the list</div>{% endif %}
+</div>{% endif %}
+{{ task_lists|json_script }}

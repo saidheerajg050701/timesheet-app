@@ -187,15 +187,16 @@ def mark_submitted(sheet, now, deadline):
 
 
 def entries_snapshot(entries):
-    """Rows as plain values for audit before/after, including times and reasons. A project is
-    named by its code, or "Name (Code pending)" while it has none (D-220)."""
+    """Rows as plain values for audit before/after, including times and reasons. A project or
+    task is named by its code, or "Name (Code pending)" while it has none (D-220, D-226)."""
     rows = [
         {
             "work_date": e.work_date.isoformat(),
             "category": e.category,
             "project": e.project.reference if e.project else None,
             **({"code_pending": True} if e.project and not e.project.code else {}),
-            "task": e.task.code if e.task else None,
+            "task": e.task.reference if e.task else None,
+            **({"task_code_pending": True} if e.task and not e.task.code else {}),
             "start": e.start_time.strftime("%H:%M") if e.start_time else None,
             "end": e.end_time.strftime("%H:%M") if e.end_time else None,
             "minutes": e.minutes,
@@ -217,7 +218,7 @@ class EntryRow:
     work_date: str = ""  # ISO date
     category: str = ""
     project: str = ""  # project id
-    task: str = ""  # task code (project work, D-151)
+    task: str = ""  # task id as text (project work, D-151, D-226)
     start: str = ""  # HH:MM
     end: str = ""
     hours: str = ""
@@ -258,7 +259,7 @@ def entry_rows(timesheet):
             work_date=e.work_date.isoformat(),
             category=e.category,
             project=str(e.project_id or ""),
-            task=e.task.code if e.task else "",
+            task=str(e.task_id or ""),
             start=e.start_time.strftime("%H:%M") if e.start_time else "",
             end=e.end_time.strftime("%H:%M") if e.end_time else "",
             hours=minutes_to_hours_text(e.minutes),

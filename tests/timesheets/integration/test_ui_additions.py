@@ -12,7 +12,7 @@ from django.urls import reverse
 from apps.timesheets.services.approvals import approve_period, list_summary, period_rows
 from apps.timesheets.services.changes import raise_request
 from apps.timesheets.services.pending import waiting_for
-from tests.factories import EmployeeFactory
+from tests.factories import EmployeeFactory, row_key
 from tests.forms import brk, form, leave, work
 
 pytestmark = pytest.mark.django_db(databases=["default", "payroll"])  # approving publishes
@@ -66,7 +66,7 @@ def test_today_column_and_week_tiles(org, project, make_week, login_as, fixed_no
     typed = form(work(monday, "09:00", "11:00", project))  # not saved: the tiles follow
     live = client.post(reverse("timesheet_totals", args=[THIS_WEEK]), typed).content.decode()
     assert tile(live, "tile-worked") == "2:00" and tile(live, "tile-status") == "Draft"
-    key = f"PROJECT:{project.pk}:DEV"
+    key = row_key(project)
     grid = client.post(
         reverse("timesheet_rows", args=[THIS_WEEK]),
         {**rows, "grid-row": key, "row-action": "delete", "row-key": key},

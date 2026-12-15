@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Timesheets
-- **From:** Change 20 – the company's project codes; employees add a missing project (commit pending)
+- **From:** Change 20 – the company's project codes; employees add a missing project (commit `af58f6a`)
 - **Recorded:** 2026-12-14
 
 ## Context
@@ -52,5 +52,9 @@ know the code, as "Other" with a name and an optional description.
 ## Consequences
 
 - **Checked by:** [T-453](../testing.md#t-453), [T-454](../testing.md#t-454), [T-455](../testing.md#t-455), [T-456](../testing.md#t-456), [T-457](../testing.md#t-457), [T-462](../testing.md#t-462), [T-463](../testing.md#t-463), [T-243](../testing.md#t-243)
-- **Cited in code:** [`apps/projects/services/added_projects.py`](../../apps/projects/services/added_projects.py), [`apps/projects/views.py`](../../apps/projects/views.py), [`apps/projects/static/projects/project_search.js`](../../apps/projects/static/projects/project_search.js), [`apps/timesheets/views/weeks.py`](../../apps/timesheets/views/weeks.py), [`apps/notifications/services/messages.py`](../../apps/notifications/services/messages.py), [`apps/directory/services/permissions.py`](../../apps/directory/services/permissions.py)
+- **Cited in code:** [`apps/projects/services/added_projects.py`](../../apps/projects/services/added_projects.py), [`apps/projects/views.py`](../../apps/projects/views.py), [`apps/projects/static/projects/search_box.js`](../../apps/projects/static/projects/search_box.js), [`apps/timesheets/views/weeks.py`](../../apps/timesheets/views/weeks.py), [`apps/notifications/services/messages.py`](../../apps/notifications/services/messages.py), [`apps/directory/services/permissions.py`](../../apps/directory/services/permissions.py)
 - **Related decisions:** [D-217](D-217-change-20-the-companys-project-codes.md), [D-219](D-219-change-20-hr-reviews-and-merges-projects.md), [D-157](D-157-project-search-box.md), [D-149](D-149-allowed-tasks-per-project.md), [D-175](D-175-change-13-email-notifications-local-only.md)
+
+## Changed by Change 21
+
+[D-223](D-223-change-21-the-companys-task-codes.md): a project an employee adds allows the **standard** task list. The shared pieces (similar names, the daily limit, the checks of what is typed) moved to `apps/projects/services/adding.py`, which tasks use too ([D-224](D-224-change-21-add-a-missing-task.md)); the search box script is now `projects/search_box.js`.

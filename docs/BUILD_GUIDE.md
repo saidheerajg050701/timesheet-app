@@ -105,7 +105,8 @@
 | Change 18 | The company's employee file as it is: column matching, roles never from a file, leavers, hours after the last working day count nowhere, tasks wait for the start-up (post-release) | `83bbf5d` | Done |
 | Change 19 | Employees create their own login with a link sent to their company email; one request count with Forgot your password; HR admins hear of logins with a role (post-release) | `9cb59ab` | Done |
 | Change 20 | The company's own project codes (the app numbers nothing); employees add a missing project from the week grid (by code or Other, similar names first, HR emailed, optional daily limit); Projects to review and merge; Code pending everywhere; the projects file takes codes as given (post-release) | `af58f6a` | Done |
-| Fix after Change 20 | Backup and restore on a copy with only docker.env: they run in a one-off app container that reads docker.env itself; the app image has PostgreSQL's tools (post-release) | commit pending | Done |
+| Fix after Change 20 | Backup and restore on a copy with only docker.env: they run in a one-off app container that reads docker.env itself; the app image has PostgreSQL's tools (post-release) | `acdf395` | Done |
+| Change 21 | Employees add a missing task (by code, as "Other", or use an existing task on the project); the company's task codes; the standard task list; HR's Tasks to review, make available on all projects, merge; tasks known by their id (post-release) | commit pending | Done |
 
 ---
 

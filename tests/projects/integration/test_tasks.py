@@ -19,7 +19,7 @@ from apps.payroll.services.export import CSV_COLUMNS
 from apps.payroll.services.register import REGISTER_COLUMNS
 from apps.projects.models import Project, Task
 from apps.projects.services.codes import format_problem
-from apps.projects.services.review import projects_to_review
+from apps.projects.services.review import projects_to_review, tasks_to_review
 from apps.projects.services.tasks import charge_code
 from apps.timesheets.models import TimeEntry, Timesheet
 from apps.timesheets.services.approvals import approve_period
@@ -59,23 +59,30 @@ def deactivate(code):
     Task.objects.filter(code=code).update(active=False)
 
 
+def key(project, code):
+    """A project-work row's key: the task by its id (D-226)."""
+    return f"PROJECT:{project.pk}:{task(code).pk}"
+
+
 @pytest.fixture
 def dev1(org, login_as, fixed_now):
     return login_as(org.dev1)
 
 
 def test_task_admin(org, login_as):
-    """T-227: Task admin — add, edit, deactivate with a note, code read-only, audited, never
-    deleted, admins only (D-148)."""
+    """T-227: Task admin — add, edit, deactivate with a note, audited, never deleted, admins
+    only (D-148); the code is the company's, typed by HR in capitals without spaces, and HR may
+    correct it later (Change 21, D-223)."""
     client = login_as(org.hr)
-    data = {"code": "OPS", "name": "Operations", "description": "", "sort_order": "100"}
+    data = {"code": " ops ", "name": "Operations", "description": "", "sort_order": "100",
+            "standard": "on"}  # fmt: skip
     assert client.post(url(Task, "add"), {**data, "active": "on"}).status_code == 302
     ops = Task.objects.get(code="OPS")
     page = client.get(url(Task, "change", ops.pk)).content.decode()
-    assert 'name="code"' not in page and "0 saved entries (history keeps this task)" in page
-    response = client.post(url(Task, "change", ops.pk), {**data, "code": "XXX", "name": "Ops"})
+    assert 'name="code"' in page and "0 saved entries (history keeps this task)" in page
+    response = client.post(url(Task, "change", ops.pk), {**data, "code": "ops1", "name": "Ops"})
     ops.refresh_from_db()
-    assert (ops.code, ops.name, ops.active) == ("OPS", "Ops", False)  # unticked = deactivated
+    assert (ops.code, ops.name, ops.active) == ("OPS1", "Ops", False)  # unticked = deactivated
     assert not [n for n in notes(response) if "is used by" in n]  # nothing uses OPS
     assert audit("Task") == [
         (
@@ -87,15 +94,22 @@ def test_task_admin(org, login_as):
                 "name": "Operations",
                 "description": "",
                 "active": True,
+                "standard": True,
                 "sort_order": 100,
             },
         ),
-        ("UPDATE", "OPS", {"name": "Operations", "active": True}, {"name": "Ops", "active": False}),
+        (
+            "UPDATE",
+            "OPS",
+            {"code": "OPS", "name": "Operations", "active": True},
+            {"code": "OPS1", "name": "Ops", "active": False},
+        ),
     ]
 
     dev = task("DEV")
     TimeEntryFactory.create_batch(2, project=ProjectFactory(), task=dev)
-    change = {"code": "DEV", "name": dev.name, "description": dev.description, "sort_order": "30"}
+    change = {"code": "DEV", "name": dev.name, "description": dev.description, "sort_order": "30",
+              "standard": "on"}  # fmt: skip
     response = client.post(url(Task, "change", dev.pk), change)  # deactivate a task in use
     assert response.status_code == 302 and not Task.objects.get(code="DEV").active
     assert (
@@ -109,7 +123,7 @@ def test_task_admin(org, login_as):
     assert client.post(url(Task, "delete", dev.pk), {"post": "yes"}).status_code == 403
     assert login_as(org.dev1).get(url(Task, "changelist")).status_code == 403
     assert login_as(org.manager).post(url(Task, "add"), data).status_code == 403
-    assert Task.objects.filter(code="OPS").count() == 1
+    assert Task.objects.filter(code__in=["OPS", "OPS1"]).count() == 1  # the manager added none
 
 
 def test_allowed_tasks_per_project(org, login_as):
@@ -213,7 +227,8 @@ def test_task_rules(dev1, project):
 
 def test_grid_rows_per_project_and_task(dev1, project):
     """T-230: one grid row per project + task with its label and charge code; "+ Add row" takes
-    only an allowed, active task; posted rows keep their task through a failed save (D-152)."""
+    only an allowed, active task; posted rows keep their task through a failed save (D-152).
+    Rows, cells and the task choices know a task by its id (D-226)."""
     posted = form(
         work(MONDAY, "09:00", "12:00", project),
         work(MONDAY, "13:00", "15:00", project, task="TST"),
@@ -222,44 +237,44 @@ def test_grid_rows_per_project_and_task(dev1, project):
     assert dev1.post(week_url(), posted).status_code == 302
     response = dev1.get(week_url())
     grid, html = response.context["grid"], response.content.decode()
-    assert [r.key for r in grid.rows] == [
-        f"PROJECT:{project.pk}:{c}" for c in ("PLN", "DEV", "TST")
-    ]
+    assert [r.key for r in grid.rows] == [key(project, c) for c in ("PLN", "DEV", "TST")]
     assert [(r.label, r.charge_code) for r in grid.rows] == [
         ("I-001 Customer Portal · PLN Planning & Analysis", "I-001-PLN"),
         ("I-001 Customer Portal · DEV Development", "I-001-DEV"),
         ("I-001 Customer Portal · TST Testing & QA", "I-001-TST"),
     ]
     assert 'title="Charge code">I-001-TST<' in html
-    assert f'id="cell-project-{project.pk}-tst-{MONDAY.isoformat()}"' in html
+    assert f'id="cell-project-{project.pk}-{task("TST").pk}-{MONDAY.isoformat()}"' in html
     choices = response.context["task_choices"][str(project.pk)]
-    assert choices[:3] == [["PLN", "PLN Planning & Analysis"], ["DES", "DES Design & Architecture"],
-                           ["DEV", "DEV Development"]]  # fmt: skip
+    assert choices[:3] == [[str(task(c).pk), label] for c, label in (
+        ("PLN", "PLN Planning & Analysis"), ("DES", "DES Design & Architecture"),
+        ("DEV", "DEV Development"))]  # fmt: skip
     assert 'id="task-choices"' in html and 'id="add-row-task"' in html
 
     row_url = reverse("timesheet_row", args=[WEEK])
-    added = dev1.get(row_url, {"category": "PROJECT", "project": project.pk, "task": "SUP"})
+    sup = task("SUP").pk
+    added = dev1.get(row_url, {"category": "PROJECT", "project": project.pk, "task": sup})
     assert added.status_code == 200
-    assert f'data-row-key="PROJECT:{project.pk}:SUP"' in added.content.decode()
+    assert f'data-row-key="{key(project, "SUP")}"' in added.content.decode()
     deactivate("SEC")
     project.tasks.remove(task("DOC"))
-    for code, message in (
+    for value, message in (
         ("", "Project work needs a task — choose one for I-001."),
-        ("SEC", "Task SEC is no longer active."),
-        ("DOC", "Task DOC is not allowed for project I-001."),
-        ("ZZZ", "Project work needs a task — choose one for I-001."),
+        (task("SEC").pk, "Task SEC is no longer active."),
+        (task("DOC").pk, "Task DOC is not allowed for project I-001."),
+        ("99999", "Project work needs a task — choose one for I-001."),
     ):
-        refused = dev1.get(row_url, {"category": "PROJECT", "project": project.pk, "task": code})
-        assert (refused.status_code, refused.content.decode()) == (400, message), code
+        refused = dev1.get(row_url, {"category": "PROJECT", "project": project.pk, "task": value})
+        assert (refused.status_code, refused.content.decode()) == (400, message), value
     meeting = dev1.get(row_url, {"category": "MEETING", "project": project.pk, "task": "DEV"})
     assert 'data-row-key="MEETING:"' in meeting.content.decode()  # no project, no task
 
     failed = grid_post(grid)
-    failed["grid-row"] = [*failed["grid-row"], f"PROJECT:{project.pk}:SUP"]
+    failed["grid-row"] = [*failed["grid-row"], key(project, "SUP")]
     failed.update({"entry-0-start": "9am"})
     response = dev1.post(week_url(), failed)
     keys = [r.key for r in response.context["grid"].rows]
-    assert keys == [f"PROJECT:{project.pk}:{c}" for c in ("PLN", "DEV", "TST", "SUP")]
+    assert keys == [key(project, c) for c in ("PLN", "DEV", "TST", "SUP")]
 
 
 def test_row_menu_changes_the_task_in_every_editor(org, project, login_as, fixed_now):
@@ -277,9 +292,9 @@ def test_row_menu_changes_the_task_in_every_editor(org, project, login_as, fixed
         data.update({f"new-{name}": value for name, value in target.items()})
         return client.post(target_url, data)
 
-    dev, tst = f"PROJECT:{project.pk}:DEV", f"PROJECT:{project.pk}:TST"
+    dev, tst = key(project, "DEV"), key(project, "TST")
     moved = act(dev1, posted, "change", dev, rows_url, category="PROJECT", project=project.pk,
-                task="DES")  # fmt: skip
+                task=task("DES").pk)  # fmt: skip
     grid = moved.context["grid"]
     assert [r.label for r in grid.rows] == [
         "I-001 Customer Portal · DES Design & Architecture",
@@ -289,13 +304,13 @@ def test_row_menu_changes_the_task_in_every_editor(org, project, login_as, fixed
         moved.content.decode()
     )
     merged = act(dev1, grid_post(grid), "change", tst, rows_url, category="PROJECT",
-                 project=project.pk, task="DES").context["grid"]  # fmt: skip
+                 project=project.pk, task=task("DES").pk).context["grid"]  # fmt: skip
     assert [(r.key, len([s for c in r.cells for s in c.slots])) for r in merged.rows] == [
-        (f"PROJECT:{project.pk}:DES", 2)
+        (key(project, "DES"), 2)
     ]
     project.tasks.remove(task("REL"))
-    refused = act(dev1, grid_post(merged), "change", f"PROJECT:{project.pk}:DES", rows_url,
-                  category="PROJECT", project=project.pk, task="REL")  # fmt: skip
+    refused = act(dev1, grid_post(merged), "change", key(project, "DES"), rows_url,
+                  category="PROJECT", project=project.pk, task=task("REL").pk)  # fmt: skip
     assert refused.status_code == 400
     assert dev1.post(week_url(), grid_post(merged)).status_code == 302
     saved = TimeEntry.objects.order_by("work_date")
@@ -303,7 +318,7 @@ def test_row_menu_changes_the_task_in_every_editor(org, project, login_as, fixed
         ("DES", time(9), "Login"),
         ("DES", time(9), "Tests"),
     ]
-    deleted = act(dev1, grid_post(merged), "delete", f"PROJECT:{project.pk}:DES", rows_url)
+    deleted = act(dev1, grid_post(merged), "delete", key(project, "DES"), rows_url)
     assert deleted.context["grid"].rows == []
 
     sheet = TimesheetFactory(employee=org.dev1, week_start=LAST_WEEK, status="SUBMITTED")
@@ -312,8 +327,9 @@ def test_row_menu_changes_the_task_in_every_editor(org, project, login_as, fixed
     manager = login_as(org.manager)
     edit = reverse("request_edit", args=[change.pk])
     grid = manager.get(edit).context["grid"]
+    tst_id = task("TST").pk
     grid = act(manager, grid_post(grid), "change", dev, reverse("request_rows", args=[change.pk]),
-               category="PROJECT", project=project.pk, task="TST").context["grid"]  # fmt: skip
+               category="PROJECT", project=project.pk, task=tst_id).context["grid"]  # fmt: skip
     assert (
         manager.post(edit, {**grid_post(grid), "note": "Testing, not development"}).status_code
         == 302
@@ -327,8 +343,9 @@ def test_row_menu_changes_the_task_in_every_editor(org, project, login_as, fixed
     args = [PERIOD, "DEV2", PERIOD]
     edit = reverse("approval_week_edit", args=args)
     grid = manager.get(edit).context["grid"]
+    pln_id = task("PLN").pk
     grid = act(manager, grid_post(grid), "change", dev, reverse("approval_week_rows", args=args),
-               category="PROJECT", project=project.pk, task="PLN").context["grid"]  # fmt: skip
+               category="PROJECT", project=project.pk, task=pln_id).context["grid"]  # fmt: skip
     assert [r.label for r in grid.rows] == ["I-001 Customer Portal · PLN Planning & Analysis"]
     assert manager.post(edit, {**grid_post(grid), "note": "Planning"}).status_code == 302
     assert TimeEntry.objects.get(timesheet__employee=org.dev2).task.code == "PLN"
@@ -457,16 +474,19 @@ def test_seed_books_allowed_tasks(demo_password, fixed_now):
     the project allows; every week still passes the entry rules (D-154, T-80). The projects
     carry made-up company codes, not in order, each fitting the code format; one project was
     added by an Operations analyst as "Other" (Code pending, the standard tasks, a few hours)
-    and waits in Projects to review (Change 20, D-217–D-219)."""
+    and waits in Projects to review (Change 20, D-217–D-219); one task was added by a Data
+    analyst as "Other" on one project (Code pending, not standard, a day of that project's work)
+    and waits in Tasks to review (Change 21, D-224, D-225)."""
     call_command("seed_demo", stdout=StringIO())
-    assert list(Task.objects.values_list("code", flat=True)) == DEFAULT_CODES
+    standard = Task.objects.filter(standard=True)
+    assert list(standard.values_list("code", flat=True)) == DEFAULT_CODES
     codes = list(Project.objects.order_by("pk").values_list("code", flat=True))
     assert codes[:8] == ["I-4711", "I-0457", "I-9034", "I-2203", "I-6150", "I-1388", "I-8027",
                          "I-3592"]  # fmt: skip
     assert codes[:8] != sorted(codes[:8]) and not any(format_problem(c) for c in codes[:8])
     added = Project.objects.get(code__isnull=True)
     assert added.added_by.team.name == "Operations" and added.reviewed_at is None
-    assert added.tasks.count() == Task.objects.filter(active=True).count()
+    assert set(added.tasks.all()) == set(standard)
     assert [r.project for r in projects_to_review()] == [added]
     assert projects_to_review()[0].minutes > 0
     allowed = {p.pk: {t.code for t in p.tasks.all()} for p in Project.objects.all()}
@@ -488,6 +508,17 @@ def test_seed_books_allowed_tasks(demo_password, fixed_now):
     assert re.fullmatch(r"I-\d{4}-[A-Z]{3}", charge_code(coded.project, coded.task))
     pending = work.filter(project=added).first()
     assert charge_code(pending.project, pending.task) == "Code pending"  # never made up (D-220)
+
+    (new,) = Task.objects.filter(standard=False)
+    assert (new.code, new.name, new.added_by.team.name) == (None, "Data migration", "Data")
+    assert list(new.projects.all()) == [new.added_on] and new.reviewed_at is None
+    assert [r.task for r in tasks_to_review()] == [new] and tasks_to_review()[0].minutes > 0
+    booked = work.filter(task=new)
+    assert booked.exists() and {e.project for e in booked} == {new.added_on}
+    assert charge_code(new.added_on, new) == "Code pending"  # never made up (D-226)
+    row = AuditLog.objects.get(entity_type="Task", action="CREATE")
+    assert (row.entity_id, row.actor, row.after["where"]) == (f"pending #{new.pk}", new.added_by,
+                                                             "own week")  # fmt: skip
 
 
 @pytest.mark.django_db(databases=["default", "payroll"])

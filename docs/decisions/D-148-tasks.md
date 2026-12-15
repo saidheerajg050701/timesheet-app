@@ -18,3 +18,7 @@ A decision in the **Data** area, recorded during Change 10 – Project tasks and
 - **Checked by:** [T-227](../testing.md#t-227), [T-228](../testing.md#t-228)
 - **Cited in code:** [`apps/directory/services/demo/projects.py`](../../apps/directory/services/demo/projects.py), [`apps/projects/admin.py`](../../apps/projects/admin.py), [`apps/projects/apps.py`](../../apps/projects/apps.py), [`apps/projects/models.py`](../../apps/projects/models.py), [`apps/projects/services/project_admin.py`](../../apps/projects/services/project_admin.py), [`apps/projects/services/tasks.py`](../../apps/projects/services/tasks.py), [`apps/timesheets/migrations/0007_default_tasks.py`](../../apps/timesheets/migrations/0007_default_tasks.py), [`tests/projects/integration/test_tasks.py`](../../tests/projects/integration/test_tasks.py)
 - **Related decisions:** [D-88](D-088-every-admin-add-change-goes-through-apps.md)
+
+## Changed by Change 21
+
+[D-223](D-223-change-21-the-companys-task-codes.md): a task's code is the company's — HR may set, correct or clear it (it was fixed once added); the code rules are those of project codes (`codes.TASKS`), empty = Code pending; the standard task list (`Task.standard`).

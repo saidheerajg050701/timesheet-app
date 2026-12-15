@@ -1,0 +1,10 @@
+{# The task search box of "+ Add row" and ⋮ Change row (Change 21, D-224): the same combobox as the project box (search_box.js). It asks /projects/tasks/ for the tasks of its data-project (grid.js sets it when a project is chosen) and keeps the chosen task's id in the hidden new-task field; its list ends with "Not in the list?" (add a task, or use an existing one on this project). Context: combo_id, value (task id or ""), label ("DEV Development" or ""). #}
+<div class="project-combo" data-role="new-task-field" data-search-box="task" data-search-url="{% url 'task_options' %}" data-project="" hidden>
+  <label class="form-label" for="{{ combo_id }}">Task</label>
+  <input type="text" class="form-control" id="{{ combo_id }}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ combo_id }}-list" aria-describedby="{{ combo_id }}-hint" autocomplete="off" spellcheck="false" placeholder="Type a code or a name" value="{{ label }}" data-chosen="{{ label }}">
+  <input type="hidden" data-role="new-task" value="{{ value }}" data-initial="{{ value }}">
+  <div class="form-text" id="{{ combo_id }}-hint">For example dev or testing. ↑/↓ to move, Enter to choose.</div>
+  <div class="project-combo-list" id="{{ combo_id }}-list" role="listbox" aria-label="Tasks" hidden></div>
+  <p class="visually-hidden" role="status" aria-live="polite" data-role="task-count"></p>
+  <div class="project-add" data-role="task-add" data-add-slot hidden></div>
+</div>

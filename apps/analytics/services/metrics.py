@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from apps.payroll.services.hours import HoursSplit, split_hours
-from apps.projects.models import Project, Task
+from apps.projects.models import CODE_PENDING, Project, Task
 from apps.projects.services.tasks import TASK_NOT_RECORDED, charge_code
 from apps.timesheets.models import PeriodApproval, TimeEntry, Timesheet
 from apps.timesheets.services.calendar import (
@@ -138,19 +138,21 @@ def _project_entries(rows):
 
 
 def _task_order(task):
-    """Tasks in their admin order; "Task not recorded" (history, D-151) always last."""
-    return (1, 0, "") if task is None else (0, task.sort_order, task.code)
+    """Tasks in their admin order (Task.sort_key); "Task not recorded" (history, D-151) always
+    last."""
+    return (1,) if task is None else (0, *task.sort_key)
 
 
 def hours_by_task(rows):
-    """[(code, name, minutes)] of Project work, largest first (D-153). Entries saved before
-    tasks existed are one line of their own: ("", "Task not recorded", minutes), last."""
+    """[(code, name, minutes)] of Project work, largest first (D-153); one line per task (by
+    its id: two Code pending tasks stay two lines, code "Code pending", D-226). Entries saved
+    before tasks existed are one line of their own: ("", "Task not recorded", minutes), last."""
     totals = {}
     for e in _project_entries(rows):
         totals[e.task] = totals.get(e.task, 0) + e.minutes
     ordered = sorted(totals.items(), key=lambda t: (t[0] is None, -t[1], _task_order(t[0])))
     return [
-        (task.code, task.name, minutes) if task else ("", TASK_NOT_RECORDED, minutes)
+        (task.code_label, task.name, minutes) if task else ("", TASK_NOT_RECORDED, minutes)
         for task, minutes in ordered
     ]
 
@@ -170,9 +172,14 @@ def hours_by_charge_code(rows):
 
 
 def task_chart(tasks):
-    """Chart values for hours_by_task(); the "Task not recorded" bar is drawn muted."""
+    """Chart values for hours_by_task(); the "Task not recorded" bar is drawn muted. A bar is
+    named by the task's code, or "Data migration (Code pending)" (D-226)."""
     return [
-        {"label": code or name, "hours": round(m / 60, 2), "unrecorded": not code}
+        {
+            "label": f"{name} ({CODE_PENDING})" if code == CODE_PENDING else code or name,
+            "hours": round(m / 60, 2),
+            "unrecorded": not code,
+        }
         for code, name, m in tasks
     ]
 

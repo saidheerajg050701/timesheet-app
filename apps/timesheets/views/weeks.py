@@ -213,23 +213,31 @@ ADD_FROM = {"timesheet": "own", "request": "edit", "approval_week": "approval"} 
 
 
 def editor_urls(name, *args):
-    """(rows_url, projects_url, add_url) of one week editor — "timesheet" (the employee's own
-    week), "request" (Edit directly) or "approval_week" (the Approvals edit): where its row
-    actions post the week as typed (D-129), where its project search box asks (D-157) and where
-    a missing project is added, saying from which grid (D-218)."""
-    add_url = f"{reverse('project_add')}?where={ADD_FROM[name]}"
-    return reverse(f"{name}_rows", args=args), reverse(f"{name}_projects", args=args), add_url
+    """(rows_url, projects_url, add_url, task_add_url) of one week editor — "timesheet" (the
+    employee's own week), "request" (Edit directly) or "approval_week" (the Approvals edit):
+    where its row actions post the week as typed (D-129), where its project search box asks
+    (D-157) and where a missing project or task is added, saying from which grid (D-218,
+    D-224)."""
+    where = f"?where={ADD_FROM[name]}"
+    return (
+        reverse(f"{name}_rows", args=args),
+        reverse(f"{name}_projects", args=args),
+        reverse("project_add") + where,
+        reverse("task_add") + where,
+    )
 
 
 def grid_choices(week_start, urls):
     """What the editable grid's "+ Add row" and ⋮ dialogs offer: categories, a project search
-    box (active projects, D-18, D-157) and each project's allowed active tasks (D-152)."""
-    rows_url, projects_url, add_url = urls
+    box (active projects, D-18, D-157) and a task search box with each project's allowed active
+    tasks (D-152, D-224)."""
+    rows_url, projects_url, add_url, task_add_url = urls
     return {
         "row_url": reverse("timesheet_row", args=[week_start]),
         "rows_url": rows_url,
         "projects_url": projects_url,
         "add_url": add_url,
+        "task_add_url": task_add_url,
         "category_groups": CATEGORY_GROUPS,
         "task_choices": task_choices(),
     }
@@ -339,7 +347,8 @@ def timesheet_row(request, week):
     """HTMX: one empty grid row for "+ Add row" (D-107): an active project and one of its
     allowed, active tasks for project work (D-18, D-152)."""
     me, week_start = _own_week(request, week)
-    key = normalized(*(request.GET.get(n, "") for n in ("category", "project", "task")))
+    typed = ":".join(request.GET.get(n, "") for n in ("category", "project", "task"))
+    key = normalized(*split_key(typed))  # the task by its id (D-226)
     problem = target_problem(*key)
     if problem:
         return HttpResponseBadRequest(problem)

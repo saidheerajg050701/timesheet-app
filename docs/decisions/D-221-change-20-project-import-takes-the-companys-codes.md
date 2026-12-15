@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Data
-- **From:** Change 20 – the company's project codes; employees add a missing project (commit pending)
+- **From:** Change 20 – the company's project codes; employees add a missing project (commit `af58f6a`)
 - **Recorded:** 2026-12-14
 
 ## Context
@@ -30,3 +30,7 @@ code the app had made; a new project always got the next I-code. With the compan
 - **Checked by:** [T-412](../testing.md#t-412), [T-415](../testing.md#t-415), [T-409](../testing.md#t-409)
 - **Cited in code:** [`apps/projects/services/project_import.py`](../../apps/projects/services/project_import.py), [`data/import-templates/projects.csv`](../../data/import-templates/projects.csv)
 - **Related decisions:** changes [D-203](D-203-change-16-real-data-import.md); [D-217](D-217-change-20-the-companys-project-codes.md)
+
+## Changed by Change 21
+
+[D-227](D-227-change-21-projects-file-and-task-codes.md): the `allowed_tasks` column and Code pending tasks.

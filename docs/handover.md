@@ -33,7 +33,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-222).
+[decisions](decisions/README.md) (D-01 … D-227).
 
 ## Start it
 
@@ -62,7 +62,7 @@ tasks.py test`), which starts the Docker database first. Either runs, in order: 
 forgotten migration", Django's system check, the unit and integration tests with coverage, and
 the browser tests (Playwright, Chromium).
 
-- **550 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
+- **564 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
   ([D-206](decisions/D-206-change-17-postgresql-only.md)). The unit and integration tests run with the app login's rights
   ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)); one rehearses a full backup and restore.
 - **GitHub Actions** runs the same script on every push and pull request,
@@ -70,7 +70,7 @@ the browser tests (Playwright, Chromium).
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-466).
+  catalogue of every rule's test (T-01 … T-480).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -269,6 +269,13 @@ kept but count nowhere, and payroll is corrected the usual way (D-213). Projects
 most 20 characters). Employees can add a project that is missing while entering a timesheet; HR
 reviews them in Admin → Projects → Projects to review (D-218, D-219). Decide whether to limit how
 many one person adds per day (`PROJECT_ADDS_PER_DAY`, off at the start).
+
+**Tasks work the same way** (Change 21): ask the company for its **task** code format too
+(`TASK_CODE_PATTERN` / `TASK_CODE_FORMAT`; at the start 2 to 10 letters or digits). Employees can
+add a missing task on their project, or use an existing task there; HR reviews them in Admin →
+Projects → Tasks → Tasks to review, can make one available on all projects, and merges duplicates
+(D-223 – D-226). New projects start with the **standard** tasks (the nine you have). The daily
+limit is `TASK_ADDS_PER_DAY` (off at the start).
 
 ## Keeping it healthy
 

@@ -18,7 +18,7 @@ class PersonRow:
     team: str
     department: str
     manager: str
-    by_task: dict  # {task code or "": minutes}
+    by_task: dict  # {task id or None (not recorded): minutes}
     project: int = 0
     non_project: dict = field(default_factory=dict)  # {category: minutes}
     leave: int = 0
@@ -95,7 +95,7 @@ class ProjectReport:
     people: list  # PersonRow, every listed person (people with project hours first)
     task_columns: list  # Task objects, then None = "Task not recorded"
     by_project: list  # [(project, minutes, people)]
-    matrix: dict  # {(project id, task code or ""): minutes}
+    matrix: dict  # {(project id, task id or None): minutes} — by id, D-226
     by_week: list  # [(week start, project, non-project)]
     non_project: list  # [(label, minutes)] Meetings, Training, Other
     by_team: list  # GroupRow
@@ -129,14 +129,15 @@ class ProjectReport:
 
     @property
     def by_task(self):
-        """[(code, name, minutes)] for every task column, "Task not recorded" last."""
+        """[(code, name, minutes)] for every task column, "Task not recorded" last (code "");
+        a task without a code: "Code pending" (D-226)."""
         totals = {}
-        for (_, code), minutes in self.matrix.items():
-            totals[code] = totals.get(code, 0) + minutes
+        for (_, key), minutes in self.matrix.items():
+            totals[key] = totals.get(key, 0) + minutes
         return [
-            (t.code, t.name, totals.get(t.code, 0))
+            (t.code_label, t.name, totals.get(t.pk, 0))
             if t
-            else ("", TASK_NOT_RECORDED, totals.get("", 0))
+            else ("", TASK_NOT_RECORDED, totals.get(None, 0))
             for t in self.task_columns
         ]
 
@@ -149,12 +150,12 @@ class ProjectReport:
     def employee_rows(self):
         """[(person, [minutes per task column])] for By employee, as shown."""
         return [
-            (p, [p.by_task.get(t.code if t else "", 0) for t in self.task_columns])
+            (p, [p.by_task.get(t.pk if t else None, 0) for t in self.task_columns])
             for p in self.shown_people
         ]
 
     def matrix_row(self, project):
-        return [self.matrix.get((project.pk, t.code if t else ""), 0) for t in self.task_columns]
+        return [self.matrix.get((project.pk, t.pk if t else None), 0) for t in self.task_columns]
 
     @property
     def chart_data(self):

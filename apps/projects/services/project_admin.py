@@ -1,4 +1,4 @@
-"""Admin changes to projects and tasks (D-88, D-148, D-149, D-168, D-217): audited saves,
+"""Admin changes to projects and tasks (D-88, D-148, D-149, D-168, D-217, D-223): audited saves,
 the allowed-task list. Moved from directory_admin.py in Refactor R2 (D-174)."""
 
 from django.db import transaction
@@ -6,7 +6,7 @@ from django.db import transaction
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
 from apps.directory.services.directory_admin import save_simple
-from apps.projects.services.codes import audit_id, clean_code
+from apps.projects.services.codes import TASKS, audit_id, clean_code
 from apps.timesheets.models import TimeEntry
 
 PROJECT_FIELDS = ("code", "name", "description", "active", "budget", "costs_from")
@@ -21,10 +21,17 @@ def save_project(actor, project):
         return save_simple(actor, project, "Project", audit_id, PROJECT_FIELDS)
 
 
+TASK_FIELDS = ("code", "name", "description", "active", "standard", "sort_order")
+
+
 def save_task(actor, task):
-    """Add or change a task; audited by its code (D-148). The code is fixed once added."""
-    fields = ("code", "name", "description", "active", "sort_order")
-    return save_simple(actor, task, "Task", lambda t: t.code, fields)
+    """Add or change a task; audited by its code, or "pending #id" (D-148). The code is the
+    company's, as typed by HR (D-223): normalized, checked and unique (TASKS.clean_code raises
+    ValidationError); empty = Code pending (D-226). HR may correct it later; entries point to the
+    task itself, and every change is audited."""
+    with transaction.atomic():
+        task.code = TASKS.clean_code(task.code, item=task)
+        return save_simple(actor, task, "Task", audit_id, TASK_FIELDS)
 
 
 def set_project_tasks(actor, project, tasks):
@@ -43,9 +50,9 @@ def set_project_tasks(actor, project, tasks):
                 "Project",
                 audit_id(project),
                 actor=actor,
-                before={"tasks": sorted(t.code for t in old)},
-                after={"tasks": sorted(t.code for t in new)},
+                before={"tasks": sorted(audit_id(t) for t in old)},
+                after={"tasks": sorted(audit_id(t) for t in new)},
             )
-    removed = sorted(old - new, key=lambda t: (t.sort_order, t.code))
+    removed = sorted(old - new, key=lambda t: t.sort_key)
     in_use = {t: TimeEntry.objects.filter(project=project, task=t).count() for t in removed}
     return {t: n for t, n in in_use.items() if n}

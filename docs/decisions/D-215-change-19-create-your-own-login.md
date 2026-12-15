@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Login
-- **From:** Change 19 – employees create their own login (commit pending)
+- **From:** Change 19 – employees create their own login (commit `9cb59ab`)
 - **Recorded:** 2026-12-14
 
 ## Context

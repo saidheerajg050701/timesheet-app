@@ -1,0 +1,10 @@
+{% extends "notifications/email/_base.html" %}
+{% block body %}
+{% if allowed %}<p style="margin:0 0 12px"><strong>{{ person }}</strong> ({{ person_code }}) allowed an existing task on <strong>{{ project }}</strong> on {{ when }} while entering a timesheet ({{ where }}):</p>
+<p style="margin:0 0 12px"><strong>{{ code }}</strong> {{ task }}</p>
+<p style="margin:0 0 12px">Everyone booking {{ project }} can use it now. Please check it in Admin → Projects → Tasks: if it shouldn't be booked there, untick it on the project's page.</p>
+{% else %}<p style="margin:0 0 12px"><strong>{{ person }}</strong> ({{ person_code }}) added a task on {{ when }} while entering a timesheet ({{ where }}):</p>
+<p style="margin:0 0 12px"><strong>{{ code }}</strong> {{ task }}{% if description %}<br>{{ description }}{% endif %}</p>
+<p style="margin:0 0 12px">It is allowed on <strong>{{ project }}</strong>, and everyone booking that project can use it right away. Please review it in Admin → Projects → Tasks → Tasks to review: set or correct its code, rename it, close it, make it available on all projects, or merge it into the task it really is.</p>{% endif %}
+{% endblock %}
+{% block button %}{% if allowed %}Tasks{% else %}Tasks to review{% endif %}{% endblock %}

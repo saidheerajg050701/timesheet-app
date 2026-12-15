@@ -1,10 +1,17 @@
-"""The company's project codes: the one place that reads a typed code (Change 20, D-217)."""
+"""The company's project and task codes: the one place that reads a typed code (Change 20,
+D-217; Change 21, D-223)."""
+
+import importlib
+from types import SimpleNamespace
 
 import pytest
+from django.apps import apps as django_apps
 from django.core.exceptions import ValidationError
 
-from apps.projects.checks import project_code_pattern_is_valid
+from apps.projects.checks import code_patterns_are_valid
+from apps.projects.models import Task
 from apps.projects.services.codes import (
+    TASKS,
     audit_id,
     clean_code,
     code_problem,
@@ -12,7 +19,7 @@ from apps.projects.services.codes import (
     looks_like_a_code,
     normalize,
 )
-from tests.factories import ProjectFactory
+from tests.factories import ProjectFactory, task
 
 
 @pytest.mark.django_db
@@ -54,7 +61,72 @@ def test_codes_are_the_companys(settings):
     assert format_problem("P-0042") == "" and format_problem("I-4712") == (
         '"I-4712" is not a project code. A code is P- and four digits, like P-0042.'
     )
-    assert project_code_pattern_is_valid(None) == []
+    assert code_patterns_are_valid(None) == []
     settings.PROJECT_CODE_PATTERN = "I[A-Z"
-    (error,) = project_code_pattern_is_valid(None)
+    (error,) = code_patterns_are_valid(None)
     assert error.id == "projects.E001" and "not a valid pattern" in error.msg
+
+
+@pytest.mark.django_db
+def test_task_codes_are_the_companys(settings):
+    """T-467: task codes follow the same rules as project codes, from the same place
+    (codes.TASKS): a typed code loses its spaces and gets capitals (" dev " = "DEV"); it must fit
+    TASK_CODE_PATTERN — 2 to 10 letters or digits — and the message says the rule in
+    TASK_CODE_FORMAT's words; a code another task has is refused, whatever its spelling, while a
+    task keeps its own — the nine tasks keep theirs whatever the format; empty means Code
+    pending, shown as "Code pending" and audited as "pending #id", never a made-up code; a
+    pattern that isn't valid stops the app at start-up (projects.E002); the migration writes
+    every existing code in capitals without spaces, stops changing nothing when two would become
+    one, and can only be undone once every task has a code (D-223, D-226)."""
+    for good in ("DM", "DEV", "DATA2026", "A" * 10):
+        assert TASKS.format_problem(good) == "", good
+    assert TASKS.format_problem("D") == (
+        '"D" is not a task code. A code has 2 to 10 letters or digits (e.g. DEV).'
+    )
+    assert TASKS.format_problem("DEV-1") and TASKS.format_problem("DÉV")
+    assert TASKS.format_problem("A" * 11) == (
+        '"AAAAAAAAAAA" is too long: a task code has at most 10 characters.'
+    )
+    dev = task("DEV")
+    assert TASKS.code_problem(" d ev ") == 'DEV is already the code of "Development".'
+    assert TASKS.code_problem("dev", item=dev) == "" and TASKS.code_problem("", item=dev) == ""
+    assert TASKS.clean_code(" dm ") == "DM" and TASKS.clean_code("  ") is None
+    with pytest.raises(ValidationError, match="already the code"):
+        TASKS.clean_code("DEV")
+    assert TASKS.looks_like_a_code("dm") and not TASKS.looks_like_a_code("dev")
+    assert not TASKS.looks_like_a_code("data migration")  # 13 characters: a name, not a code
+    pending = Task.objects.create(name="Data migration", sort_order=dev.sort_order)
+    assert (str(pending), pending.code_label, pending.reference) == (
+        "Data migration (Code pending)",
+        "Code pending",
+        "Data migration (Code pending)",
+    )
+    assert (audit_id(dev), audit_id(pending)) == ("DEV", f"pending #{pending.pk}")
+    codes = [t.code for t in Task.objects.all()]
+    assert codes[codes.index("DEV") + 1] is None  # after the coded tasks of its sort order
+
+    settings.TASK_CODE_PATTERN = r"T\d{3}"
+    settings.TASK_CODE_FORMAT = "is T and three digits, like T001"
+    assert TASKS.format_problem("T001") == "" and TASKS.format_problem("DM") == (
+        '"DM" is not a task code. A code is T and three digits, like T001.'
+    )
+    assert TASKS.code_problem("DEV", item=dev) == ""  # kept, although not today's format
+    assert code_patterns_are_valid(None) == []
+    settings.TASK_CODE_PATTERN = "[A-Z"
+    (error,) = code_patterns_are_valid(None)
+    assert error.id == "projects.E002" and "TASK_CODE_PATTERN is not a valid pattern" in error.msg
+
+    migration = importlib.import_module("apps.projects.migrations.0003_task_codes_and_review")
+    rows = [SimpleNamespace(code=c, save=lambda **kw: None) for c in (" dev", "Tst", "PLN")]
+    stub = SimpleNamespace(objects=SimpleNamespace(order_by=lambda *a: rows))
+    migration.normalize_codes(SimpleNamespace(get_model=lambda *a: stub), None)
+    assert [r.code for r in rows] == ["DEV", "TST", "PLN"]
+    rows = [SimpleNamespace(code=c, save=lambda **kw: None) for c in ("dm", "D M")]
+    with pytest.raises(RuntimeError, match="would both get the code DM"):
+        migration.normalize_codes(SimpleNamespace(get_model=lambda *a: stub), None)
+    assert [r.code for r in rows] == ["dm", "D M"]  # nothing changed
+    with pytest.raises(RuntimeError, match="no code yet: Data migration"):
+        migration.codes_back(django_apps, None)
+    pending.code = "DM"
+    pending.save()
+    migration.codes_back(django_apps, None)  # every task has a code: it may be undone

@@ -11,9 +11,9 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 
-from apps.projects.models import Project, Task
-from apps.projects.services.tasks import task_problem
-from apps.timesheets.forms import CATEGORY_GROUPS, split_row_key
+from apps.projects.models import Project
+from apps.projects.services.tasks import task_problem, task_reader
+from apps.timesheets.forms import CATEGORY_GROUPS, read_row_key
 from apps.timesheets.models import TimeEntry, Timesheet
 from apps.timesheets.services.calendar import after_last_day, week_days, working_days
 from apps.timesheets.services.validation import CATEGORY_LABELS, validate_entries
@@ -30,9 +30,10 @@ class RowResult:
     skipped: list = field(default_factory=list)  # fill across: (day, why); copy: rows left out
 
 
-def split_key(text):
-    """ "PROJECT:3:DEV" → ("PROJECT", "3", "DEV"); "MEETING:" → ("MEETING", "", "")."""
-    return split_row_key(text)
+def split_key(text, read=None):
+    """ "PROJECT:3:12" → ("PROJECT", "3", "12"); "MEETING:" → ("MEETING", "", ""). The task is
+    its id; a code from a page drawn before Change 21 is read as its id (D-226)."""
+    return read_row_key(text, read or task_reader())
 
 
 def normalized(category, project, task):
@@ -52,7 +53,7 @@ def target_problem(category, project, task=""):
     found = Project.objects.filter(pk=project, active=True).first() if project.isdigit() else None
     if found is None:
         return "Choose an active project."
-    problem = task_problem(found, Task.objects.filter(code=task).first() if task else None)
+    problem = task_problem(found, task_reader()(task) if task else None)
     return problem[:1].upper() + problem[1:] if problem else ""
 
 
@@ -78,7 +79,7 @@ def change_row(rows, keys, source, target):
 
     A target that already has a row merges into it (D-130); the save checks overlaps as always.
     """
-    target = normalized(*target)
+    target = normalized(*read_row_key(":".join(target), task_reader()))
     category, project, task = target
     problem = target_problem(category, project, task)
     if problem:
@@ -123,7 +124,7 @@ def rows_from_week(employee, week_start):
     for entry in sheet.entries.select_related("task").order_by(
         "work_date", TimeEntry.BY_START_TIME, "pk"
     ):
-        task = entry.task.code if entry.task else ""
+        task = str(entry.task_id or "")
         key = normalized(entry.category, str(entry.project_id or ""), task)
         if key not in found:
             found.append(key)
@@ -176,7 +177,7 @@ def fill_across(rows, entries, keys, source, day, employee, week_start):
 
     def in_row(entry):
         project = str(entry.project.pk) if entry.project else ""
-        task = entry.task.code if entry.task else ""
+        task = str(entry.task.pk) if entry.task else ""
         return normalized(entry.category, project, task) == source
 
     typed = [e for e in entries if in_row(e) and e.work_date.isoformat() == day]

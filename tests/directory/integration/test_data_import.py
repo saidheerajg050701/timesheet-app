@@ -274,8 +274,8 @@ def test_projects_file(org, login_as):
     with it or gives it to the one Code pending project of that name; a line without a code
     finds the project by its name or adds one with Code pending; a new code must fit the format,
     a code is never twice in a file; budget, dates and tasks are checked; a missing column
-    changes nothing, empty tasks mean every active task for a new project; audited like the
-    Admin's own pages (D-203, D-221)."""
+    changes nothing, empty tasks mean the standard tasks for a new project (D-227); audited
+    like the Admin's own pages (D-203, D-221)."""
     default_tasks()
     Task.objects.filter(code="SEC").update(active=False)
     portal = ProjectFactory(code="I-001", name="Customer Portal")

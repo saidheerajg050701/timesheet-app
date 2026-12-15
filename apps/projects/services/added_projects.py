@@ -4,15 +4,13 @@ While entering a timesheet, a person who can't find a project adds it — with t
 code when they know it ("Add project with code X"), or as "Other – project not in the list"
 (Code pending, D-220). Before adding, projects with the same code or a similar name are shown
 so they can pick one instead. The new project is active at once, visible to everyone in search,
-allows the standard task list (every active task, as Admin → Add project ticks them) and has no
+allows the standard task list (D-149, D-223: the tasks Admin → Add project ticks) and has no
 budget. It is audited, may be limited per person per day (PROJECT_ADDS_PER_DAY, 0 = no limit)
-and HR admins are emailed (NOTIFY_HR_OF_NEW_PROJECTS). HR reviews it (review.py).
+and HR admins are emailed (NOTIFY_HR_OF_NEW_PROJECTS). HR reviews it (review.py). What adding
+a project and adding a task share is in adding.py.
 """
 
-import re
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
-from difflib import SequenceMatcher
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -21,26 +19,13 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.audit.services.log import record
-from apps.directory.models import Employee
-from apps.projects.models import DESCRIPTION_LENGTH, Project
-from apps.projects.services.codes import (
-    audit_id,
-    format_problem,
-    looks_like_a_code,
-    normalize,
-    owner,
-)
-from apps.projects.services.tasks import active_tasks
-from apps.timesheets.services.calendar import company_tz
+from apps.projects.models import Project
+from apps.projects.services import adding
+from apps.projects.services.codes import PROJECTS, audit_id, looks_like_a_code, normalize, owner
+from apps.projects.services.tasks import standard_tasks
 
 NAME_LENGTH = Project._meta.get_field("name").max_length  # 120
-SIMILAR_SHOWN = 5
-SIMILAR_SPELLING = 0.8  # difflib ratio from which two names are "nearly the same"
-WHERE = {  # the week grid it was added from (audit only)
-    "own": "own week",
-    "edit": "Edit directly",
-    "approval": "Approvals edit",
-}
+WHERE = adding.WHERE
 
 
 @dataclass
@@ -60,31 +45,14 @@ class Added:
     similar: list = field(default_factory=list)  # similar names: use one, or add anyway
 
 
-# --- the limit ---------------------------------------------------------------------------
-
-
-def _day_bounds(now):
-    day = timezone.localtime(now, company_tz()).date()
-    start = datetime.combine(day, time.min, tzinfo=company_tz())
-    return start, start + timedelta(days=1)
-
-
 def added_today(employee, now):
     """How many projects `employee` added on today's date in the company's time zone."""
-    start, end = _day_bounds(now)
-    return Project.objects.filter(added_by=employee, added_at__gte=start, added_at__lt=end).count()
+    return adding.added_today(Project, employee, now)
 
 
 def limit_problem(employee, now):
     """Why `employee` can't add another project today, or "" (no limit when 0 or empty)."""
-    limit = settings.PROJECT_ADDS_PER_DAY
-    if limit and added_today(employee, now) >= limit:
-        many = "project" if limit == 1 else "projects"
-        return (
-            f"You have added {limit} {many} today, the most allowed per day. Pick a project "
-            "from the list, or ask HR to add it."
-        )
-    return ""
+    return adding.limit_problem(Project, employee, now, settings.PROJECT_ADDS_PER_DAY, "project")
 
 
 def add_choices(text, employee, now):
@@ -95,58 +63,10 @@ def add_choices(text, employee, now):
     return AddChoices(code=normalize(text) if looks_like_a_code(text) else "")
 
 
-# --- similar projects ----------------------------------------------------------------------
-
-
-def _words(text):
-    return re.findall(r"\w+", (text or "").casefold())
-
-
-def _alike(typed, name):
-    """Same words in any order, one name inside the other, or nearly the same spelling."""
-    a, b = " ".join(typed), " ".join(name)
-    if not a or not b:
-        return 0.0
-    if a == b or sorted(typed) == sorted(name):
-        return 1.0
-    if min(len(a), len(b)) >= 4 and (a in b or b in a):
-        return 0.9
-    ratio = SequenceMatcher(None, a, b).ratio()
-    return ratio if ratio >= SIMILAR_SPELLING else 0.0
-
-
 def similar_projects(name):
-    """Active projects whose name is like `name`, most alike first (plain Python: a few
-    hundred names at most; no database extras, D-188)."""
-    typed = _words(name)
-    found = []
-    for project in Project.objects.filter(active=True, merged_into__isnull=True):
-        if score := _alike(typed, _words(project.name)):
-            found.append((-score, project.code is None, project.code or "", project.name, project))
-    found.sort(key=lambda item: item[:4])
-    return [item[-1] for item in found[:SIMILAR_SHOWN]]
-
-
-# --- adding --------------------------------------------------------------------------------
-
-
-def _clean(code, name, description):
-    """(code or None, name, description) as they will be saved; ValidationError otherwise."""
-    problems = []
-    code = normalize(code)
-    if code and (problem := format_problem(code)):
-        problems.append(problem)
-    name = " ".join((name or "").split())
-    if not name:
-        problems.append("Type the project's name.")
-    elif len(name) > NAME_LENGTH:
-        problems.append(f"The name is too long: at most {NAME_LENGTH} characters.")
-    description = (description or "").strip()
-    if len(description) > DESCRIPTION_LENGTH:
-        problems.append(f"The description is too long: at most {DESCRIPTION_LENGTH} characters.")
-    if problems:
-        raise ValidationError(problems)
-    return code or None, name, description
+    """Active projects whose name is like `name`, most alike first (adding.similar)."""
+    projects = Project.objects.filter(active=True, merged_into__isnull=True)
+    return adding.similar(projects, name, lambda p: p.sort_key)
 
 
 def add_project(employee, *, code="", name="", description="", confirmed=False, where="own",
@@ -155,14 +75,16 @@ def add_project(employee, *, code="", name="", description="", confirmed=False, 
     or the project that already has this code (never added twice); or, unless `confirmed`,
     the projects with a similar name to pick from. Raises ValidationError with the problems."""
     now = now or timezone.now()
-    code, name, description = _clean(code, name, description)
+    code, name, description = adding.clean(
+        PROJECTS, code, name, description, name_length=NAME_LENGTH
+    )
     if code and (taken := owner(code)):
         return Added(same_code=taken)
     if not confirmed and (similar := similar_projects(name)):
         return Added(similar=similar)
     try:
         with transaction.atomic():
-            Employee.objects.select_for_update(no_key=True).filter(pk=employee.pk).first()
+            adding.lock_adder(employee)
             if problem := limit_problem(employee, now):  # counted under the lock
                 raise ValidationError(problem)
             project = Project.objects.create(
@@ -172,7 +94,7 @@ def add_project(employee, *, code="", name="", description="", confirmed=False, 
                 added_by=employee,
                 added_at=now,
             )
-            project.tasks.set(active_tasks())  # the standard task list (D-149, D-218)
+            project.tasks.set(standard_tasks())  # the standard task list (D-149, D-223)
             row = record(
                 AuditLog.Action.CREATE,
                 "Project",
@@ -184,8 +106,8 @@ def add_project(employee, *, code="", name="", description="", confirmed=False, 
                     "name": project.name,
                     "description": project.description,
                     "added_by": employee.employee_code,
-                    "where": WHERE.get(where, WHERE["own"]),
-                    "tasks": sorted(t.code for t in project.tasks.all()),
+                    "where": adding.where_label(where),
+                    "tasks": sorted(audit_id(t) for t in project.tasks.all()),
                 },
             )
             if settings.NOTIFY_HR_OF_NEW_PROJECTS:

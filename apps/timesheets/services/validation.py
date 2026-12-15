@@ -7,7 +7,7 @@ from datetime import date, time, timedelta
 from django.core.exceptions import ValidationError
 
 from apps.projects.models import Project, Task
-from apps.projects.services.tasks import charge_code, task_problem
+from apps.projects.services.tasks import row_name, task_problem
 from apps.timesheets.models import TimeEntry
 from apps.timesheets.services.calendar import after_last_day, employed_on
 
@@ -171,9 +171,10 @@ def _has_valid_times(entry):
 
 
 def _label(entry):
-    """The charge code for project work ("I-001-DEV", D-150), otherwise the category."""
+    """The charge code for project work ("I-001-DEV", D-150) — or, while the project or task
+    has no code, their names (tasks.row_name, D-226) — otherwise the category."""
     if entry.category == TimeEntry.Category.PROJECT and entry.project is not None:
-        return charge_code(entry.project, entry.task)
+        return row_name(entry.project, entry.task)
     return CATEGORY_LABELS.get(entry.category, entry.category)
 
 

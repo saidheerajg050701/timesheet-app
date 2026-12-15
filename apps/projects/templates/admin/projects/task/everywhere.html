@@ -1,0 +1,20 @@
+{% extends "admin/projects/project/_page.html" %}
+{% block content %}
+<p>Every active project will allow <strong>{{ task }}</strong>, and it joins the <strong>standard task list</strong>: every project added later starts with it too (Admin, a file, or a project an employee adds). Nothing else changes. This is in the audit log.</p>
+{% if problem %}<p class="errornote" id="everywhere-problem">{{ problem }}</p>
+{% else %}
+<h2>What changes</h2>
+<ul id="everywhere-plan">
+  <li>{% if projects %}{{ projects|length }} project{{ projects|length|pluralize }} will also allow it: {% for p in projects %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Every active project allows it already.{% endif %}</li>
+  <li>{% if task.standard %}It is on the standard task list already.{% else %}It joins the standard task list.{% endif %}</li>
+</ul>
+<form method="post" id="everywhere-confirm">
+  {% csrf_token %}
+  <div class="submit-row">
+    <input type="submit" value="Make available on all projects" class="default" id="everywhere-go">
+    <a href="{% url 'admin:projects_task_review' %}" class="button cancel-link">Cancel</a>
+  </div>
+</form>
+{% endif %}
+<p><a href="{% url 'admin:projects_task_review' %}">Tasks to review</a></p>
+{% endblock %}

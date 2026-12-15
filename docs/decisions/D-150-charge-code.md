@@ -21,3 +21,7 @@ A decision in the **Data** area, recorded during Change 10 – Project tasks and
 ## Changed by Change 20
 
 [D-220](D-220-change-20-code-pending-everywhere.md): a project without the company's code has the charge code "Code pending" — never a made-up one.
+
+## Changed by Change 21
+
+[D-226](D-226-change-21-tasks-known-by-their-id.md): the charge code is also "Code pending" while the **task** has no code; messages name such a row by its project and task names (`tasks.row_name`).

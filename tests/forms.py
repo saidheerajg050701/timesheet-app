@@ -1,15 +1,18 @@
 """POST data for the timesheet entry rows (Phase 5b form), shared by the integration tests."""
 
+from tests.factories import task_value
+
 
 def work(
     day, start, end, project=None, category="PROJECT", reason="Feature development", task="DEV"
 ):
-    """A timed row; project work is booked to `task` (DEV unless told otherwise, D-151)."""
+    """A timed row; project work is booked to `task` (DEV unless told otherwise, D-151), posted
+    by its id as the page does (D-226)."""
     return {
         "date": day.isoformat(),
         "category": category,
         "project": str(project.pk) if project else "",
-        "task": task if project else "",
+        "task": task_value(task) if project else "",
         "start": start,
         "end": end,
         "reason": reason,

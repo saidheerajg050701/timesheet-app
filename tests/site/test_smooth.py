@@ -87,7 +87,7 @@ def test_every_page_script_is_loaded_once_and_starts_through_on_page(org, login_
     for script in PAGE_SCRIPTS:
         name = f"{script.parent.name}/{script.name}"
         assert html.count(f'{name}"') == 1, name
-        if script.name != "project_search.js":  # only document-wide listeners: nothing to start
+        if script.name != "search_box.js":  # only document-wide listeners: nothing to start
             assert "TS.onPage(" in script.read_text(), name
     order = [
         html.index(name)

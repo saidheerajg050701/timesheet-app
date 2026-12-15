@@ -40,9 +40,10 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
   highlighted and marked "Today".
 - **Project work** is always booked to a project **and** one of that project's tasks, e.g.
   "I-4711 Customer Portal · DEV Development", with its **charge code** I-4711-DEV. Project codes
-  are the company's own (they are not numbered in order). A project still waiting for its code
-  shows **Code pending** — as its charge code too. Meetings, Training, Other, Break and leave have
-  no project and no task.
+  are the company's own (they are not numbered in order). A project or task still waiting for its
+  code shows **Code pending** — the charge code too, e.g. "I-4711 Customer Portal · Data
+  migration (Code pending)". Meetings, Training, Other, Break and leave have no project and no
+  task.
 - Older project work saved before tasks existed shows **"Task not recorded"**: when you save that
   week again, choose a task for the row (⋮ → Change row).
 
@@ -69,6 +70,26 @@ everyone. Other guides: [manager](manager.md), [payroll](payroll.md), [HR admin]
   - The new project is chosen in the dialog with the usual tasks; pick the task and carry on.
     Everyone can use it right away, and HR is told so they can review it. Your week is saved
     only when you save it, as always.
+- **Finding a task:** once the project is chosen, the **Task** box works like the Project box:
+  click it to see the project's tasks, or type part of a code or a name ("dev", "testing"), then
+  click one or use ↑/↓ and Enter.
+- **A task that isn't in the list** (Change 21): the Task list also ends with **"Not in the
+  list?"**.
+  - **Use SEC Security & Compliance on this project** appears when what you typed is the code of a
+    task the company has but this project doesn't list yet. Choose it: the task is allowed on the
+    project at once, and HR is told.
+  - **Add task with code X** appears when what you typed is a valid task code nobody has yet (at
+    the start: 2 to 10 letters or digits, like DM).
+  - **Other – task not in the list** is always there: choose it when you don't know the code.
+    The task shows **Code pending** until HR adds the code.
+  - Then type the task's **name** (required) and, if you like, a **description**, and press
+    **Add task** (or Enter in the name).
+  - If tasks with a **similar name** exist, or the code is already used, the app shows them first:
+    choose **Use …** if it is the same task (if the project doesn't list it yet, it is allowed
+    there), or **No, add mine as a new task**.
+  - The new task is chosen in the dialog and allowed **on this project**: everyone booking this
+    project can use it right away, and HR is told so they can review it. Your week is saved only
+    when you save it.
 
 - **Copy last week's rows:** on a week with no rows yet, this button adds the rows you used
   last week (projects with their tasks, Meetings, Break, leave …) with every day empty — you

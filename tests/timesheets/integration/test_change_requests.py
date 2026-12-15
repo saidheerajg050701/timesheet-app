@@ -11,7 +11,7 @@ from apps.audit.models import AuditLog
 from apps.timesheets.models import ChangeRequest, PeriodApproval, TimeEntry, Timesheet
 from apps.timesheets.services.approvals import reject_period
 from apps.timesheets.services.changes import raise_request
-from tests.factories import TimeEntryFactory, TimesheetFactory
+from tests.factories import TimeEntryFactory, TimesheetFactory, task_value
 from tests.forms import brk, form, leave, work
 
 TZ = ZoneInfo("America/Chicago")
@@ -411,9 +411,8 @@ def test_edit_directly_without_a_reason(org, weeks, login_as, project):
     row = AuditLog.objects.get(action=AuditLog.Action.UPDATE, entity_type="Timesheet")
     assert [(e["end"], e["reason"]) for e in row.after["entries"]] == [("17:30", "")]
     html = login_as(org.dev1).get(reverse("timesheet_week", args=[LAST_WEEK])).content.decode()
-    panel = html.split(f'id="cell-project-{project.pk}-dev-{day.isoformat()}"')[1].split(
-        "</dialog>"
-    )[0]
+    cell_id = f"cell-project-{project.pk}-{task_value('DEV')}-{day.isoformat()}"
+    panel = html.split(f'id="{cell_id}"')[1].split("</dialog>")[0]
     assert "17:30" in panel and ">Reason<" not in panel  # nothing to show
 
     with pytest.raises(ValidationError, match="Explain what needs to change"):

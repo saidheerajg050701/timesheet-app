@@ -188,9 +188,17 @@ def can_add_project(employee):
     return employee.status == Employee.Status.ACTIVE
 
 
+def can_add_task(employee):
+    """Who may add a missing task — or use an existing one on their project — from a week grid
+    (Change 21, D-224): everyone who enters timesheets, as for projects (can_add_project). A
+    narrower rule later changes only this function."""
+    return employee.status == Employee.Status.ACTIVE
+
+
 def can_review_projects(employee):
-    """Admin → Projects to review, Mark reviewed and Merge (D-219): today HR admins, like the
-    rest of the Admin (directory/admin_site.py has_permission)."""
+    """Admin → Projects to review and Tasks to review: Mark reviewed, Make available on all
+    projects and Merge (D-219, D-225): today HR admins, like the rest of the Admin
+    (directory/admin_site.py has_permission)."""
     return employee.is_admin
 
 

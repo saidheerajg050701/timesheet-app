@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Operations
-- **From:** Fix after Change 20 – backup and restore with only docker.env (commit pending)
+- **From:** Fix after Change 20 – backup and restore with only docker.env (commit `acdf395`)
 - **Recorded:** 2026-12-14
 
 ## Context

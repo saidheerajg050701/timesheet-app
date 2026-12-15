@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Data
-- **From:** Change 20 – the company's project codes; employees add a missing project (commit pending)
+- **From:** Change 20 – the company's project codes; employees add a missing project (commit `af58f6a`)
 - **Recorded:** 2026-12-14
 
 ## Context

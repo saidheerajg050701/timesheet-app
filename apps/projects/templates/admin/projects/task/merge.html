@@ -1,0 +1,37 @@
+{% extends "admin/projects/project/_page.html" %}{% load timesheet_tags %}
+{% block content %}
+<p>Merging moves <strong>every time entry</strong> of "{{ source.name }}" to the task you choose. Only the task of those entries changes: their hours, days, times and projects, the weeks' status and approvals, pay and payroll registers stay exactly as they are. Every project that allowed "{{ source.name }}", or has entries with it, also allows the chosen task. "{{ source.name }}" is then closed, leaves the projects' task lists, and its code{% if source.code %} ({{ source.code }}){% endif %} is freed, so you can give it to the chosen task. The merge is in the audit log.</p>
+{% if problem %}<p class="errornote" id="merge-problem">{{ problem }}</p>{% endif %}
+{% if not source.merged_into_id %}
+<form method="get" id="merge-choose">
+  <fieldset class="module aligned">
+    <div class="form-row">
+      <label for="merge-into" class="required">Merge into:</label>
+      <select name="into" id="merge-into">
+        <option value="">Choose a task</option>
+        {% for t in targets %}<option value="{{ t.pk }}"{% if chosen == t.pk|stringformat:"d" %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+  </fieldset>
+  <div class="submit-row"><input type="submit" value="Show what moves" id="merge-preview"></div>
+</form>
+{% endif %}
+{% if plan %}
+<h2>What moves</h2>
+<ul id="merge-plan">
+  <li>{{ plan.entries }} entr{{ plan.entries|pluralize:"y,ies" }}, {{ plan.minutes|hours2 }} hours, to {{ plan.target }}</li>
+  <li>People: {% for person in plan.people %}{{ person.employee_code }} {{ person.first_name }} {{ person.last_name }}{% if not forloop.last %}, {% endif %}{% empty %}nobody{% endfor %}</li>
+  <li>Weeks: {% for week in plan.weeks %}{{ week|date:"Y-m-d" }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}</li>
+  <li>Projects that will also allow {{ plan.target.name }}: {% for p in plan.projects_added %}{{ p }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}</li>
+</ul>
+<form method="post" id="merge-confirm">
+  {% csrf_token %}
+  <input type="hidden" name="into" value="{{ plan.target.pk }}">
+  <div class="submit-row">
+    <input type="submit" value="Merge" class="default" id="merge-go">
+    <a href="{% url 'admin:projects_task_review' %}" class="button cancel-link">Cancel</a>
+  </div>
+</form>
+{% endif %}
+<p><a href="{% url 'admin:projects_task_review' %}">Tasks to review</a></p>
+{% endblock %}

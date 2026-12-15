@@ -94,10 +94,10 @@ def build_report(viewer, filters, managing, managers, candidates, entries, proje
             continue
         week_row = weeks.setdefault(week, [0, 0])
         if selected:
-            code = task.code if task else ""
+            key = task.pk if task else None  # by id: two Code pending tasks stay apart (D-226)
             person.project += m
-            person.by_task[code] = person.by_task.get(code, 0) + m
-            matrix[(project_id, code)] = matrix.get((project_id, code), 0) + m
+            person.by_task[key] = person.by_task.get(key, 0) + m
+            matrix[(project_id, key)] = matrix.get((project_id, key), 0) + m
             project_people.setdefault(project_id, set()).add(emp_id)
             week_row[0] += m
         else:
@@ -122,11 +122,9 @@ def build_report(viewer, filters, managing, managers, candidates, entries, proje
                 NO_TIME,
             )
     listed = sorted(rows.values(), key=lambda p: not p.has_hours)  # stable: names stay in order
-    used = {code for _, code in matrix}
+    used = {key for _, key in matrix}
     task_columns = [
-        t
-        for t in sorted(tasks.values(), key=lambda t: (t.sort_order, t.code))
-        if t.active or t.code in used
+        t for t in sorted(tasks.values(), key=lambda t: t.sort_key) if t.active or t.pk in used
     ]
     task_columns.append(None)
     totals = {}

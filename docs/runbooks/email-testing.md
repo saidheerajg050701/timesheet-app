@@ -114,6 +114,12 @@ step, look at http://localhost:8025. Each email has a plain-text and an HTML ver
     `i-7781` → **Add project with code I-7781** → name "Warehouse check" → **Add project**.
     ✅ "New project to review: Warehouse check" to the HR admins with a login, naming John, the
     code and the link to Projects to review — no pay. (Off with `NOTIFY_HR_OF_NEW_PROJECTS=False`.)
+14. **New task to review.** Still as `dev1@`, in the same dialog choose the project, type `dm` in
+    the **Task** box → **Add task with code DM** → name "Data migration" → **Add task**.
+    ✅ "New task to review: Data migration" to the HR admins with a login, naming John, the code,
+    the project and the link to Tasks to review — no pay. Then type `sec` in the Task box of a
+    project that doesn't list SEC → **Use SEC Security & Compliance on this project**: ✅ "Task
+    now allowed on …". (Off with `NOTIFY_HR_OF_NEW_TASKS=False`.)
 
 That is all of them. Repeat any step: an action that is refused or fails sends nothing; refreshing
 a page never sends anything.

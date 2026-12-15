@@ -142,11 +142,12 @@ until HR sets it.
 | `active` | optional | true or false; empty = true. People can book time only on active projects. |
 | `budget` | optional | In USD, like 25000; empty = no budget. |
 | `costs_from` | optional | Costs count from this date; empty = all time. |
-| `allowed_tasks` | optional | Task codes like `DEV;TST`. Empty = every active task for a new project, unchanged for one that exists. |
+| `allowed_tasks` | optional | Task codes like `DEV;TST` (capitals and spaces don't matter). Empty = the **standard** tasks for a new project, unchanged for one that exists. A task still **Code pending** can't be named here: it stays allowed on the project. |
 <!-- end -->
 
 The task codes are in Admin → Projects → Tasks (PLN, DES, DEV, TST, REL, SUP, SEC, DOC, MTG at the
-start). Add your own there first: tasks are not imported.
+start). Add your own there first: tasks are not imported. A task an employee added from a week grid
+with **Code pending** gets its code in Admin → Tasks → Tasks to review (Change 21).
 
 ### 4. Pay
 

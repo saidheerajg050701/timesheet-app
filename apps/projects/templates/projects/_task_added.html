@@ -1,0 +1,14 @@
+{# The answer to adding a task from a week grid, or to using an existing one on the project (Change 21, D-224). Context: added (added_tasks.Added), project, task_lists (the project's tasks). search_box.js picks the task, or shows the tasks to pick instead: "use" picks a task the project allows, "allow" first allows it on the project. #}{% if added.task %}
+<div data-role="task-added" data-value="{{ added.task.pk }}" data-label="{{ added.task }}" data-status="{% if added.used %}{{ added.task }} is now allowed on {{ project.reference }}.{% else %}Task added: {{ added.task }}. HR will review it.{% endif %}" hidden></div>
+{% elif added.same_code %}{% with t=added.same_code %}
+<div class="project-add-similar" data-role="add-similar">
+  <p class="mb-2"><strong>{{ t.code }}</strong> is already the code of <strong>{{ t.name }}</strong>.{% if not t.active %} It is closed: ask HR to open it again.{% endif %}</p>
+  {% if t.active %}<button type="button" class="btn btn-sm btn-outline-primary" data-add-action="{% if t.pk in added.allowed_here %}use{% else %}allow{% endif %}" data-value="{{ t.pk }}" data-label="{{ t }}">Use {{ t }}{% if t.pk not in added.allowed_here %} on this project{% endif %}</button>{% endif %}
+</div>{% endwith %}
+{% else %}
+<div class="project-add-similar" data-role="add-similar">
+  <p class="mb-2">These tasks look like yours. If it is one of them, use it:</p>
+  <ul class="list-unstyled mb-2">{% for t in added.similar %}<li class="mb-1"><button type="button" class="btn btn-sm btn-outline-primary" data-add-action="{% if t.pk in added.allowed_here %}use{% else %}allow{% endif %}" data-value="{{ t.pk }}" data-label="{{ t }}">Use <span class="project-combo-code">{{ t.code_label }}</span> {{ t.name }}{% if t.pk not in added.allowed_here %} on this project{% endif %}</button></li>{% endfor %}</ul>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-add-action="add-anyway">No, add mine as a new task</button>
+</div>
+{% endif %}{{ task_lists|json_script }}

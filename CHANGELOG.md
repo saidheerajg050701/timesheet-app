@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.7 | [Fix – Backup and restore with only docker.env](#57--fix--backup-and-restore-with-only-dockerenv) | commit pending | 2026-12-14 |
+| 5.8 | [Change 21 – Employees add a missing task](#58--change-21--employees-add-a-missing-task) | commit pending | 2026-12-15 |
+| 5.7 | [Fix – Backup and restore with only docker.env](#57--fix--backup-and-restore-with-only-dockerenv) | `acdf395` | 2026-12-14 |
 | 5.6 | [Change 20 – The company's project codes; add a missing project](#56--change-20--the-companys-project-codes-add-a-missing-project) | `af58f6a` | 2026-12-14 |
 | 5.5 | [Change 19 – Employees create their own login](#55--change-19--employees-create-their-own-login) | `9cb59ab` | 2026-12-14 |
 | 5.4 | [Change 18 – The company's employee file as it is](#54--change-18--the-companys-employee-file-as-it-is) | `83bbf5d` | 2026-12-14 |
@@ -44,6 +45,48 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.8 – Change 21 – Employees add a missing task
+
+Tasks work like projects (Change 20): an employee can add a task that is missing while entering a
+timesheet, and task codes are the company's ([D-223](docs/decisions/D-223-change-21-the-companys-task-codes.md) – [D-227](docs/decisions/D-227-change-21-projects-file-and-task-codes.md), T-467 … T-480).
+Changes D-148, D-149, D-150, D-152, D-153, D-203, D-218, D-220 and D-221.
+- **The Task picker is a search box** in every week grid (own week, Edit directly, Approvals
+  edit) — the Project box's component, one script for both (`projects/search_box.js`). It lists
+  the project's tasks by code or name, then "Not in the list?": **Use <task> on this project** (an
+  existing task the project doesn't list: allowed there at once, audited, HR told — the owner's
+  choice), **Add task with code X** (a valid code nobody has) and **Other – task not in the list**
+  (Code pending), with a name and an optional description. Tasks with the same code or a similar
+  name are offered first. A new task is allowed **on that project only** (colleagues on it see it),
+  is not standard, records who added it, when and where; audited; HR admins get "New task to
+  review" (`NOTIFY_HR_OF_NEW_TASKS`, on). A per-person daily limit can be switched on
+  (`TASK_ADDS_PER_DAY`, off). The shared rules of adding (similar names, the limit, the checks)
+  live once in `apps/projects/services/adding.py`.
+- **Task codes:** the company's, like project codes — one service (`codes.TASKS`): capitals and
+  spaces don't count, unique, the format setting `TASK_CODE_PATTERN` / `TASK_CODE_FORMAT` (at the
+  start 2 to 10 letters or digits), empty = **Code pending**. HR may now set, correct or clear a
+  task's code in Admin (it was fixed). The nine codes are kept.
+- **Standard tasks:** a new project starts with the **standard** tasks (it was every active task):
+  Admin, a projects file, a project an employee adds. The nine tasks are standard.
+- **Tasks to review** (Admin → Projects → Tasks): added and not reviewed, or Code pending; who,
+  when, on which project, where allowed, hours, people. Set the code, rename, close, Mark
+  reviewed, **Make available on all projects** (every active project and the standard list — the
+  owner's choice), or **Merge into…** another task: its entries move there and nothing else changes
+  (hours, approvals, pay, payroll registers); every project that allowed the duplicate also allows
+  the target; the duplicate is closed, leaves the projects' lists and its code is freed. A week
+  still open with the old task saves to the new one.
+- **Tasks known by their id:** the grid's rows, the posted form, reports, costs and dashboards
+  group by the task's id, so two Code pending tasks never mix; "Code pending" for such tasks in
+  the grid, charge codes, reports, Excel/CSV, costs, dashboards, emails and audit rows. A page drawn
+  before the update still saves. Messages about a Code pending row name its project and task.
+- **Projects file:** `allowed_tasks` codes are normalized; Code pending tasks stay allowed; a new
+  project without the column gets the standard tasks.
+- **Demo:** one task an employee added ("Data migration", Code pending) waiting for review.
+- **Migrations:** `projects 0003` (codes kept and written in capitals, code may be empty, new
+  fields; can be undone while every task has a code), `notifications 0005` (a choice only).
+- **Tests:** 564 (503 + 61 browser, none skipped), coverage 98.68 %; every new rule passed the
+  "remove one rule" check (26 of 26 caught); screenshots checked in light and dark, desktop and
+  phone.
 
 ## 5.7 – Fix – Backup and restore with only docker.env
 

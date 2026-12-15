@@ -18,3 +18,7 @@ A decision in the **Data** area, recorded during Change 10 – Project tasks and
 - **Checked by:** [T-228](../testing.md#t-228), [T-237](../testing.md#t-237)
 - **Cited in code:** [`apps/projects/admin.py`](../../apps/projects/admin.py), [`apps/projects/apps.py`](../../apps/projects/apps.py), [`apps/projects/models.py`](../../apps/projects/models.py), [`apps/projects/services/project_admin.py`](../../apps/projects/services/project_admin.py), [`apps/projects/services/tasks.py`](../../apps/projects/services/tasks.py), [`apps/timesheets/migrations/0007_default_tasks.py`](../../apps/timesheets/migrations/0007_default_tasks.py), [`tests/factories.py`](../../tests/factories.py), [`tests/projects/integration/test_tasks.py`](../../tests/projects/integration/test_tasks.py)
 - **Related decisions:** [D-87](D-087-d-26-ends-for-directory-data-only.md), [D-151](D-151-the-entry-rule-for-tasks.md)
+
+## Changed by Change 21
+
+[D-223](D-223-change-21-the-companys-task-codes.md): a new project starts with the **standard** tasks, not every active task; a task an employee adds is allowed on that project only ([D-224](D-224-change-21-add-a-missing-task.md)) until HR makes it available on all projects ([D-225](D-225-change-21-hr-reviews-and-merges-tasks.md)).

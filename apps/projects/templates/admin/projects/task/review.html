@@ -1,0 +1,33 @@
+{% extends "admin/projects/project/_page.html" %}{% load timesheet_tags %}
+{% block content %}
+<p>Tasks someone added while entering a timesheet and that nobody has reviewed yet, and every task still without the company's code ("Code pending"). A task someone adds is allowed only on the project they added it on. Open a task to <strong>set or correct its code, rename it or close it</strong> (clear Active). <strong>Mark reviewed</strong> when it is right; a task with Code pending stays here until it has a code. <strong>Make available on all projects</strong> puts it on every project, and on every project added later. <strong>Merge</strong> a duplicate into the task it really is: its entries move there, and nothing else changes (hours, approvals, pay and payroll registers stay as they are).</p>
+{% if rows %}
+<div class="import-changes"><table id="tasks-to-review">
+  <thead><tr><th scope="col">Code</th><th scope="col">Task</th><th scope="col">Added by</th><th scope="col">Added</th><th scope="col">On project</th><th scope="col">Allowed on</th><th scope="col">Hours logged</th><th scope="col">People</th><th scope="col">Reviewed</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+    {% for row in rows %}{% with t=row.task %}
+      <tr data-task="{{ t.pk }}">
+        <td>{{ t.code_label }}</td>
+        <td><a href="{% url 'admin:projects_task_change' t.pk %}">{{ t.name }}</a>{% if t.description %}<div class="help">{{ t.description }}</div>{% endif %}</td>
+        <td>{% if t.added_by %}{{ t.added_by.employee_code }} {{ t.added_by.first_name }} {{ t.added_by.last_name }}{% else %}HR{% endif %}</td>
+        <td>{% if t.added_at %}{{ t.added_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+        <td>{% if t.added_on %}{{ t.added_on }}{% else %}—{% endif %}</td>
+        <td>{% if t.standard %}Every new project{% if row.projects %}, {% endif %}{% endif %}{% for p in row.projects %}{{ p.reference }}{% if not forloop.last %}, {% endif %}{% empty %}{% if not t.standard %}No project{% endif %}{% endfor %}</td>
+        <td>{{ row.minutes|hours2 }}</td>
+        <td>{{ row.people }}</td>
+        <td>{% if t.reviewed_at %}{{ t.reviewed_at|date:"Y-m-d" }} ({{ t.reviewed_by.first_name }} {{ t.reviewed_by.last_name }}){% else %}Not yet{% endif %}</td>
+        <td class="review-actions">
+          <a class="button" href="{% url 'admin:projects_task_change' t.pk %}">{% if t.code %}Edit{% else %}Set code{% endif %}</a>
+          {% if not t.reviewed_at %}<form method="post" action="{% url 'admin:projects_task_reviewed' t.pk %}">{% csrf_token %}<button type="submit" class="button" id="reviewed-{{ t.pk }}">Mark reviewed</button></form>{% endif %}
+          <a class="button" href="{% url 'admin:projects_task_everywhere' t.pk %}" id="everywhere-{{ t.pk }}">Make available on all projects</a>
+          <a class="button" href="{% url 'admin:projects_task_merge' t.pk %}" id="merge-{{ t.pk }}">Merge into…</a>
+        </td>
+      </tr>
+    {% endwith %}{% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p id="tasks-to-review-none">Nothing to review: every task has its code, and every task added from a timesheet is reviewed.</p>
+{% endif %}
+<p><a href="{% url 'admin:projects_task_changelist' %}">Tasks</a></p>
+{% endblock %}

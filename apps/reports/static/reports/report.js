@@ -44,7 +44,7 @@ window.TS.onPage(function () {
         chip.append(input, remove);
         chips.append(chip);
       }
-      window.ProjectSearch.reset(event.target.closest("[data-role=new-project-field]"));
+      window.SearchBox.reset(event.target.closest("[data-role=new-project-field]"));
       event.target.focus(); // ready for the next project
     });
 

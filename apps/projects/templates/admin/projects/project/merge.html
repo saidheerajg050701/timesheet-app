@@ -22,7 +22,7 @@
   <li>{{ plan.entries }} entr{{ plan.entries|pluralize:"y,ies" }}, {{ plan.minutes|hours2 }} hours, to {{ plan.target }}</li>
   <li>People: {% for person in plan.people %}{{ person.employee_code }} {{ person.first_name }} {{ person.last_name }}{% if not forloop.last %}, {% endif %}{% empty %}nobody{% endfor %}</li>
   <li>Weeks: {% for week in plan.weeks %}{{ week|date:"Y-m-d" }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}</li>
-  <li>Tasks {{ plan.target.name }} will also allow: {% for task in plan.tasks_added %}{{ task.code }} {{ task.name }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}</li>
+  <li>Tasks {{ plan.target.name }} will also allow: {% for task in plan.tasks_added %}{{ task }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}</li>
 </ul>
 <form method="post" id="merge-confirm">
   {% csrf_token %}

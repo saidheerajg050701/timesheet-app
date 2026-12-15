@@ -20,7 +20,7 @@ from apps.timesheets.models import PeriodApproval, Timesheet
 from apps.timesheets.services.approvals import approve_period, period_row
 from apps.timesheets.services.calendar import effective_status, week_state
 from apps.timesheets.services.changes import raise_request
-from tests.factories import EmployeeFactory
+from tests.factories import EmployeeFactory, row_key
 from tests.forms import form, work
 
 pytestmark = pytest.mark.django_db(databases=["default", "payroll"])
@@ -344,7 +344,7 @@ def test_edit_page_helpers(org, project, make_week, login_as, fixed_now):
     assert summary.status_code == 200 and 'id="day-summary"' in summary.content.decode()
     rows = client.post(
         reverse("approval_week_rows", args=args),
-        {**posted, "row-action": "delete", "row-key": f"PROJECT:{project.pk}:DEV"},
+        {**posted, "row-action": "delete", "row-key": row_key(project)},
     )
     assert rows.status_code == 200 and rows.context["grid"].rows == []
     bad = client.post(edit_url(org.dev1, WEEK1), form(work(MON, "9am", "12:00", project)))

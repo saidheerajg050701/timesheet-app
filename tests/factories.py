@@ -47,6 +47,18 @@ def task(code="DEV"):
     return Task.objects.get(code=code)
 
 
+def row_key(project, code="DEV"):
+    """A project-work grid row's key: the project and the task by their ids (D-152, D-226)."""
+    return f"PROJECT:{project.pk}:{task(code).pk}"
+
+
+def task_value(code):
+    """What a week page posts for a task: its id (D-226); "" and unknown text as given."""
+    default_tasks()
+    found = Task.objects.filter(code=code).first() if code else None
+    return str(found.pk) if found else code
+
+
 class TeamFactory(DjangoModelFactory):
     class Meta:
         model = Team
@@ -94,11 +106,10 @@ class ProjectFactory(DjangoModelFactory):
 
     @factory.post_generation
     def tasks(self, create, extracted, **kwargs):
-        """All active tasks allowed, as a new project in Admin (D-149), unless given."""
+        """The standard tasks allowed, as a new project in Admin (D-149, D-223), unless given."""
         if create:
-            self.tasks.set(
-                extracted if extracted is not None else default_tasks().filter(active=True)
-            )
+            standard = default_tasks().filter(active=True, standard=True)
+            self.tasks.set(extracted if extracted is not None else standard)
 
 
 class TimesheetFactory(DjangoModelFactory):

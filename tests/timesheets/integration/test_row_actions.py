@@ -10,7 +10,7 @@ from django.urls import reverse
 from apps.audit.models import AuditLog
 from apps.timesheets.models import ChangeRequest, TimeEntry, Timesheet
 from apps.timesheets.services.changes import raise_request, reject_request
-from tests.factories import ProjectFactory, TimeEntryFactory, TimesheetFactory
+from tests.factories import ProjectFactory, TimeEntryFactory, TimesheetFactory, task_value
 from tests.forms import brk, form, grid_post, leave, work
 
 WEEK = date(2026, 10, 18)  # the current week at fixed_now (Wed 21 Oct)
@@ -38,10 +38,11 @@ def rows_url(week=WEEK):
 
 
 def key(category, project=None, task="DEV"):
-    """A grid row key; project rows include their task (DEV unless told otherwise, D-152)."""
+    """A grid row key; project rows include their task's id (DEV unless told otherwise, D-152,
+    D-226)."""
     if project is None:
         return f"{category}:"
-    return f"{category}:{project.pk}:{task}" if task else f"{category}:{project.pk}"
+    return f"{category}:{project.pk}:{task_value(task)}" if task else f"{category}:{project.pk}"
 
 
 def act(client, posted, action, row, url=None, **target):
@@ -176,7 +177,7 @@ def test_change_into_an_existing_row_merges(dev1, project, mobile):
     ).context["grid"]
     html = dev1.post(week_url(), grid_post(grid)).content.decode()
     message = "Mon 19 Oct: 09:00–12:00 I-002-DEV and 11:00–13:00 I-002-DEV overlap."
-    target = f"cell-project-{mobile.pk}-dev-{MONDAY.isoformat()}"
+    target = f"cell-project-{mobile.pk}-{task_value('DEV')}-{MONDAY.isoformat()}"
     assert message in html and re.search(rf'aria-controls="{target}"[^>]*aria-invalid="true"', html)
     assert TimeEntry.objects.filter(start_time=time(13)).count() == 1  # the earlier save, kept
 
@@ -300,7 +301,8 @@ def test_row_action_markup(org, project, login_as, fixed_now, make_week):
     assert 'aria-label="Row actions for I-001 Customer Portal · DEV Development"' in html
     assert 'aria-label="Row actions for PTO"' in html
     assert f'data-rows-url="{rows_url()}"' in html
-    work_dialog = html.split(f'id="row-project-{project.pk}-dev-change"')[1].split("</dialog>")[0]
+    row_id = f"row-project-{project.pk}-{task_value('DEV')}"
+    work_dialog = html.split(f'id="{row_id}-change"')[1].split("</dialog>")[0]
     leave_dialog = html.split('id="row-pto-0-change"')[1].split("</dialog>")[0]
     for value in ("PROJECT", "MEETING", "TRAINING", "OTHER", "BREAK"):
         assert f'value="{value}"' in work_dialog and f'value="{value}"' not in leave_dialog
@@ -309,7 +311,7 @@ def test_row_action_markup(org, project, login_as, fixed_now, make_week):
     assert 'role="combobox"' in work_dialog  # the row's project in its search box (D-157)
     assert 'value="I-001 Customer Portal" data-role="project-search"' in work_dialog
     assert f'data-role="new-project" value="{project.pk}"' in work_dialog
-    delete = html.split(f'id="row-project-{project.pk}-dev-delete"')[1].split("</dialog>")[0]
+    delete = html.split(f'id="{row_id}-delete"')[1].split("</dialog>")[0]
     assert "Delete I-001 Customer Portal? This removes 2 time slots (7.00 h) from this week." in (
         delete
     )

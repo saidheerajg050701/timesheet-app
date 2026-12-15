@@ -488,18 +488,21 @@
   }
 
   function fillTasks(dialog) {
-    // Only the chosen project's allowed, active tasks (the server checks them again).
-    var select = dialog.querySelector("[data-role=new-task]");
+    // The Task box follows the project (D-152, D-224): shown once a project is chosen, it lists
+    // that project's allowed, active tasks (search_box.js asks for them; the server checks them
+    // again). It keeps its task while no project is chosen (typing another one) and when the
+    // chosen project allows it; otherwise it is empty again ("Choose a task.").
+    var field = dialog.querySelector("[data-role=new-task-field]");
     var category = dialog.querySelector("[data-role=new-category]").value;
     var project = dialog.querySelector("[data-role=new-project]").value;
+    field.hidden = category !== "PROJECT" || !project;
+    if (!project) return;
     var source = document.getElementById("task-choices");
     var choices = source ? JSON.parse(source.textContent) : {};
-    var keep = select.value || select.dataset.current || "";
-    select.length = 1; // keep "Choose…"
-    (choices[project] || []).forEach(function (choice) {
-      select.add(new Option(choice[1], choice[0], false, choice[0] === keep));
-    });
-    dialog.querySelector("[data-role=new-task-field]").hidden = category !== "PROJECT" || !project;
+    var task = field.querySelector("[data-role=new-task]").value;
+    var kept = (choices[project] || []).filter(function (choice) { return choice[0] === task; })[0];
+    if (task && !kept) window.SearchBox.set(field, "", "");
+    field.dataset.project = project;
   }
 
   function addRow(dialog) {
@@ -603,8 +606,9 @@
     error.hidden = false;
   });
 
-  // --- project search box (Change 10b, D-157): static/js/project_search.js ---------------
-  // It announces "project-chosen" (also with an empty value when typing clears a choice).
+  // --- project and task search boxes (D-157, D-224): projects/search_box.js --------------
+  // They announce "project-chosen" / "task-chosen" (also with an empty value when typing
+  // clears a choice).
   document.addEventListener("project-chosen", function (event) {
     var dialog = event.target.closest("dialog");
     if (!dialog || !dialog.closest("[data-week-grid]")) return;
@@ -612,9 +616,17 @@
     if (dialog.matches("[data-role=change-row-dialog]")) changeNotes(dialog);
   });
 
+  document.addEventListener("task-chosen", function (event) {
+    var dialog = event.target.closest("[data-role=change-row-dialog]");
+    if (dialog) changeNotes(dialog);
+  });
+
   function resetProject(dialog) {
-    // ⋮ Change row opens on the row's own project again, whatever was typed last time.
-    window.ProjectSearch.reset(dialog.querySelector("[data-role=new-project-field]"));
+    // ⋮ Change row opens on the row's own project and task again, whatever was typed last time.
+    window.SearchBox.reset(dialog.querySelector("[data-role=new-project-field]"));
+    var tasks = dialog.querySelector("[data-role=new-task-field]");
+    window.SearchBox.reset(tasks);
+    tasks.dataset.project = dialog.querySelector("[data-role=new-project]").value;
   }
 
   // --- events -------------------------------------------------------------------------

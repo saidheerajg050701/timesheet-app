@@ -211,8 +211,8 @@ def project_costs(viewer, params, now):
     missing = {}
     for row in rows:
         task = row.detail.task
-        key = (task.sort_order, task.code) if task else (10**6, "")
-        label = f"{task.code} {task.name}" if task else TASK_NOT_RECORDED
+        key = task.sort_key if task else (10**6, False, "", "", 0)  # by id too (D-226)
+        label = str(task) if task else TASK_NOT_RECORDED
         lines["task"].setdefault(key, Line(label, key=key)).add(row)
         lines["type"].setdefault(row.pay_type, Line(row.pay_type)).add(row)
         start = period_start_for(row.detail.work_date)

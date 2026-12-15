@@ -32,7 +32,7 @@ DETAIL_COLUMNS = (  # (heading, value, kind) — one row per Project-work entry
     ("manager", lambda r: r.detail.person.manager, "text"),
     ("project_code", lambda r: r.detail.project.code_label, "text"),
     ("project_name", lambda r: r.detail.project.name, "text"),
-    ("task_code", lambda r: r.detail.task.code if r.detail.task else "", "text"),
+    ("task_code", lambda r: r.detail.task.code_label if r.detail.task else "", "text"),
     ("task_name", lambda r: r.detail.task.name if r.detail.task else TASK_NOT_RECORDED, "text"),
     ("charge_code", lambda r: r.detail.charge_code, "text"),
     ("hours", lambda r: hours(r.detail.minutes), "hours"),

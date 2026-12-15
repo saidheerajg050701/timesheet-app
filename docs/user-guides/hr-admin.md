@@ -127,13 +127,43 @@ another.
   limit of projects per person per day can be switched on with `PROJECT_ADDS_PER_DAY` (empty or
   0 = no limit, the start).
 - **Allowed tasks** on a project: tick the tasks people may book to it (a new project starts with
-  every active task ticked). Removing or deactivating a task that saved entries use is allowed:
-  those entries keep it, you get a note saying how many, and open weeks must choose another task
-  when they are saved again.
+  the **standard** tasks ticked, see Tasks below). Removing or deactivating a task that saved
+  entries use is allowed: those entries keep it, you get a note saying how many, and open weeks
+  must choose another task when they are saved again.
 - **Budget** (USD; empty = No budget set) and **Costs count from** (empty = all time) on a
   project's page; changes are audited.
-- **Tasks:** code, name, description, active, sort order. The code can't change once added;
-  clear *Active* instead of deleting. The page shows how many saved entries use the task.
+- **Tasks** (Change 21): code, name, description, active, **standard**, sort order. The code is
+  the **company's**, like a project's: capitals and spaces don't matter (dm is DM), two tasks
+  never share one, and a new code must fit the company's format (at the start: 2 to 10 letters or
+  digits — the owner changes it with `TASK_CODE_PATTERN` and `TASK_CODE_FORMAT`). Leave it empty
+  when you don't know it: the task shows **Code pending** everywhere (its charge code too) until
+  you set it. You may set, correct or clear a code later; every entry keeps its task, and every
+  change is in the audit log. **Standard** tasks are the ones every new project starts with (in
+  Admin, in a projects file, or a project an employee adds); the nine tasks you started with are
+  standard. Clear *Active* instead of deleting. The page shows how many saved entries use the task.
+- **Tasks to review** (the link on the Tasks list, with how many are waiting): tasks employees
+  added while entering a timesheet that you haven't reviewed yet, and every task still with Code
+  pending. A task an employee adds is allowed **only on the project they added it on** and is not
+  standard. The list shows who added it, when, on which project, where it is allowed, the hours
+  logged on it and how many people. Per task:
+  - **Set code / Edit:** the task's page — set or correct the code, rename it, or clear Active to
+    close it.
+  - **Mark reviewed** when it is right. A Code pending task stays on the list until it has a code.
+  - **Make available on all projects:** shows which projects will also allow it, then puts it on
+    every active project **and** on the standard list, so projects added later get it too.
+  - **Merge into…** when it is a duplicate: choose the task it really is and press **Show what
+    moves** (entries, hours, people, weeks and the projects that will also allow it), then
+    **Merge**. Its time entries move there; nothing else changes — hours, approvals, pay and
+    payroll registers stay as they are. Every project that allowed the duplicate also allows the
+    task you chose; the duplicate is closed, leaves the projects' lists, and its code is freed.
+    The merge is in the audit log.
+  - An employee may also **use an existing task on their project** when the project doesn't list
+    it yet (for example SEC on I-4711): it is allowed there at once and you get an email "Task now
+    allowed on …". If it shouldn't be booked there, untick it on the project's page.
+- **Email:** each HR admin with a login gets "New task to review" when someone adds a task, and
+  "Task now allowed on …" when someone uses an existing task on their project (when email is on;
+  the owner can switch it off with `NOTIFY_HR_OF_NEW_TASKS`). A limit of new tasks per person per
+  day can be switched on with `TASK_ADDS_PER_DAY` (empty or 0 = no limit, the start).
 
 ## Pending approvals
 

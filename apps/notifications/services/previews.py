@@ -196,6 +196,19 @@ def sample_context(kind):
                 "when": messages.moment(_at(WEEK, 10)),
                 "link": "http://127.0.0.1:8000/admin/projects/project/review/",
             }
+        case Kind.TASK_ADDED:  # D-224
+            return {
+                "allowed": False,
+                "task": "Data migration",
+                "code": "Code pending",
+                "description": "Moving the old customer records into the new system.",
+                "project": "I-7781 Warehouse audit",
+                "person": "John Kim",
+                "person_code": "DEV1",
+                "where": "own week",
+                "when": messages.moment(_at(WEEK, 10)),
+                "link": "http://127.0.0.1:8000/admin/projects/task/review/",
+            }
     raise ValueError(f"Unknown email kind {kind!r}")
 
 

@@ -12,7 +12,13 @@ from django.urls import reverse
 from apps.timesheets.forms import parse_entries, parse_grid_keys
 from apps.timesheets.models import TimeEntry, Timesheet
 from apps.timesheets.services.grid_rows import copy_last_week, fill_across, rows_from_week
-from tests.factories import ProjectFactory, TimeEntryFactory, TimesheetFactory
+from tests.factories import (
+    ProjectFactory,
+    TimeEntryFactory,
+    TimesheetFactory,
+    row_key,
+    task_value,
+)
 from tests.forms import brk, form, leave, work
 
 pytestmark = pytest.mark.django_db(databases=["default", "payroll"])
@@ -66,7 +72,7 @@ def test_copy_last_weeks_rows(org, project, login_as, fixed_now):
     available in a manager's edit (D-183)."""
     other = ProjectFactory(code="I-002", name="Mobile App")
     last_week(org.dev1, project, other)
-    portal, mobile = f"PROJECT:{project.pk}:DEV", f"PROJECT:{other.pk}:DEV"
+    portal, mobile = row_key(project), row_key(other)
     rows, left_out = rows_from_week(org.dev1, WEEK)
     assert [":".join(key).rstrip(":") + (":" if not key[1] else "") for key in rows] == [
         portal, "MEETING:", "BREAK:", mobile, "PTO:",
@@ -137,7 +143,7 @@ def test_fill_across_rules(org, project, fixed_now):
     already has time there, when the copy would overlap other time that day, push the day
     over 24 hours, or fall on a day the person isn't employed (validate_entries decides); it
     needs time on the source day, and a day whose time can't be read is refused (D-184)."""
-    key = ("PROJECT", str(project.pk), "DEV")
+    key = ("PROJECT", str(project.pk), task_value("DEV"))
     morning = work(MON, "09:00", "12:00", project, reason="Build")
     afternoon = work(MON, "13:00", "17:00", project, reason="Review")
     result, parsed = fill(
@@ -196,7 +202,7 @@ def test_fill_across_in_the_week_editors(org, project, make_week, login_as, fixe
     which days were filled and skipped; nothing is saved by it — saving applies every rule as
     always; it works the same in a manager's edit, for the employee whose week it is, and is
     refused on a week that can't be changed (D-184)."""
-    key = f"PROJECT:{project.pk}:DEV"
+    key = row_key(project)
     rows = form(
         work(MON, "09:00", "17:00", project), work(WED, "10:00", "11:00", category="MEETING")
     )

@@ -7,7 +7,7 @@ import pytest
 from django.urls import reverse
 
 from apps.timesheets.models import ChangeRequest, TimeEntry
-from tests.factories import TimeEntryFactory, TimesheetFactory
+from tests.factories import TimeEntryFactory, TimesheetFactory, task_value
 from tests.forms import brk, form, work
 
 THIS_WEEK = date(2026, 10, 18)  # employee page: current week (fixed_now is Wed 21 Oct)
@@ -117,7 +117,7 @@ def test_hours_are_shown_for_every_row(page, project):
     """T-91: each cell shows its hours (2 decimals) on page load and after an error (both forms)."""
     client, url, week = page
     friday = FRIDAY[week]
-    project_cell = f"cell-project-{project.pk}-dev-{friday.isoformat()}"
+    project_cell = f"cell-project-{project.pk}-{task_value('DEV')}-{friday.isoformat()}"
     assert cell_hours(client.get(url).content.decode()) == {project_cell: "3.50"}  # 08:30–12:00
     rows = form(
         work(friday, "08:30", "12:00", project),

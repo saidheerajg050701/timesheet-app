@@ -163,6 +163,16 @@ PROJECT_ADDS_PER_DAY = int(env.str("PROJECT_ADDS_PER_DAY", default="") or 0)
 # Email the HR admins when someone adds a project (D-218; only while NOTIFICATIONS_ENABLED).
 NOTIFY_HR_OF_NEW_PROJECTS = env.bool("NOTIFY_HR_OF_NEW_PROJECTS", default=True)
 
+# The company's task codes (Change 21, D-223): the same for tasks. Existing codes are kept.
+TASK_CODE_PATTERN = env.str("TASK_CODE_PATTERN", default="[A-Z0-9]{2,10}")
+TASK_CODE_FORMAT = env.str(
+    "TASK_CODE_FORMAT", default="has 2 to 10 letters or digits (e.g. DEV)"
+)  # shown as "A code <this>."
+# Tasks one person may add from a week grid per day (D-224); empty or 0 = no limit.
+TASK_ADDS_PER_DAY = int(env.str("TASK_ADDS_PER_DAY", default="") or 0)
+# Email the HR admins when someone adds a task (D-224; only while NOTIFICATIONS_ENABLED).
+NOTIFY_HR_OF_NEW_TASKS = env.bool("NOTIFY_HR_OF_NEW_TASKS", default=True)
+
 # A login ends after this long without activity, and this long after logging in (D-200).
 SESSION_IDLE_MINUTES = env.int("SESSION_IDLE_MINUTES", default=30)
 SESSION_MAX_HOURS = env.int("SESSION_MAX_HOURS", default=12)

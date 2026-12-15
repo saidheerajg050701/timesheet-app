@@ -97,6 +97,10 @@ def subject_for(kind, c):
             return f"New Timesheets login with the {c['roles']} role: {c['person']}"
         case Kind.PROJECT_ADDED:
             return f"New project to review: {c['project']}"
+        case Kind.TASK_ADDED:
+            if c["allowed"]:
+                return f"Task now allowed on {c['project']}: {c['task']}"
+            return f"New task to review: {c['task']}"
     raise ValueError(f"Unknown email kind {kind!r}")
 
 
@@ -384,6 +388,40 @@ def project_added_emails(audit_pk):
     }
     return [
         make(Kind.PROJECT_ADDED, f"project-added:{row.pk}:{admin.employee_code}", admin, context)
+        for admin in hr
+    ]
+
+
+def task_added_emails(audit_pk):
+    """Someone added a task from a week grid, or allowed an existing task on their project
+    (D-224): every other active HR admin with a login hears of it — who, the project, the code or
+    "Code pending", the name and description. Never pay."""
+    from apps.projects.models import CODE_PENDING, Project, Task
+
+    row = AuditLog.objects.get(pk=audit_pk)
+    allowed = row.entity_type == "Project"  # an existing task allowed on the project
+    task = Task.objects.get(pk=row.after["task_id"] if allowed else row.after["id"])
+    project = Project.objects.get(pk=row.after["project_id"])
+    person = row.actor
+    hr = (
+        Employee.objects.filter(is_admin=True, status=Employee.Status.ACTIVE, account__isnull=False)
+        .exclude(pk=person.pk)  # who added it knows
+        .order_by("employee_code")
+    )
+    context = {
+        "allowed": allowed,
+        "task": task.name if allowed else row.after["name"],
+        "code": (task.code if allowed else row.after["code"]) or CODE_PENDING,
+        "description": "" if allowed else row.after["description"],
+        "project": str(project),
+        "person": full_name(person),
+        "person_code": person.employee_code,
+        "where": row.after["where"],
+        "when": moment(row.created_at),
+        "link": link("admin:projects_task_changelist" if allowed else "admin:projects_task_review"),
+    }
+    return [
+        make(Kind.TASK_ADDED, f"task-added:{row.pk}:{admin.employee_code}", admin, context)
         for admin in hr
     ]
 

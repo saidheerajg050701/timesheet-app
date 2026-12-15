@@ -1,5 +1,5 @@
 """Projects with their budgets and allowed tasks from a file (Change 16, D-203; Change 20,
-D-221).
+D-221; Change 21, D-227).
 
 The code column holds the company's own code, taken as given (codes.py: capitals and spaces
 don't matter; a new code must fit PROJECT_CODE_FORMAT). A line finds an existing project by its
@@ -8,6 +8,11 @@ adding anything twice. A new code adds the project with it, or gives it to the o
 that name still without a code (Code pending, D-220); a new name without a code adds a project
 with Code pending. Saving goes through project_admin.py, like the Admin pages, with the same
 audit rows.
+
+allowed_tasks holds the company's task codes (capitals and spaces don't matter). A task still
+without a code (Code pending, D-226) can't be named in a file, so it stays allowed on a project
+whose list the file sets. A new project without the column starts with the standard tasks
+(D-223).
 """
 
 import re
@@ -20,6 +25,7 @@ from apps.directory.services.uploads import Cells, ImportRefused, missing_column
 from apps.projects.models import Project, Task
 from apps.projects.services.codes import format_problem, normalize
 from apps.projects.services.project_admin import save_project, set_project_tasks
+from apps.projects.services.tasks import standard_tasks
 
 REQUIRED = {
     "name": "The project's name. Without a code, a project with this name is updated and a new "
@@ -32,8 +38,8 @@ OPTIONAL = {
     "active": "true or false; empty = true.",
     "budget": "In USD, like 25000 or 25,000.00; empty = no budget.",
     "costs_from": "Costs count from this date, like 2026-01-01; empty = all time.",
-    "allowed_tasks": "Task codes like DEV;TST. Empty = every active task for a new project, "
-    "unchanged for one that exists.",
+    "allowed_tasks": "Task codes like DEV;TST (capitals don't matter). Empty = the standard tasks "
+    'for a new project, unchanged for one that exists. Tasks still "Code pending" stay allowed.',
 }
 
 
@@ -52,7 +58,7 @@ def _snapshot(project):
         "active": project.active,
         "budget": project.budget,
         "costs_from": project.costs_from,
-        "allowed_tasks": ", ".join(sorted(t.code for t in project.tasks.all())),
+        "allowed_tasks": ", ".join(sorted(t.reference for t in project.tasks.all())),
     }
 
 
@@ -69,7 +75,7 @@ def _amount(cells):
 
 def _tasks(cells, project, tasks):
     """The Task objects of the cell; None when it is empty."""
-    codes = [c for c in re.split(r"[;,\s]+", cells.text("allowed_tasks").upper()) if c]
+    codes = [normalize(c) for c in re.split(r"[;,\s]+", cells.text("allowed_tasks")) if c]
     if not codes:
         return None
     allowed = {t.pk for t in project.tasks.all()} if project else set()
@@ -109,7 +115,7 @@ def import_projects(rows, *, columns, actor, dry_run=False):
     by_name = {}
     for project in existing:
         by_name.setdefault(project.name.casefold(), []).append(project)
-    tasks = {t.code: t for t in Task.objects.all()}
+    tasks = {t.code: t for t in Task.objects.filter(code__isnull=False)}
     errors, parsed, seen = [], [], {}
     for index, raw in enumerate(rows):
         cells = Cells(raw, index, errors)
@@ -155,7 +161,9 @@ def import_projects(rows, *, columns, actor, dry_run=False):
                 setattr(project, name, value)
             save_project(actor, project)
             if before is None and chosen is None:
-                chosen = [t for t in tasks.values() if t.active]  # as the Admin offers (D-149)
+                chosen = list(standard_tasks())  # as the Admin offers (D-149, D-223)
+            elif chosen is not None:  # a file can't name a Code pending task: it stays (D-227)
+                chosen += [t for t in project.tasks.all() if t.code is None]
             if chosen is not None:
                 set_project_tasks(actor, project, chosen)
             after = _snapshot(Project.objects.prefetch_related("tasks").get(pk=project.pk))

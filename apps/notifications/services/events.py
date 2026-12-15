@@ -67,3 +67,9 @@ def project_added(audit_row):
     """projects/services/added_projects.add_project: someone added a project from a week grid
     (D-218); the HR admins hear of it to review it."""
     queue(messages.project_added_emails, audit_row.pk)
+
+
+def task_added(audit_row):
+    """projects/services/added_tasks.add_task / use_task: someone added a task from a week grid,
+    or allowed an existing task on their project (D-224); the HR admins hear of it."""
+    queue(messages.task_added_emails, audit_row.pk)

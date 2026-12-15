@@ -53,3 +53,7 @@ from the CSV).
 ## Changed by Change 20
 
 [D-221](D-221-change-20-project-import-takes-the-companys-codes.md): the projects file's `code` column is the company's code, taken as given; a new code adds the project with it, a line without a code adds one with Code pending.
+
+## Changed by Change 21
+
+[D-227](D-227-change-21-projects-file-and-task-codes.md): `allowed_tasks` codes are normalized like the Admin's; a Code pending task stays allowed when a file sets a project's list; a new project without the column gets the standard tasks.

@@ -1,0 +1,11 @@
+{% extends "notifications/email/_base.txt" %}{% block body %}{% if allowed %}{{ person }} ({{ person_code }}) allowed an existing task on {{ project }} on {{ when }} while entering a timesheet ({{ where }}):
+
+{{ code }} {{ task }}
+
+Everyone booking {{ project }} can use it now. Please check it in Admin → Projects → Tasks: if it shouldn't be booked there, untick it on the project's page.{% else %}{{ person }} ({{ person_code }}) added a task on {{ when }} while entering a timesheet ({{ where }}):
+
+{{ code }} {{ task }}{% if description %}
+{{ description }}{% endif %}
+
+It is allowed on {{ project }}, and everyone booking that project can use it right away. Please review it in Admin → Projects → Tasks → Tasks to review: set or correct its code, rename it, close it, make it available on all projects, or merge it into the task it really is.{% endif %}
+{% endblock %}

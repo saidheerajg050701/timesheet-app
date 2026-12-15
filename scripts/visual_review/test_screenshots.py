@@ -22,7 +22,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from apps.directory.models import Employee
-from apps.projects.models import Project
+from apps.projects.models import Project, Task
 from apps.timesheets.models import ChangeRequest, TimeEntry, Timesheet
 
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")  # Playwright's sync API (D-94)
@@ -58,6 +58,8 @@ def pages():
     added = Project.objects.get(code__isnull=True)  # added by an employee (Change 20, D-218)
     merge = reverse("admin:projects_project_merge", args=[added.pk])
     into = Project.objects.get(code="I-8027").pk
+    added_task = Task.objects.get(standard=False)  # added by an employee (Change 21, D-224)
+    task_merge = reverse("admin:projects_task_merge", args=[added_task.pk])
     return [
         (None, "login", reverse("login")),
         (None, "signup", reverse("signup")),  # without an invitation (Change 16)
@@ -71,6 +73,7 @@ def pages():
         ("dev1", "week-current-ending", dev1_week),  # "Are you still there?" (D-200)
         ("dev1", "week-current-kept", dev1_week),  # hours offered back (D-200)
         ("dev1", "week-current-add-project", dev1_week),  # "Add project with code …" (D-218)
+        ("dev1", "week-current-add-task", dev1_week),  # "Add task with code …" (D-224)
         ("eng.manager", "dashboard-palette", reverse("home")),  # Ctrl/⌘+K, "an" typed (D-185)
         ("dev1", "week-submitted", past_week),
         ("dev1", "requests", reverse("requests")),
@@ -111,6 +114,8 @@ def pages():
         ("hr", "admin-employee", reverse("admin:directory_employee_change", args=[dev1_pk])),
         ("hr", "admin-projects-to-review", reverse("admin:projects_project_review")),  # D-219
         ("hr", "admin-project-merge", f"{merge}?into={into}"),
+        ("hr", "admin-tasks-to-review", reverse("admin:projects_task_review")),  # D-225
+        ("hr", "admin-task-merge", f"{task_merge}?into={Task.objects.get(code='DOC').pk}"),
     ]
 
 
@@ -247,6 +252,32 @@ def shoot(browser, live_server, out, theme, size, viewport):
             choice.click()
             adder.get_by_label("Project name").fill("Warehouse check")
             adder.get_by_label("Description (optional)").fill("Yearly stock count in Dallas.")
+            page.wait_for_timeout(400)
+            page.screenshot(path=path, animations=DONE)
+            page.keyboard.press("Escape")
+            continue
+        if name.endswith("-add-task"):  # a missing task, added from the grid (D-224)
+            page.get_by_role("button", name="+ Add row").click()
+            adder = page.locator("dialog[open]")
+            adder.get_by_label("Category").select_option(label="Project work")
+            adder.get_by_role("combobox", name="Project").fill("i-4711")
+            option = adder.get_by_role("option", name="I-4711 Customer Portal")
+            for _ in range(40):  # the search waits 150 ms on this browser's own clock
+                if option.is_visible():
+                    break
+                page.clock.run_for(200)
+                page.wait_for_timeout(100)
+            option.click()
+            adder.get_by_role("combobox", name="Task").fill("dm")
+            choice = adder.get_by_role("option", name="Add task with code DM")
+            for _ in range(40):
+                if choice.is_visible():
+                    break
+                page.clock.run_for(200)
+                page.wait_for_timeout(100)
+            choice.click()
+            adder.get_by_label("Task name").fill("Data migration")
+            adder.get_by_label("Description (optional)").fill("Old records into the new CRM.")
             page.wait_for_timeout(400)
             page.screenshot(path=path, animations=DONE)
             page.keyboard.press("Escape")

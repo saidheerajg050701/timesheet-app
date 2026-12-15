@@ -34,7 +34,7 @@ DETAIL_COLUMNS = (  # (heading, value, numeric) — one row per counted entry, n
     ("manager", lambda r: r.person.manager, False),
     ("project_code", lambda r: r.project.code_label if r.project else "", False),
     ("project_name", lambda r: r.project.name if r.project else "", False),
-    ("task_code", lambda r: r.task.code if r.task else "", False),
+    ("task_code", lambda r: r.task.code_label if r.task else "", False),
     ("task_name", lambda r: _task_name(r), False),
     ("charge_code", lambda r: r.charge_code, False),
     ("category", lambda r: CATEGORY_LABELS[r.category], False),
@@ -224,7 +224,8 @@ def _by_manager(report):
 
 
 def _task_headings(report):
-    return [t.code if t else TASK_NOT_RECORDED for t in report.task_columns]
+    """A task column's heading: its code, or "Data migration (Code pending)" (D-226)."""
+    return [t.reference if t else TASK_NOT_RECORDED for t in report.task_columns]
 
 
 def _by_employee(report):
@@ -254,7 +255,7 @@ def _by_employee(report):
                 "Inactive" if p.inactive else "Active",
                 p.team,
                 p.manager,
-                *(hours(p.by_task.get(t.code if t else "", 0)) for t in report.task_columns),
+                *(hours(p.by_task.get(t.pk if t else None, 0)) for t in report.task_columns),
                 hours(p.project),
                 *(hours(p.non_project.get(c, 0)) for c in ("MEETING", "TRAINING", "OTHER")),
                 hours(p.non_project_total),

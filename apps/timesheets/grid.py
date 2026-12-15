@@ -97,12 +97,13 @@ class GridRow:
     project: str  # project id as text, "" for other categories
     label: str  # "I-001 Customer Portal · DEV Development", "Meetings"
     cells: list = field(default_factory=list)
-    task: str = ""  # task code; "" for other categories and for history rows (D-152)
+    task: str = ""  # task id as text; "" for other categories and history rows (D-152, D-226)
     charge_code: str = ""  # "I-001-DEV" (project work only, D-150)
 
     @property
     def key(self):
-        """ "PROJECT:3:DEV"; "PROJECT:3" for history without a task; "MEETING:"."""
+        """ "PROJECT:3:12" (project 3, task 12); "PROJECT:3" for history without a task;
+        "MEETING:"."""
         base = f"{self.category}:{self.project}"
         return f"{base}:{self.task}" if self.task else base
 
@@ -127,7 +128,7 @@ class GridRow:
 
     @property
     def dom_id(self):
-        """ "row-project-3-dev", "row-meeting-0": ids of the row's action dialogs (D-129)."""
+        """ "row-project-3-12", "row-meeting-0": ids of the row's action dialogs (D-129)."""
         return f"row-{self.category.lower()}-{self.project or 0}{_task_part(self.task)}"
 
     @property
@@ -190,7 +191,7 @@ LABEL_SEPARATOR = " · "
 
 
 def _task_part(task):
-    return f"-{task.lower()}" if task else ""
+    return f"-{task}" if task else ""
 
 
 def cell_id(category, project, day, task=""):
@@ -199,22 +200,25 @@ def cell_id(category, project, day, task=""):
 
 def row_label(category, project, projects, task="", tasks=None):
     """ "I-001 Customer Portal · DEV Development" (history: "… · Task not recorded"; no code
-    yet: "Website (Code pending) · DEV Development", D-220); the category label for everything
-    else (D-150)."""
+    yet: "Website (Code pending) · DEV Development", "I-001 Customer Portal · Data migration
+    (Code pending)", D-220, D-226); the category label for everything else (D-150)."""
     if category != TimeEntry.Category.PROJECT:
         return ROW_LABELS.get(category, category)
     found = projects.get(project)
     name = str(found) if found else "Unknown project"
     known = (tasks or {}).get(task)
-    shown = task_label(known) if known else (task or task_label(None))
+    shown = task_label(known) if known else ("Unknown task" if task else task_label(None))
     return f"{name}{LABEL_SEPARATOR}{shown}"
 
 
 def _lookups(keys):
-    """{project id: Project}, {task code: Task} for (category, project, task) keys."""
+    """{project id: Project}, {task id: Task} for (category, project, task) keys (D-226)."""
     projects = Project.objects.in_bulk([int(p) for _, p, _ in keys if p.isdigit()])
-    tasks = Task.objects.in_bulk([t for _, _, t in keys if t], field_name="code")
-    return {str(pk): project for pk, project in projects.items()}, tasks
+    tasks = Task.objects.in_bulk([int(t) for _, _, t in keys if t.isdigit()])
+    return (
+        {str(pk): project for pk, project in projects.items()},
+        {str(pk): task for pk, task in tasks.items()},
+    )
 
 
 def slots_text(category, count):
@@ -284,7 +288,8 @@ def build_grid(
         category, project, task = key
         place = projects[project].sort_key if project in projects else (False, "", "", 0)
         known = tasks.get(task)
-        return ROW_ORDER.index(category), place, project, (known.sort_order if known else -1), task
+        place_task = known.sort_key if known else (-1, False, "", "", 0)
+        return ROW_ORDER.index(category), place, project, place_task, task
 
     grid_rows, cells = [], {}
     for category, project, task in sorted(wanted, key=order):
@@ -331,7 +336,7 @@ def _place(message, entries, cells, iso_days, grid):
         )
         if named:
             project = str(entry.project.pk) if entry.project else ""
-            task = entry.task.code if entry.task else ""
+            task = str(entry.task.pk) if entry.task else ""
             cell = cells.get((entry.category, project, task, entry.work_date.isoformat()))
             if cell is not None and cell not in targets:
                 targets.append(cell)

@@ -9,7 +9,8 @@ from django.urls import reverse
 from apps.timesheets.models import ChangeRequest, PeriodApproval, TimeEntry, Timesheet
 from apps.timesheets.services.summary import summarize
 from apps.timesheets.services.weeks import entries_snapshot
-from tests.factories import ProjectFactory, TimeEntryFactory, TimesheetFactory
+from tests.factories import ProjectFactory, TimeEntryFactory, TimesheetFactory, row_key
+from tests.factories import task as task_named
 from tests.forms import brk, form, leave, work
 
 WEEK = date(2026, 10, 18)  # the current week (Sun–Sat) at fixed_now (Wed 21 Oct)
@@ -27,8 +28,9 @@ def url(week=WEEK):
 
 
 def cell(category, project, day, task="DEV"):
-    """A cell's id; project rows include their task (DEV unless told otherwise, D-152)."""
-    part = f"-{task.lower()}" if project and task else ""
+    """A cell's id; project rows include their task's id (DEV unless told otherwise, D-152,
+    D-226)."""
+    part = f"-{task_named(task).pk}" if project and task else ""
     return f"cell-{category.lower()}-{project.pk if project else 0}{part}-{day.isoformat()}"
 
 
@@ -135,7 +137,7 @@ def test_add_row(dev1, project):
     assert 'data-row-key="MEETING:"' in html and html.count('class="cell-button"') == 7
     task = {"category": "PROJECT", "project": project.pk, "task": "DEV"}  # Change 10: with a task
     html = dev1.get(row_url, task).content.decode()
-    assert f'data-row-key="PROJECT:{project.pk}:DEV"' in html and "I-001 Customer Portal" in html
+    assert f'data-row-key="{row_key(project)}"' in html and "I-001 Customer Portal" in html
     assert dev1.get(row_url, {"category": "NOPE"}).status_code == 400
     assert dev1.get(row_url, {"category": "PROJECT"}).status_code == 400
     project.active = False

@@ -45,6 +45,21 @@
     <div class="project-add-actions"><button type="button" class="btn btn-sm btn-outline-secondary">Back to the list</button><button type="button" class="btn btn-sm btn-primary">Add project</button></div>
   </div>
 </div>
+<div class="project-combo mt-2">
+  <span class="form-label d-block">Task search box (the same component)</span>
+  <input type="text" class="form-control" value="sec" aria-label="Task search (example)">
+  <div class="project-combo-list" role="listbox" aria-label="Tasks (example)">
+    <div class="project-combo-heading">Tasks of I-4711</div>
+    <div class="project-combo-option" role="option" aria-selected="false"><span class="project-combo-code">Code pending</span> Data migration</div>
+    <div class="project-combo-heading">Not in the list?</div>
+    <div class="project-combo-option project-combo-add is-active" role="option" aria-selected="true">{% include "includes/icon.html" with name="plus" only %} <span>Use <strong>SEC Security &amp; Compliance</strong> on this project</span></div>
+    <div class="project-combo-option project-combo-add" role="option" aria-selected="false">{% include "includes/icon.html" with name="plus" only %} Other – task not in the list</div>
+  </div>
+  <div class="project-add">
+    <p class="project-add-title">New task, <strong>Code pending</strong></p>
+    <div class="project-add-similar"><p class="mb-2">These tasks look like yours. If it is one of them, use it:</p><button type="button" class="btn btn-sm btn-outline-primary">Use <span class="project-combo-code">SEC</span> Security &amp; Compliance on this project</button></div>
+  </div>
+</div>
 
 <h3 class="h6 mt-4">Stat tiles and cards</h3>
 <div class="stat-tiles">

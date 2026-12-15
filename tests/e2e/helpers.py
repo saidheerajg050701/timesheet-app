@@ -97,6 +97,13 @@ def pick_project(panel, project, typed=None):
     panel.get_by_role("option", name=project).click()
 
 
+def pick_task(panel, task, typed=None):
+    """Search the dialog's task box (the task's code unless told otherwise) and click the task,
+    e.g. pick_task(panel, "TST Testing & QA") (D-152, D-224)."""
+    panel.get_by_role("combobox", name="Task").fill(typed or task.split()[0])
+    panel.get_by_role("listbox", name="Tasks").get_by_role("option", name=task).click()
+
+
 def add_row(page, category, project=None, task="DEV Development"):
     """+ Add row; project work also chooses the project, then one of its tasks (D-152)."""
     page.get_by_role("button", name="+ Add row").click()
@@ -104,7 +111,7 @@ def add_row(page, category, project=None, task="DEV Development"):
     panel.get_by_label("Category").select_option(label=category)
     if project:
         pick_project(panel, project)
-        panel.get_by_label("Task").select_option(label=task)
+        pick_task(panel, task)
     panel.get_by_role("button", name="Add row", exact=True).click()
 
 

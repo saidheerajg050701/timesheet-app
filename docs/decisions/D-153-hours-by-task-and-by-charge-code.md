@@ -18,3 +18,7 @@ A decision in the **Analytics** area, recorded during Change 10 – Project task
 - **Checked by:** [T-233](../testing.md#t-233), [T-234](../testing.md#t-234)
 - **Cited in code:** [`apps/analytics/services/metrics.py`](../../apps/analytics/services/metrics.py), [`apps/analytics/services/team.py`](../../apps/analytics/services/team.py), [`apps/analytics/static/analytics/dashboard.js`](../../apps/analytics/static/analytics/dashboard.js), [`apps/analytics/static/analytics/team.js`](../../apps/analytics/static/analytics/team.js), [`apps/analytics/templates/analytics/parts/_tasks.html`](../../apps/analytics/templates/analytics/parts/_tasks.html), [`apps/projects/apps.py`](../../apps/projects/apps.py), [`apps/projects/models.py`](../../apps/projects/models.py), [`tests/projects/integration/test_tasks.py`](../../tests/projects/integration/test_tasks.py)
 - **Related decisions:** [D-86](D-086-performance.md)
+
+## Changed by Change 21
+
+[D-226](D-226-change-21-tasks-known-by-their-id.md): hours by task are grouped by the task's id, so two Code pending tasks stay two lines ("Code pending" with their names).

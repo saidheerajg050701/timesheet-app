@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-223, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-228, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-216).
+and the guide write it (D-01 … D-227).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -233,3 +233,8 @@ and the guide write it (D-01 … D-216).
 | [D-220](D-220-change-20-code-pending-everywhere.md) | Change 20 – "Code pending" everywhere, never a made-up code | Reports | Change 20 – the company's project codes | Accepted |
 | [D-221](D-221-change-20-project-import-takes-the-companys-codes.md) | Change 20 – the projects file takes the company's codes as given | Data | Change 20 – the company's project codes | Accepted |
 | [D-222](D-222-backup-and-restore-on-a-docker-only-copy.md) | Backup and restore on a copy used with Docker only | Operations | Fix after Change 20 – backup and restore with only docker.env | Accepted |
+| [D-223](D-223-change-21-the-companys-task-codes.md) | Change 21 – tasks carry the company's own codes; the standard task list | Data | Change 21 – employees add a missing task | Accepted |
+| [D-224](D-224-change-21-add-a-missing-task.md) | Change 21 – employees add a missing task from the week grid | Timesheets | Change 21 – employees add a missing task | Accepted |
+| [D-225](D-225-change-21-hr-reviews-and-merges-tasks.md) | Change 21 – HR reviews added tasks, makes them available everywhere, merges duplicates | Data | Change 21 – employees add a missing task | Accepted |
+| [D-226](D-226-change-21-tasks-known-by-their-id.md) | Change 21 – "Code pending" for tasks; tasks known by their id | Grid | Change 21 – employees add a missing task | Accepted |
+| [D-227](D-227-change-21-projects-file-and-task-codes.md) | Change 21 – the projects file's allowed tasks and Code pending tasks | Data | Change 21 – employees add a missing task | Accepted |

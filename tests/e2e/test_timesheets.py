@@ -19,6 +19,7 @@ from tests.e2e.helpers import (
     menu_item,
     open_cell,
     pick_project,
+    pick_task,
     row_menu,
     status_of,
     week_url,
@@ -375,14 +376,16 @@ def test_tasks_and_charge_codes_in_a_real_browser(e2e_org, open_as):
     page.get_by_role("button", name="+ Add row").click()
     panel = page.locator("dialog[open]")
     panel.get_by_label("Category").select_option(label="Project work")
-    expect(panel.get_by_label("Task")).to_be_hidden()  # asked once a project is chosen
+    expect(panel.locator("[data-role=new-task-field]")).to_be_hidden()  # once a project is chosen
     pick_project(panel, "I-002 Mobile App")
-    expect(panel.get_by_label("Task").locator("option")).to_have_text(
-        ["Choose…", "DEV Development", "TST Testing & QA"]
+    panel.get_by_role("combobox", name="Task").click()  # the project's tasks, then "Other"
+    expect(panel.get_by_role("listbox", name="Tasks").get_by_role("option")).to_have_text(
+        ["DEV Development", "TST Testing & QA", "Other – task not in the list"]
     )
+    panel.get_by_role("combobox", name="Task").press("Escape")  # closes the list only
     panel.get_by_role("button", name="Add row", exact=True).click()
     expect(panel.get_by_role("alert")).to_have_text("Choose a task.")
-    panel.get_by_label("Task").select_option(label="DEV Development")
+    pick_task(panel, "DEV Development")
     panel.get_by_role("button", name="Add row", exact=True).click()
     dev = "I-002 Mobile App · DEV Development"
     row = page.locator("#entries tr.grid-row", has_text="I-002 Mobile App")
@@ -394,8 +397,8 @@ def test_tasks_and_charge_codes_in_a_real_browser(e2e_org, open_as):
     panel.get_by_role("button", name="Done").click()
 
     panel = menu_item(page, "I-002 Mobile App", "Change row")
-    expect(panel.get_by_label("Task")).to_have_value("DEV")
-    panel.get_by_label("Task").select_option(label="TST Testing & QA")
+    expect(panel.get_by_role("combobox", name="Task")).to_have_value("DEV Development")
+    pick_task(panel, "TST Testing & QA")
     panel.get_by_role("button", name="Change row").click()
     tst = "I-002 Mobile App · TST Testing & QA"
     expect(cell(page, tst, MONDAY)).to_have_text("3.00")
@@ -446,7 +449,7 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     box.press("Enter")
     expect(box).to_have_value("I-001 Customer Portal")
     expect(panel.get_by_role("listbox")).to_be_hidden()
-    panel.get_by_label("Task").select_option(label="DEV Development")
+    pick_task(panel, "DEV Development")
     panel.get_by_role("button", name="Add row", exact=True).click()
     expect(page.locator("dialog[open]")).to_have_count(0)
     panel = open_cell(page, PORTAL, MONDAY)
@@ -479,7 +482,7 @@ def test_project_search_in_a_real_browser(e2e_org, open_as, size):
     assert option.bounding_box()["width"] <= size["width"]  # fits the phone
     option.click()
     expect(box).to_have_value("I-002 Mobile App")
-    expect(panel.get_by_label("Task")).to_have_value("DEV")
+    expect(panel.get_by_role("combobox", name="Task")).to_have_value("DEV Development")
     panel.get_by_role("button", name="Change row").click()
     mobile = "I-002 Mobile App · DEV Development"
     expect(cell(page, mobile, MONDAY)).to_have_text("3.00")

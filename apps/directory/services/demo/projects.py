@@ -1,4 +1,5 @@
-"""The seeder's projects and their tasks (D-154; company codes, Change 20, D-217)."""
+"""The seeder's projects and their tasks (D-154; company codes, Change 20, D-217; a task an
+employee added, Change 21, D-224)."""
 
 from datetime import datetime, time, timedelta
 
@@ -6,6 +7,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services.log import build
 from apps.directory.services.demo.constants import (
     ADDED_PROJECT,
+    ADDED_TASK,
     PROJECT_TASKS,
     PROJECTS,
     SYSTEM_ACTOR,
@@ -82,7 +84,7 @@ class ProjectsMixin:
         project = Project.objects.create(
             name=name, description=description, added_by=week.employee, added_at=added_at
         )
-        project.tasks.set([t for t in self.tasks.values() if t.active])
+        project.tasks.set([t for t in self.tasks.values() if t.active and t.standard])
         for entry in week.entries:
             if entry.category == project_work and entry.work_date == day:
                 entry.project = project
@@ -100,8 +102,67 @@ class ProjectsMixin:
                     "description": project.description,
                     "added_by": week.employee.employee_code,
                     "where": "own week",
-                    "tasks": sorted(t.code for t in project.tasks.all()),
+                    "tasks": sorted(audit_id(t) for t in project.tasks.all()),
                 },
             )
         )
         return project
+
+    def _added_task(self, weeks):
+        """A Data analyst added a task on a project from their week as "Other" — Code pending,
+        allowed on that project only — and booked the last day of project work of the last
+        finished week on that project to it (D-224). It waits in Tasks to review (D-225); no
+        random choice, so the rest of the demo is unchanged."""
+        week_start = self.last_completed + timedelta(weeks=1)
+        project_work = TimeEntry.Category.PROJECT
+        week = next(
+            (
+                w
+                for w in weeks
+                if w.employee.team.name == "Data"
+                and w.week_start == week_start
+                and any(e.category == project_work and e.project.code for e in w.entries)
+            ),
+            None,
+        )
+        if week is None:
+            return None
+        booked = [e for e in week.entries if e.category == project_work and e.project.code]
+        day = max(e.work_date for e in booked)
+        project = next(e.project for e in booked if e.work_date == day)
+        added_at = datetime.combine(day, time(8, 45), tzinfo=self.tz)
+        name, description = ADDED_TASK
+        last = max((t.sort_order for t in self.tasks.values()), default=0)
+        task = Task.objects.create(
+            name=name,
+            description=description,
+            sort_order=last + 10,
+            standard=False,
+            added_by=week.employee,
+            added_at=added_at,
+            added_on=project,
+        )
+        project.tasks.add(task)
+        for entry in booked:
+            if entry.work_date == day and entry.project == project:
+                entry.task = task
+        self.audit.append(
+            build(
+                AuditLog.Action.CREATE,
+                "Task",
+                audit_id(task),
+                actor=week.employee,
+                at=added_at,
+                after={
+                    "id": task.pk,
+                    "code": None,
+                    "name": task.name,
+                    "description": task.description,
+                    "project": audit_id(project),
+                    "project_id": project.pk,
+                    "added_by": week.employee.employee_code,
+                    "where": "own week",
+                },
+            )
+        )
+        return task

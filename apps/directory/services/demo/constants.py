@@ -44,6 +44,11 @@ ADDED_PROJECT = (
     "Warehouse Audit",
     "Yearly stock count at the Dallas warehouse; I don't know its code.",
 )
+# Change 21 (D-224): the task a Data analyst added from their week as "Other" (Code pending).
+ADDED_TASK = (
+    "Data migration",
+    "Moving the old customer records into the new system; I don't know its code.",
+)
 # Change 10 (D-154): the tasks each project allows, and the tasks each team usually books to.
 PROJECT_TASKS = {
     "I-4711": ("PLN", "DES", "DEV", "TST", "REL", "SUP", "DOC", "MTG"),

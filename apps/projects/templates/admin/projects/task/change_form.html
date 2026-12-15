@@ -1,0 +1,9 @@
+{% extends "admin/change_form.html" %}
+{% block object-tools-items %}
+  {% if original.pk and not original.merged_into_id %}<li><a href="{% url 'admin:projects_task_merge' original.pk %}" id="merge-link">Merge into…</a></li>
+  {% if original.active %}<li><a href="{% url 'admin:projects_task_everywhere' original.pk %}" id="everywhere-link">Make available on all projects</a></li>{% endif %}{% endif %}
+  {{ block.super }}
+{% endblock %}
+{% block form_top %}{{ block.super }}
+{% if original.merged_into %}<p class="help" id="merged-note">Merged into <a href="{% url 'admin:projects_task_change' original.merged_into.pk %}">{{ original.merged_into }}</a>: its entries are there now.</p>{% endif %}
+{% endblock %}
