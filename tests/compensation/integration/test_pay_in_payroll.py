@@ -70,8 +70,8 @@ def test_a_pay_change_and_its_audit_row_happen_together(org, monkeypatch):
     text = "employee_code,pay_type,hourly_rate,effective_from\nDEV1,HOURLY,50,2026-01-04\n"
     table = read_csv(text, [*REQUIRED, *OPTIONAL])
     upload = data_import.Upload("pay.csv", table.columns, table.rows)
-    preview = data_import.check(import_pay, upload, actor=org.hr)
-    assert preview.added == 1
+    preview, warnings = data_import.check("pay", import_pay, upload, actor=org.hr)
+    assert preview.added == 1 and warnings == []
     assert not PayRecord.objects.exists() and not AuditLog.objects.exists()
 
     monkeypatch.setattr(data_import, "record", no_audit)

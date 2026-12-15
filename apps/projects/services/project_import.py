@@ -23,7 +23,8 @@ from django.db import transaction
 from apps.compensation.services.pay import MAX_MONEY, money
 from apps.directory.services.uploads import Cells, ImportRefused, missing_columns
 from apps.projects.models import Project, Task
-from apps.projects.services.codes import format_problem, normalize
+from apps.projects.services.codes import PROJECTS, normalize
+from apps.projects.services.file_lookup import Lookup
 from apps.projects.services.project_admin import save_project, set_project_tasks
 from apps.projects.services.tasks import standard_tasks
 
@@ -62,6 +63,26 @@ def _snapshot(project):
     }
 
 
+def current_rows():
+    """Every project except merged ones, in this file's columns: what Admin → Data uploads →
+    Download current data gives (D-231). Uploaded again unchanged, it changes nothing. A Code
+    pending task can't be named; it stays allowed anyway (D-227)."""
+    projects = Project.objects.filter(merged_into__isnull=True).prefetch_related("tasks")
+    return [
+        {
+            "name": project.name,
+            "code": project.code or "",
+            "active": project.active,
+            "budget": project.budget,
+            "costs_from": project.costs_from,
+            "allowed_tasks": ";".join(
+                t.code for t in sorted(project.tasks.all(), key=lambda t: t.sort_key) if t.code
+            ),
+        }
+        for project in sorted(projects, key=lambda p: p.sort_key)
+    ]
+
+
 def _amount(cells):
     try:
         amount = money(cells.text("budget"))
@@ -91,57 +112,19 @@ def _tasks(cells, project, tasks):
     return found
 
 
-def _pending_of_that_name(cells, name, same_name):
-    """For a new code: the one project of this name still without a code, which gets it; None
-    adds a new project. Refused when the name belongs to a project with another code."""
-    if coded := [p for p in same_name if p.code]:
-        cells.refuse(f'the name "{name}" already belongs to {coded[0].reference}.')
-        return None
-    if len(same_name) > 1:
-        cells.refuse(
-            f'{len(same_name)} projects called "{name}" have no code yet: set it in Admin → '
-            "Projects to review."
-        )
-        return None
-    return same_name[0] if same_name else None
-
-
 def import_projects(rows, *, columns, actor, dry_run=False):
     """Add and update projects, all or nothing. `dry_run` does it all and rolls back."""
     if errors := missing_columns(REQUIRED, columns):
         raise ImportRefused(errors)
     existing = list(Project.objects.filter(merged_into__isnull=True).prefetch_related("tasks"))
-    by_code = {p.code: p for p in existing if p.code}
-    by_name = {}
-    for project in existing:
-        by_name.setdefault(project.name.casefold(), []).append(project)
+    lookup = Lookup(existing, PROJECTS, "Admin → Projects to review")
     tasks = {t.code: t for t in Task.objects.filter(code__isnull=False)}
-    errors, parsed, seen = [], [], {}
+    errors, parsed = [], []
     for index, raw in enumerate(rows):
         cells = Cells(raw, index, errors)
-        name, code = cells.required("name"), normalize(cells.text("code"))
+        name = cells.required("name")
         cells.limit("name", name, Project, "name")
-        same_name = by_name.get(name.casefold(), [])
-        project, new_code = None, None
-        if code:
-            project = by_code.get(code)
-            if project is None:
-                new_code = code
-                if problem := format_problem(code):
-                    cells.refuse(problem[0].lower() + problem[1:])
-                project = _pending_of_that_name(cells, name, same_name)
-            elif other := next((p for p in same_name if p.pk != project.pk), None):
-                cells.refuse(f'the name "{name}" already belongs to {other.reference}.')
-        elif len(same_name) > 1:
-            names = " and ".join(p.reference for p in same_name)
-            cells.refuse(f'{names} are both called "{name}": add the code column to say which.')
-        elif same_name:
-            project = same_name[0]
-        for key in {name.casefold(), code} - {""}:
-            if seen.get(key, cells.line) != cells.line:
-                cells.refuse(f'project "{name}" repeats line {seen[key]}.')
-                break
-            seen[key] = cells.line
+        project, new_code = lookup.find(cells, name, cells.text("code"))
         values = {"name": name, "code": new_code} if new_code else {"name": name}
         if "active" in columns:
             values["active"] = cells.flag("active", default=True)

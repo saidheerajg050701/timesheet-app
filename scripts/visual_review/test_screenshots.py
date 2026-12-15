@@ -105,9 +105,11 @@ def pages():
         ("hr", "styleguide", reverse("styleguide")),
         ("hr", "admin", reverse("admin:index")),
         ("hr", "admin-invite-everyone", reverse("admin:directory_employee_invite_all")),
-        ("hr", "admin-import-data", reverse("admin:directory_employee_import_data")),
-        ("hr", "admin-import-employees", reverse("admin:directory_employee_import")),
-        ("hr", "admin-import-preview", reverse("admin:directory_employee_import")),
+        ("hr", "admin-data-uploads", reverse("admin:data_uploads")),  # Change 22 (D-228)
+        ("hr", "admin-import-employees", reverse("admin:data_upload", args=["employees"])),
+        ("hr", "admin-import-preview", reverse("admin:data_upload", args=["employees"])),
+        ("hr", "admin-upload-history", reverse("admin:data_upload_history")),  # D-232
+        ("hr", "admin-data-uploads-guide", reverse("admin:data_uploads_guide")),  # D-234
         ("hr", "admin-pay-views", reverse("admin:audit_payview_changelist")),
         ("hr", "admin-invitations", reverse("admin:directory_invitation_changelist")),
         ("hr", "admin-employees", reverse("admin:directory_employee_changelist")),

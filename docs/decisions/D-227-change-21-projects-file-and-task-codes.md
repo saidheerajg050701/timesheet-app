@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Data
-- **From:** Change 21 – employees add a missing task (commit pending)
+- **From:** Change 21 – employees add a missing task (commit `199aaee`)
 - **Recorded:** 2026-12-15
 
 ## Context
@@ -29,3 +29,7 @@ task list, the column must keep working.
 - **Checked by:** [T-477](../testing.md#t-477), [T-476](../testing.md#t-476), [T-412](../testing.md#t-412), [T-415](../testing.md#t-415)
 - **Cited in code:** [`apps/projects/services/project_import.py`](../../apps/projects/services/project_import.py)
 - **Related decisions:** changes [D-203](D-203-change-16-real-data-import.md) and [D-221](D-221-change-20-project-import-takes-the-companys-codes.md); [D-223](D-223-change-21-the-companys-task-codes.md)
+
+## Changed by Change 22
+
+[D-231](D-231-change-22-download-current-data.md): Download current data writes a project's allowed task codes; Code pending tasks can't be named and stay allowed, so a download uploaded back changes nothing.

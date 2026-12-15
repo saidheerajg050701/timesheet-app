@@ -26,13 +26,22 @@ written to the audit log with your name. Nothing can be deleted: deactivate inst
 - **Clear lockout** (on the employee's page, shown after wrong passwords): the person can try
   again at once. For a whole network address: **Admin → Axes → Access attempts**, filter by the
   address, select, **Clear selected lockouts**. Both are audited.
-- **Import data** (on the employee list): teams, employees, projects and pay from CSV or Excel
-  files, each with a template. The **employees file can be your company's own**: after the upload
-  you choose which column holds what (name, user ID, email, start date …); the app remembers it
-  for the next file, splits full names, reads the usual date formats and asks when a date like
-  03/04/2026 could mean two days. You always see a summary — who is new, who changes, who leaves
-  now or later, who is in the app but not in the file — or the errors with line numbers, before
-  anything changes. A file never gives anyone the HR admin or payroll role. Step by step:
+- **Data uploads** (Change 22; in the Admin header, and on the employee list): keep the data up
+  to date with files. A card for each kind — **Teams, People, Projects, Tasks, Pay** — shows its last
+  upload, with **Upload**, **Download current data** (an Excel file in exactly the upload's
+  columns: change it, upload it back) and an empty template. **Every file can be your company's
+  own**: when a column isn't known you choose which column holds what (name, user ID, email,
+  start date …); the app remembers it for the next file of that kind, splits full names, reads
+  the usual date formats and asks when a date like 03/04/2026 could mean two days. A file whose
+  columns are all known goes straight to the check; **Change column matching** opens the choice
+  again. You always see a summary — who is new, who changes, who leaves now or later, who is in
+  the app but not in the file — or the errors with line numbers, before anything changes. **Big
+  changes warn** (more than 10 % of people ending, a manager left with nobody, a project or task
+  with hours closed, many codes changing): tick **I have checked this** to import. **Upload
+  history** lists every upload — who, when, the file, added / updated / ended / refused — and
+  keeps the file for 30 days. A file never gives anyone the HR admin or payroll role. The guide
+  for every case: **How to keep the data up to date** on the page
+  ([maintaining the data](../runbooks/maintaining-data.md)); the first load:
   [real data import](../runbooks/real-data-import.md).
 - **Export CSV** (on the employee list): the employees in the current filter. You can edit the file
   and import it again.
@@ -72,9 +81,11 @@ On an employee's page, **Pay** shows the current pay and the history.
 - A change is always a **new record**, so earlier project costs keep their rate. A date in the
   past re-prices work from that day; the same date again corrects the earlier record. Every
   change is audited.
-- **Import data → Import pay** and **Export pay CSV** on the employee list (columns `employee_code`, `pay_type`,
-  `annual_salary`, `hourly_rate`, `effective_from`): checked first with a summary; any error
-  means nothing is imported; it only ever adds records.
+- **Data uploads → Pay** (columns `employee_code`, `pay_type`, `annual_salary`, `hourly_rate`,
+  `effective_from`): checked first with a summary; any error means nothing is imported; it only
+  ever adds records. **Download current data** gives one line per person and date (the pay that
+  stands); **Export pay CSV** on the employee list gives the whole history. Both downloads, and
+  opening a kept pay file in Upload history, are recorded in Pay views.
 - Pay is never in the normal employee CSV, on anyone's Profile, or visible to managers and
   payroll (they see hourly rates and costs in Project budget, never salaries).
 - Someone listed under **Rate missing** in Project budget has no pay record for those days: add

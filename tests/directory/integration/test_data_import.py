@@ -60,7 +60,10 @@ def upload(client, key, data, name="file.csv", matching=None, orders=None):
 
 
 def confirm(client, key, page):
+    """Confirm a preview; a file with warnings with "I have checked this" ticked (D-233)."""
     data = {"confirm": "1", "payload": page.context["payload"]}
+    if page.context.get("warnings"):
+        data["checked"] = "1"
     return client.post(KINDS[key].url, data, follow=True)
 
 
@@ -213,7 +216,7 @@ def test_teams_file(org, login_as):
     page = upload(client, "teams", csv_of("team,department", "SUPPORT,IT"))
     assert page.context["errors"] == ['Line 2: team "SUPPORT" is written "Support" elsewhere.']
     assert upload(client, "teams", csv_of("team", "A")).context["errors"] == [
-        "Missing column(s): department"
+        'Choose the column that holds "Department".'  # the matching page (D-229)
     ]
     assert Team.objects.count() == teams + 1
 
@@ -323,7 +326,7 @@ def test_projects_file(org, login_as):
     assert Project.objects.count() == 6
     errors = upload(client, "projects", csv_of(
         "name,code,active,budget,costs_from,allowed_tasks",
-        "Unknown,P-099,,,,", "Twin,,,,,", "Brand Newer,I-001,,,,", ",,maybe,-5,01/02/2026,XXX SEC",
+        "Unknown,P-099,,,,", "Twin,,,,,", "Brand Newer,I-001,,,,", ",,maybe,-5,,XXX SEC",
         "One,,,12x,,", "One,,,,,", f"{'n' * 121},,,,,", "Two,I-9000,,,,", "Three,i-9000,,,,",
         "Customer Portal 2,I-0000000000000000000001,,,,",
     )).context["errors"]  # fmt: skip
@@ -335,7 +338,6 @@ def test_projects_file(org, login_as):
         "Line 5: name is required.",
         "Line 5: active must be true or false, not 'maybe'.",
         "Line 5: budget is not an amount like 25000.00.",
-        "Line 5: costs_from must be a date like 2024-01-31, not '01/02/2026'.",
         "Line 5: task XXX does not exist.",
         "Line 5: task SEC is no longer active.",
         "Line 6: budget is not an amount like 25000.00.",
@@ -408,13 +410,16 @@ def test_the_import_pages_say_what_they_do(org, login_as):
     """T-414: the first page lists the files in order with what the app holds and the templates;
     each page names every column, needed or not; the preview names ignored columns and
     missing ones; an ignored column's values go nowhere; next to the demo company a warning
-    appears (D-203)."""
+    appears (D-203). Since Change 22 the first page is Admin → Data uploads, with a card per
+    file, tasks too; the old Import data address leads there (D-228)."""
     client = login_as(org.hr)
     listing = client.get(reverse("admin:directory_employee_changelist")).content.decode()
-    hub = reverse("admin:directory_employee_import_data")
+    hub = reverse("admin:data_uploads")
     assert f'href="{hub}" id="import-data"' in listing
+    assert client.get(reverse("admin:directory_employee_import_data")).url == hub
     html = client.get(hub).content.decode()
-    places = [html.index(f'id="import-{key}"') for key in ("teams", "employees", "projects", "pay")]
+    keys = ("teams", "employees", "projects", "tasks", "pay")
+    places = [html.index(f'id="card-{key}"') for key in keys]
     assert places == sorted(places) and "demo-warning" not in html
     for key, kind in KINDS.items():
         page = client.get(reverse("admin:directory_employee_import_kind", args=[key]), follow=True)
@@ -423,9 +428,7 @@ def test_the_import_pages_say_what_they_do(org, login_as):
         assert needed == [(c, "required") for c in kind.required] + [
             (c, "optional") for c in kind.optional
         ]
-    assert (
-        client.get(reverse("admin:directory_employee_import_kind", args=["x"])).status_code == 404
-    )
+    assert client.get(reverse("admin:data_upload", args=["x"])).status_code == 404
 
     page = upload(client, "employees", csv_of(
         "employee_code,email,first_name,last_name,job_title,hire_date,Annual Salary,manger_code",

@@ -1,7 +1,7 @@
 {% extends "admin/change_list.html" %}
 {% block object-tools-items %}
   <li><a href="{% url 'admin:directory_employee_invite_all' %}" id="invite-everyone">Invite everyone without an account</a></li>
-  <li><a href="{% url 'admin:directory_employee_import_data' %}" id="import-data">Import data</a></li>
+  <li><a href="{% url 'admin:data_uploads' %}" id="import-data">Data uploads</a></li>
   <li><a href="{% url 'admin:directory_employee_after_last_day' %}" id="after-last-day-link">Hours after last working day</a></li>
   <li><a href="{{ export_url }}" id="export-csv">Export CSV</a></li>
   <li><a href="{% url 'admin:directory_employee_pay_export' %}" id="pay-export-csv">Export pay CSV</a></li>

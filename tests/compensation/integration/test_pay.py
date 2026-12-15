@@ -181,15 +181,13 @@ def test_pay_csv(org, login_as, fixed_now):
         "DEV2,HOURLY,5,20,2026-10-01",
         "DEV2,SALARIED,abc,,2026-10-01",
         "DEV2,HOURLY,,25,2019-01-01",
-        "DEV2,HOURLY,,25,10/01/2026",
-    )
+    )  # a date like 10/01/2026 is now read as the company writes it (D-229, T-482)
     bad = upload(client, header + "\n".join(lines) + "\n")
     assert bad.context["errors"] == [
         "Line 2: unknown employee_code NOPE.",
         "Line 3: leave the annual salary empty for an hourly employee.",
         "Line 4: annual_salary is not an amount.",
         "Line 5: pay can't start before the hire date (2024-01-08).",
-        "Line 6: effective_from must look like 2026-10-01.",
     ]
     assert PayRecord.objects.count() == 1
 

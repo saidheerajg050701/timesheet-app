@@ -63,6 +63,41 @@ class ImportMatching(models.Model):
         return f"Column matching for {self.kind}"
 
 
+class DataUpload(models.Model):
+    """One file uploaded on Admin → Data uploads (Change 22, D-232): who, when, what it did. The
+    file itself is kept for UPLOAD_FILES_KEEP_DAYS days, then removed (services/upload_history.py);
+    a pay file is kept in the payroll database instead (compensation.PayUploadFile, D-207). Never
+    an amount: the counts and the result in words only."""
+
+    class Status(models.TextChoices):
+        CHECKED = "CHECKED", "Checked, not imported"
+        IMPORTED = "IMPORTED", "Imported"
+        REFUSED = "REFUSED", "Refused"
+
+    kind = models.CharField(max_length=20)  # an import_pages.KINDS key, e.g. "employees"
+    file_name = models.CharField(max_length=200)
+    uploaded_by = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="+")
+    uploaded_at = models.DateTimeField(db_index=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.CHECKED)
+    added = models.PositiveIntegerField(default=0)
+    updated = models.PositiveIntegerField(default=0)
+    unchanged = models.PositiveIntegerField(default=0)
+    ended = models.PositiveIntegerField(default=0)  # employment ended; projects or tasks closed
+    refused = models.PositiveIntegerField(default=0)  # lines with a problem
+    summary = models.CharField(max_length=300, blank=True)  # the result in words, no amount
+    warnings = models.JSONField(default=list)  # shown before confirming (D-233), no amount
+    checked = models.BooleanField(default=False)  # "I have checked this" was ticked
+    file = models.BinaryField(null=True, blank=True)  # empty for pay: in the payroll database
+    file_size = models.PositiveIntegerField(default=0)
+    file_removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-uploaded_at", "-pk")
+
+    def __str__(self):
+        return f"{self.kind} upload {self.file_name} at {self.uploaded_at:%Y-%m-%d %H:%M}"
+
+
 class User(AbstractUser):  # login account — exists before the first migrate (D-02)
     username = None
     email = models.EmailField(unique=True)  # always mirrors employee.email (D-20)

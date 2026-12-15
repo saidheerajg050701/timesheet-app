@@ -1,0 +1,29 @@
+{% extends "admin/data_uploads/_page.html" %}
+{# Admin → Data uploads (Change 22, D-228): a card per kind the person may upload, the latest uploads, the guide. #}
+{% block content %}
+{% if demo %}<p class="errornote" id="demo-warning">This app holds the <strong>demo company</strong>. Real people, projects and pay don't belong next to it: use an app with empty databases. Made-up files are fine here.</p>{% endif %}
+<p>Keep the app's data up to date with Excel or CSV files. <strong>Download current data</strong> gives a file in exactly the upload's columns: change it, upload it back. You always see what a file would change — and what is big about it — before anything changes. <a href="{% url 'admin:data_uploads_guide' %}" id="guide-link"><strong>How to keep the data up to date</strong></a></p>
+<div class="upload-cards" id="upload-cards">
+  {% for card in cards %}{% with kind=card.kind last=card.last %}
+    <section class="module upload-card" id="card-{{ kind.key }}" aria-labelledby="card-{{ kind.key }}-title">
+      <h2 id="card-{{ kind.key }}-title">{{ forloop.counter }}. {{ kind.label }}</h2>
+      <p class="help">{{ kind.about }}</p>
+      <p data-role="last-upload">{% if last %}<strong>Last upload:</strong> {{ last.uploaded_at|date:"Y-m-d H:i" }} by {{ last.uploaded_by.first_name }} {{ last.uploaded_by.last_name }} — {{ last.get_status_display }}. {{ last.summary }}{% else %}No upload yet.{% endif %}</p>
+      {% if card.matching %}<p class="help" data-role="matching">Column matching saved {{ card.matching.saved_at|date:"Y-m-d" }}{% if card.matching.saved_by %} by {{ card.matching.saved_by.first_name }} {{ card.matching.saved_by.last_name }}{% endif %}.</p>{% endif %}
+      <div class="review-actions">
+        <a class="button default" href="{{ kind.url }}" id="upload-{{ kind.key }}">Upload</a>
+        <a class="button" href="{% url 'admin:data_download' kind.key %}" id="download-{{ kind.key }}" hx-boost="false">Download current data</a>
+        <span class="help">Empty template: <a href="{% url 'admin:data_upload_template' kind.key 'xlsx' %}" hx-boost="false">Excel</a> · <a href="{% url 'admin:data_upload_template' kind.key 'csv' %}" hx-boost="false">CSV</a></span>
+      </div>
+    </section>
+  {% endwith %}{% endfor %}
+</div>
+<h2>Latest uploads</h2>
+{% if recent %}
+<div class="import-changes"><table id="recent-uploads">
+  <thead><tr><th scope="col">When</th><th scope="col">File</th><th scope="col">Who</th><th scope="col">Result</th></tr></thead>
+  <tbody>{% for item in recent %}<tr><td>{{ item.uploaded_at|date:"Y-m-d H:i" }}</td><td>{{ item.file_name }}</td><td>{{ item.uploaded_by.first_name }} {{ item.uploaded_by.last_name }}</td><td>{{ item.get_status_display }}. {{ item.summary }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p id="no-uploads">No file was uploaded yet.</p>{% endif %}
+<p><a href="{% url 'admin:data_upload_history' %}" id="history-link">Upload history</a> — every upload, and its file for {{ keep_days }} days. No upload sends email or makes a login account: people create their own login (or you send invitations from <a href="{% url 'admin:directory_employee_invite_all' %}">Invite everyone without an account</a>). Each upload is in the audit log with your name.</p>
+{% endblock %}

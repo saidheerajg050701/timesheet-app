@@ -1,0 +1,25 @@
+{% extends "admin/data_uploads/_page.html" %}
+{# Upload history (Change 22, D-232): every upload, newest first, with what it did; a kept file can be downloaded. Never an amount. #}
+{% block content %}
+<p>Every file uploaded on Data uploads — imported, refused, or checked and not imported. A file is kept {{ keep_days }} days, then removed. Rows: <strong>added</strong>, <strong>updated</strong>, <strong>ended</strong> (employment ended; projects or tasks closed) and <strong>refused</strong> (lines with a problem).</p>
+{% if rows %}
+<div class="import-changes"><table id="upload-history">
+  <thead><tr><th scope="col">When</th><th scope="col">Kind</th><th scope="col">File</th><th scope="col">Who</th><th scope="col">Result</th><th scope="col">Added</th><th scope="col">Updated</th><th scope="col">Ended</th><th scope="col">Refused</th><th scope="col">Warnings</th></tr></thead>
+  <tbody>
+    {% for row in rows %}{% with item=row.upload %}
+      <tr data-upload="{{ item.pk }}">
+        <td>{{ item.uploaded_at|date:"Y-m-d H:i" }}</td>
+        <td>{% if row.kind %}{{ row.kind.label }}{% else %}{{ item.kind }}{% endif %}</td>
+        <td>{% if item.file_removed_at %}{{ item.file_name }}<div class="help">File removed {{ item.file_removed_at|date:"Y-m-d" }}</div>{% elif row.may_open %}<a href="{% url 'admin:data_upload_file' item.pk %}" hx-boost="false">{{ item.file_name }}</a>{% else %}{{ item.file_name }}{% endif %}</td>
+        <td>{{ item.uploaded_by.first_name }} {{ item.uploaded_by.last_name }}</td>
+        <td><strong>{{ item.get_status_display }}</strong><div class="help">{{ item.summary }}</div></td>
+        <td>{{ item.added }}</td><td>{{ item.updated }}</td><td>{{ item.ended }}</td><td>{{ item.refused }}</td>
+        <td>{% if item.warnings %}<ul>{% for warning in item.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% if item.checked %}<div class="help">"I have checked this" ticked</div>{% endif %}{% else %}—{% endif %}</td>
+      </tr>
+    {% endwith %}{% endfor %}
+  </tbody>
+</table></div>
+{% if shown.has_other_pages %}<p>{% if shown.has_previous %}<a href="?page={{ shown.previous_page_number }}">Newer</a>{% endif %} Page {{ shown.number }} of {{ shown.paginator.num_pages }} {% if shown.has_next %}<a href="?page={{ shown.next_page_number }}">Older</a>{% endif %}</p>{% endif %}
+{% else %}<p id="no-uploads">No file was uploaded yet.</p>{% endif %}
+<p><a href="{% url 'admin:data_uploads' %}">Data uploads</a></p>
+{% endblock %}

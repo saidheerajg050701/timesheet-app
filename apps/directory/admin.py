@@ -17,14 +17,11 @@ from django.utils.html import format_html_join
 
 from apps.audit.services.pay_views import What, record_view
 from apps.compensation.admin import PayAdminMixin
-from apps.compensation.models import PayRecord
+from apps.directory import upload_pages
 from apps.directory.admin_base import AuditedAdmin, ViewOnlyAdmin
-from apps.directory.import_pages import EXAMPLE, KINDS, import_page, template_file
 from apps.directory.models import Employee, Invitation, Team, User
-from apps.directory.services import data_import, directory_admin, invitations, links, lockout
-from apps.directory.services.permissions import can_import, ensure
+from apps.directory.services import directory_admin, invitations, links, lockout
 from apps.directory.services.signup import check_eligibility
-from apps.projects.models import Project
 from apps.timesheets.services import last_day
 
 
@@ -364,34 +361,18 @@ class EmployeeAdmin(PayAdminMixin, AuditedAdmin):
     # --- import and export (D-92, D-203) --------------------------------------------------
 
     def import_data_view(self, request):
-        """The four files of real data, in their order, with templates to fill in."""
-        counts = {
-            "teams": Team.objects.count(),
-            "employees": Employee.objects.count(),
-            "projects": Project.objects.count(),
-            "pay": PayRecord.objects.values("employee_id").distinct().count(),
-        }
-        steps = [(kind, counts[key]) for key, kind in KINDS.items()]
-        return self.page(
-            request,
-            "import_data.html",
-            "Import data",
-            steps=steps,
-            demo=data_import.holds_demo_company(),
-        )
+        """The old Import data page: now Admin → Data uploads (Change 22, D-228)."""
+        return redirect("admin:data_uploads")
 
     def import_view(self, request, key="employees"):
-        if key in ("employees", "pay") and "import-data" in request.path:
-            return redirect(KINDS[key].url)  # their pages keep the addresses they had
-
-        def page(template, title, **context):
-            return self.page(request, template, title, **context)
-
-        return import_page(request, key, page)
+        """The old import pages: opened, they show the kind's page on Data uploads; a form
+        still open on an old address and posted there is handled as before (D-228)."""
+        if request.method != "POST":
+            return redirect("admin:data_upload", key)
+        return upload_pages.upload(request, key)
 
     def import_template_view(self, request, key, extension):
-        ensure(key == EXAMPLE or can_import(request.user.employee, key))
-        return template_file(key, extension)
+        return upload_pages.template(request, key, extension)
 
     def export_view(self, request):
         """The employees in the current list filters, as CSV."""

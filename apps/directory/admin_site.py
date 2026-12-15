@@ -38,6 +38,32 @@ class CompanyAdminSite(admin.AdminSite):
 
         return update_wrapper(wrapper, inner)
 
+    def get_urls(self):
+        """Admin → Data uploads (Change 22, D-228) next to the models' pages."""
+        from django.urls import path
+
+        from apps.directory import upload_pages as pages  # the models load first
+
+        view = self.admin_view
+        return [
+            path("data-uploads/", view(pages.index), name="data_uploads"),
+            path("data-uploads/history/", view(pages.history), name="data_upload_history"),
+            path(
+                "data-uploads/history/<int:pk>/file/",
+                view(pages.history_file),
+                name="data_upload_file",
+            ),
+            path("data-uploads/guide/", view(pages.guide_page), name="data_uploads_guide"),
+            path("data-uploads/<str:key>/", view(pages.upload), name="data_upload"),
+            path("data-uploads/<str:key>/download/", view(pages.download), name="data_download"),
+            path(
+                "data-uploads/<str:key>/template.<str:extension>",
+                view(pages.template),
+                name="data_upload_template",
+            ),
+            *super().get_urls(),
+        ]
+
     def password_change(self, request, extra_context=None):
         """Passwords change only on Profile, where the change is audited (D-91)."""
         return redirect("profile")

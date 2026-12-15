@@ -34,3 +34,7 @@ code the app had made; a new project always got the next I-code. With the compan
 ## Changed by Change 21
 
 [D-227](D-227-change-21-projects-file-and-task-codes.md): the `allowed_tasks` column and Code pending tasks.
+
+## Changed by Change 22
+
+[D-230](D-230-change-22-the-tasks-file.md): the code-or-name rule of the projects file is shared with the tasks file (`file_lookup.Lookup`), its messages unchanged; dates in the file may be written as the company writes them ([D-229](D-229-change-22-column-matching-for-every-kind.md)).

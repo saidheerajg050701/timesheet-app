@@ -275,6 +275,32 @@ def _team(row, result, who):
     return team
 
 
+def current_rows():
+    """Everyone — also those who left, so nobody shows as missing — in this file's columns: what
+    Admin → Data uploads → Download current data gives (Change 22, D-231). Uploaded again
+    unchanged, it changes nothing. Never a role (D-211)."""
+    words = {Employee.Status.ACTIVE: "active", Employee.Status.INACTIVE: "inactive"}
+    employees = Employee.objects.select_related("team", "manager").order_by("employee_code", "pk")
+    return [
+        {
+            "employee_code": e.employee_code,
+            "email": e.email,
+            "first_name": e.first_name,
+            "last_name": e.last_name,
+            "hire_date": e.hire_date,
+            "job_title": e.job_title,
+            "team": e.team.name if e.team else "",
+            "department": e.team.department if e.team else "",
+            "manager_code": e.manager.employee_code if e.manager else "",
+            "location": e.location,
+            "end_date": e.end_date,
+            "expected_weekly_hours": Decimal(e.expected_weekly_minutes) / 60,
+            "status": words[e.status],
+        }
+        for e in employees
+    ]
+
+
 def _find_employee(code, employees):
     return employees.get(code) or Employee.objects.get(employee_code=code)
 

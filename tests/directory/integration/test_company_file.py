@@ -15,6 +15,8 @@ from apps.directory.import_pages import KINDS
 from apps.directory.models import Employee, ImportMatching, User
 from apps.directory.services import directory_admin
 from tests.importing import choose
+from tests.importing import confirm as confirm_at
+from tests.importing import rematch as change_matching
 
 pytestmark = pytest.mark.django_db
 
@@ -33,12 +35,12 @@ def example(client, extension):
 
 
 def send(client, data, name="people.csv"):
-    """Upload a file: the match page."""
+    """Upload a file: the match page — or, once every column is known, the preview (D-229)."""
     return client.post(URL, {"file": SimpleUploadedFile(name, data)})
 
 
 def confirm(client, page):
-    return client.post(URL, {"confirm": "1", "payload": page.context["payload"]}, follow=True)
+    return confirm_at(client, URL, page)  # ticks "I have checked this" when it warns (D-233)
 
 
 def csv(*lines):
@@ -107,9 +109,10 @@ def test_the_company_file_is_matched_saved_and_offered_again(admin_employee, log
     expired = client.post(URL, {"sheet": "not-signed", "column-0": "full_name"})
     assert expired.status_code == 302 and expired.url == URL
 
-    again = send(client, example(client, "csv"), "company.csv")
-    assert again.context["orders"] == {"hire_date": "DMY", "end_date": "DMY"}  # offered
-    preview = choose(client, URL, again, matching={"Office": ""})  # no question this time
+    again = send(client, example(client, "csv"), "company.csv")  # every column known now
+    assert "preview" in again.context and "columns" not in again.context  # no match page
+    assert again.context["chosen_orders"] == {"hire_date": "DMY", "end_date": "DMY"}  # used
+    preview = choose(client, URL, change_matching(client, URL, again), matching={"Office": ""})
     result = preview.context["preview"]
     assert result.changes == [] and preview.context["absent"][0] == "location"
     confirm(client, preview)
@@ -136,7 +139,8 @@ def test_the_excel_file_needs_no_question(admin_employee, login_as):
         ({"Office": "first_name"}, 'Choose either "Full name" or "First name" and "Last name"'),
         ({"Name": ""}, "Choose the column with the full name, or the two with first and last"),
     ):
-        page = choose(client, URL, send(client, example(client, "xlsx"), "c.xlsx"), matching)
+        offered = change_matching(client, URL, send(client, example(client, "xlsx"), "c.xlsx"))
+        page = choose(client, URL, offered, matching)
         assert any(problem in error for error in page.context["errors"]), page.context["errors"]
         assert "preview" not in page.context
 

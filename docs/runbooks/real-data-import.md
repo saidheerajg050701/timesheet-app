@@ -1,7 +1,9 @@
 # Loading the company's own data
 
-How to put real teams, employees, projects and pay into the app from files, and how to check the
-result ([D-203](../decisions/D-203-change-16-real-data-import.md)). For HR admins and the team that prepares the files.
+How to put real teams, employees, projects, tasks and pay into the app from files, and how to check
+the result ([D-203](../decisions/D-203-change-16-real-data-import.md)). For HR admins and the team that prepares the files. Since
+Change 22 every file is uploaded on **Admin → Data uploads**; keeping the data up to date afterwards
+is in [Maintaining the data](maintaining-data.md).
 
 > **Before you start:** [handover → Before real data](../handover.md#before-real-data) must be done, and the app must
 > run on its own, empty databases. Real data never goes next to the demo company: the import pages
@@ -15,35 +17,40 @@ result ([D-203](../decisions/D-203-change-16-real-data-import.md)). For HR admin
 | Step | What | Where |
 |---|---|---|
 | 0 | The first HR admin | Terminal, once |
-| 1 | Teams (can be skipped, see below) | Admin → Employees → **Import data** |
-| 2 | Employees, with team and manager | same |
-| 3 | Projects, with budget and allowed tasks | same |
-| 4 | Pay | same |
-| 5 | Check the result | this page, below |
-| 6 | Invitations: people get their login | Admin → Employees → **Invite everyone without an account** |
+| 1 | Teams (can be skipped, see below) | Admin → **Data uploads** → Teams |
+| 2 | Employees (People), with team and manager | Data uploads → People |
+| 3 | Projects, with budget and allowed tasks | Data uploads → Projects |
+| 4 | Tasks (only if you have tasks of your own) | Data uploads → Tasks |
+| 5 | Pay | Data uploads → Pay |
+| 6 | Check the result | this page, below |
+| 7 | Logins: people create their own (or you invite them) | Admin → Employees → **Invite everyone without an account** |
 
 The order matters: each file builds on the one before.
 
-**Every file works the same way:** choose it → **Check file** → the app shows every problem with its
-line, or what it would create and change → **Confirm import**. Until you confirm, nothing is
-saved. One problem means nothing of that file is imported. Importing the same file again is
-safe: it updates and never adds twice.
+**Every file works the same way:** choose it → **Check file** → (if a column isn't known: say which
+column holds what) → the app shows every problem with its line, or what it would create and
+change, and what is big about it → **Confirm import** (with **I have checked this** ticked when it
+warns). Until you confirm, nothing is saved. One problem means nothing of that file is imported.
+Importing the same file again is safe: it updates and never adds twice. Every upload is in the
+**Upload history**.
 
 ## Mapping your export to the columns
 
-The **employees** file may stay as your company exports it: you match its columns on the page
-(step 2). For the other files, download the template of each on its page (Excel or CSV, with
-made-up rows), or take them from `data/import-templates/`, and bring your export into that shape:
+**Every file may keep your company's own column names** (Change 22, D-229): after the upload you
+say which column holds what, and the app remembers it for the next file of that kind. A file whose
+columns all have the names below — like **Download current data** gives — goes straight to the
+check. Templates with made-up rows are on each card (Excel or CSV) and in `data/import-templates/`.
 
 - **The first line holds the column names.** The order doesn't matter, nor do capitals, spaces and
   hyphens: "Employee Code", "employee-code" and `employee_code` are the same.
-- **Extra columns are ignored.** The preview lists them — look there for a misspelled name.
+- **Extra columns are ignored** (set to *Ignore* when you match the columns). The preview lists
+  them.
 - **A missing optional column changes nothing** for what already exists; new entries get the usual
   start value. The preview lists those, too. **An empty cell** empties the value, unless the
   table says otherwise.
-- **Dates** are written like `2026-01-31`; real date cells in Excel are fine. In the teams,
-  projects and pay files `01/02/2026` is refused, because it can mean two different days; the
-  employees file accepts it and asks which (below).
+- **Dates** may be written like `2026-01-31`, `31/01/2026`, `Jan 31, 2026` or as real date cells
+  in Excel. When a column only has dates like `01/02/2026`, which can mean two different days, the
+  app asks whether the day or the month comes first.
 - **true / false** can also be yes / no or 1 / 0.
 - **CSV** must be saved as *CSV UTF-8*; `,` and `;` both work. **Excel** must be `.xlsx`; only the
   first sheet is read. In Excel, format IDs as *Text* before typing, or `0042` becomes `42`.
@@ -146,10 +153,29 @@ until HR sets it.
 <!-- end -->
 
 The task codes are in Admin → Projects → Tasks (PLN, DES, DEV, TST, REL, SUP, SEC, DOC, MTG at the
-start). Add your own there first: tasks are not imported. A task an employee added from a week grid
-with **Code pending** gets its code in Admin → Tasks → Tasks to review (Change 21).
+start). Add your own there or with the tasks file (next) before a projects file names them. A task
+an employee added from a week grid with **Code pending** gets its code in Admin → Tasks → Tasks to
+review (Change 21), or from the tasks file.
 
-### 4. Pay
+### 4. Tasks
+
+Only needed for tasks of your own (Change 22, D-230). The `code` column holds the **company's own
+task code**, like `DEV`, with the same rules as project codes: capitals and spaces don't matter, two
+tasks never share one, a new code must fit `TASK_CODE_FORMAT` (at the start: 2 to 10 letters or
+digits). A line finds a task by its code, or by its name when it has no code; a new code adds the
+task, or gives the code to the one task of that name that is still Code pending.
+
+<!-- columns: tasks -->
+| Column | Needed | Meaning |
+|---|---|---|
+| `name` | **required** | Up to 80 characters. Without a code, a task with this name is updated and a new name is added with Code pending. |
+| `code` | optional | The company's code, like `DEV`. An existing code updates that task; a new one adds the task (or gives the code to the Code pending task of this name). |
+| `description` | optional | Up to 500 characters; empty = none. |
+| `standard` | optional | true or false: every **new** project starts with the task. Empty = true for a new task, unchanged for one that exists. To put a task on every existing project, use Admin → Tasks to review → **Make available on all projects**. |
+| `active` | optional | true or false; empty = true for a new task, unchanged for one that exists. People can book only active tasks. |
+<!-- end -->
+
+### 5. Pay
 
 Importing only **adds** pay records. The same line again is skipped; another amount for the same
 person and date is a correction (the newer one wins, both stay in the history).
@@ -189,14 +215,14 @@ While the app has no active HR admin, `createsuperuser` makes this person the fi
 Then log in with that address and give the other HR people their role on their page in
 Admin → Employees (for now every HR team member gets the HR admin role, so they can upload).
 
-## Step 5: check the result
+## Step 6: check the result
 
 Before you invite anyone:
 
-1. **Numbers.** Import data shows how many teams, employees, projects and employees with pay the app
-   now has. Compare them with your files.
-2. **Import the same files once more.** Each preview must say "create 0, update 0" (pay: "add 0").
-   Cancel it. Anything else means a value didn't arrive as you wrote it.
+1. **Numbers.** On Data uploads, **Download current data** of each kind and compare it with your
+   files.
+2. **Upload a download back.** Each preview must say "create 0, update 0" (pay: "add 0") — "The app
+   already has exactly this". Anything else means a value didn't arrive as you wrote it.
 3. **Managers.** Admin → Employees, filter by manager, for three managers you know: are these their
    people?
 4. **Who may see what.** Admin → Employees, filter **Is admin** and **Is payroll**: exactly the people
@@ -206,8 +232,8 @@ Before you invite anyone:
    of the company should be left.
 6. **Pay.** Open two people's Pay page and compare. Reports → Project budget lists anyone with
    hours and no pay under "Rate missing".
-7. **Admin → Audit → Audit logs**, filter action IMPORT: one line per file, with your name, the file's
-   name and the counts.
+7. **Data uploads → Upload history:** one line per file, with your name, the file's name and the
+   counts (the audit log has an IMPORT line for each, too).
 
 ## If something is wrong
 

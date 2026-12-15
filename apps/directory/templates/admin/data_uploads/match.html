@@ -1,4 +1,4 @@
-{% extends "admin/directory/employee/_page.html" %}
+{% extends "admin/data_uploads/_page.html" %}
 {% block content %}
 {% if demo %}<p class="errornote" id="demo-warning">This app holds the <strong>demo company</strong>. Real people, projects and pay don't belong next to it: use an app with empty databases. Made-up files are fine here.</p>{% endif %}
 {% if errors %}
@@ -8,7 +8,7 @@
   </div>
 {% endif %}
 {% for note in notes %}<p class="help">{{ note }}</p>{% endfor %}
-<p id="match-intro"><strong>Step 2 of 3: which column holds what?</strong> Choose for each column of your file. Columns set to <em>Ignore</em> are not used. Nothing changes until you confirm the preview. The app remembers your choice for the next file.</p>
+<p id="match-intro"><strong>Step 2 of 3: which column holds what?</strong> Choose for each column of your file. Columns set to <em>Ignore</em> are not used. Nothing changes until you confirm the preview. The app remembers your choice for the next {{ kind.label|lower }} file.</p>
 <form method="post" id="match-form">
   {% csrf_token %}
   <input type="hidden" name="sheet" value="{{ sheet }}">
@@ -37,7 +37,7 @@
       {% endfor %}
     </tbody>
   </table></div>
-  <p class="help">Needed: the user ID, the email, the start date, and the full name — or first and last name. A full name is split into first and last name ("Last, First" by the comma). HR admin and payroll roles are never taken from a file: they are set on the employee's page.</p>
+  <p class="help">{{ needed }}</p>
   <div class="submit-row">
     <input type="submit" value="Check file" class="default">
     <a href="{{ kind.url }}" class="button cancel-link">Cancel</a>

@@ -128,7 +128,7 @@ Every demo login, and addresses for trying **Create your login** (the link arriv
 |---|---|
 | **Using the app** | [Employee](docs/user-guides/employee.md) · [Manager](docs/user-guides/manager.md) · [Payroll](docs/user-guides/payroll.md) · [HR admin](docs/user-guides/hr-admin.md) |
 | **Running it** | [Handover](docs/handover.md) · [Setup and updating](docs/runbooks/setup.md) · [Docker](docs/runbooks/docker.md) · [Backup and restore](docs/runbooks/backup-restore.md) · [Payroll run](docs/runbooks/payroll-run.md) · [Demo data](docs/runbooks/demo-data.md) · [Email testing](docs/runbooks/email-testing.md) · [Real data import](docs/runbooks/real-data-import.md) · [Updating packages](docs/runbooks/updating-packages.md) · [Troubleshooting](docs/runbooks/troubleshooting.md) |
-| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-227)](docs/decisions/README.md) · [Testing (T-01 … T-480)](docs/testing.md) |
+| **Changing it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Decisions (D-01 … D-234)](docs/decisions/README.md) · [Testing (T-01 … T-490)](docs/testing.md) |
 | **History** | [Changelog](CHANGELOG.md) · [Build guide (how it was built, phase by phase)](docs/BUILD_GUIDE.md) |
 
 Everyday commands (`make help` lists them; none deletes or reseeds data). Each has a twin that

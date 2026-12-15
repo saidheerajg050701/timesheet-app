@@ -7,7 +7,8 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 
 | Version | Change | Commit | Date |
 |---|---|---|---|
-| 5.8 | [Change 21 – Employees add a missing task](#58--change-21--employees-add-a-missing-task) | commit pending | 2026-12-15 |
+| 5.9 | [Change 22 – Keep the system up to date by uploading files](#59--change-22--keep-the-system-up-to-date-by-uploading-files) | commit pending | 2026-12-15 |
+| 5.8 | [Change 21 – Employees add a missing task](#58--change-21--employees-add-a-missing-task) | `199aaee` | 2026-12-15 |
 | 5.7 | [Fix – Backup and restore with only docker.env](#57--fix--backup-and-restore-with-only-dockerenv) | `acdf395` | 2026-12-14 |
 | 5.6 | [Change 20 – The company's project codes; add a missing project](#56--change-20--the-companys-project-codes-add-a-missing-project) | `af58f6a` | 2026-12-14 |
 | 5.5 | [Change 19 – Employees create their own login](#55--change-19--employees-create-their-own-login) | `9cb59ab` | 2026-12-14 |
@@ -45,6 +46,37 @@ Every phase and change of the Employee Timesheet App, newest first, with its com
 | 2.3 | [Version 1 – Phases 0–12](#23--version-1--phases-012) | `9a54543` … `bad0b31` | 2026-10-22 – 2026-10-24 |
 | 2.2 | [Decisions log](#22--decisions-log) | `93226f6` | 2026-10-22 |
 | 2.0 – 2.1 | [Starter kit](#20--21--starter-kit) | `f734ae0` | 2026-10-21 |
+
+## 5.9 – Change 22 – Keep the system up to date by uploading files
+
+HR keeps people, teams, projects, tasks and pay current by uploading Excel or CSV files — no
+developer needed ([D-228](docs/decisions/D-228-change-22-data-uploads-page.md) – [D-234](docs/decisions/D-234-change-22-the-guide-for-hr.md), T-481 … T-490). Changes D-203, D-210, D-221 and D-227.
+- **Admin → Data uploads:** one page with a card per kind — Teams, People, Projects, Tasks, Pay —
+  showing the last upload (when, by whom, the result), the saved column matching, **Upload**,
+  **Download current data** and an empty template. Linked in the Admin header and from the
+  Employees list. The old import pages moved here; their addresses still work.
+- **Column matching for every kind** (as Change 18 did for people): saved per kind, offered next
+  time, editable. A file whose every column is known goes straight to the check (the owner's
+  choice; the people file too); **Change column matching** opens the page. Dates in the projects
+  and pay files may now be written like 31/01/2026 (asked when unclear).
+- **The tasks file:** code (or Code pending), name, description, standard, active — the rules of
+  the projects file and Change 21, shared in one place.
+- **Download current data:** each kind as Excel in exactly the upload's columns; uploaded back
+  unchanged it changes nothing. The pay download needs pay access and is recorded in Pay views.
+- **Upload history:** every upload — imported, refused or only checked — with who, when, the file,
+  rows added, updated, ended and refused; the file is kept 30 days (`UPLOAD_FILES_KEEP_DAYS`; a pay
+  file in the payroll database), then removed and audited.
+- **Warnings before confirming:** more than 10 % of the people ending
+  (`UPLOAD_WARNING_PERCENT`), a manager left with nobody, a project or task with hours closed, many
+  codes changing — HR ticks "I have checked this" (checked by the service too). No pay warning
+  (the owner's choice).
+- **A guide for HR** with screenshots, `docs/runbooks/maintaining-data.md`, also shown in the
+  Admin (How to keep the data up to date).
+- **Migrations:** `directory 0009` (the upload history), `compensation 0003` (kept pay files, in
+  the payroll database), `audit 0007` (two Pay views kinds, choices only). New tables only.
+- **Tests:** 574 (511 + 63 browser, none skipped), coverage 98.74 % (it was 98.68 %); every new rule
+  passed the "remove one rule" check (29 of 29 caught); every kind's download uploaded back changes
+  nothing on the demo company; screenshots checked in light and dark, desktop and phone.
 
 ## 5.8 – Change 21 – Employees add a missing task
 

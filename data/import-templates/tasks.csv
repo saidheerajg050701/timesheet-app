@@ -1,0 +1,5 @@
+name,code,description,standard,active
+Example Data migration,DM,Moving old records into a new system,false,true
+Example Code review,CR,,true,true
+Example Site visit,,Visits to a customer site,false,true
+Example Old reporting,OLDREP,,false,false

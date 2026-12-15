@@ -250,7 +250,7 @@ def test_an_expired_or_altered_pay_import_preview_imports_nothing(org, login_as)
     answer = client.post(
         url, {"confirm": "1", "payload": "not-what-the-preview-signed"}, follow=True
     )
-    assert answer.redirect_chain[-1][0] == url
+    assert answer.redirect_chain[-1][0] == reverse("admin:data_upload", args=["pay"])  # D-228
     assert "The preview expired; upload the file again." in answer.content.decode()
     from apps.compensation.models import PayRecord
 

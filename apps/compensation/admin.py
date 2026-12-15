@@ -23,7 +23,6 @@ from apps.compensation.services.pay import (
     money,
 )
 from apps.compensation.services.pay_import import export_pay
-from apps.directory.import_pages import import_page
 from apps.directory.models import Employee
 from apps.directory.services.permissions import ensure
 
@@ -145,13 +144,11 @@ class PayAdminMixin:
         response["Content-Disposition"] = f'attachment; filename="pay-{stamp}.csv"'
         return response
 
-    def pay_import_view(self, request):  # who may: permissions.can_import (D-211)
+    def pay_import_view(self, request):
+        """The old pay import page: now Admin → Data uploads → Pay (Change 22, D-228); a form
+        still open on it and posted there is handled as before."""
+        from apps.directory import upload_pages  # the admin pages load after this one
 
-        def page(template, title, **context):
-            return self.page(request, template, title, **context)  # EmployeeAdmin's
-
-        def previewed(upload):  # the file's amounts are on the uploader's screen (D-202)
-            people = f"{len(upload.rows)} row(s) of an uploaded file"
-            record_view(request.user.employee, What.PAY_IMPORT, people=people)
-
-        return import_page(request, "pay", page, previewed=previewed)
+        if request.method != "POST":
+            return redirect("admin:data_upload", "pay")
+        return upload_pages.upload(request, "pay")

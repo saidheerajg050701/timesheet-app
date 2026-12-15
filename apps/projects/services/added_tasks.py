@@ -18,7 +18,6 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Max
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -26,11 +25,9 @@ from apps.audit.services.log import record
 from apps.projects.models import Project, Task
 from apps.projects.services import adding
 from apps.projects.services.codes import TASKS, audit_id, normalize
-from apps.projects.services.tasks import allowed_tasks
+from apps.projects.services.tasks import allowed_tasks, next_sort_order
 
 NAME_LENGTH = Task._meta.get_field("name").max_length  # 80
-SORT_STEP = 10  # a task added goes to the end of the lists
-SORT_MAX = 32767  # PositiveSmallIntegerField
 
 
 @dataclass
@@ -139,12 +136,11 @@ def add_task(employee, project, *, code="", name="", description="", confirmed=F
             adding.lock_adder(employee)
             if problem := limit_problem(employee, now):  # counted under the lock
                 raise ValidationError(problem)
-            last = Task.objects.aggregate(last=Max("sort_order"))["last"] or 0
             task = Task.objects.create(
                 code=code,
                 name=name,
                 description=description,
-                sort_order=min(last + SORT_STEP, SORT_MAX),
+                sort_order=next_sort_order(),
                 standard=False,  # on this project only, until HR decides (D-223, D-225)
                 added_by=employee,
                 added_at=now,

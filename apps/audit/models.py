@@ -83,6 +83,8 @@ class PayView(models.Model):
         BATCH_CSV = "BATCH_CSV", "Payroll export batch – CSV"
         PENDING_CSV = "PENDING_CSV", "Payroll pending approvals – CSV"
         RECORDS = "RECORDS", "Payroll week records in the Admin"
+        PAY_XLSX = "PAY_XLSX", "Pay – Excel download (everyone)"  # Data uploads (D-231)
+        PAY_UPLOAD_FILE = "PAY_UPLOAD", "A kept pay upload file"  # upload history (D-232)
 
     viewed_at = models.DateTimeField(db_index=True)
     viewer = models.ForeignKey("directory.Employee", on_delete=models.PROTECT, related_name="+")

@@ -173,9 +173,9 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   tests/<app>/unit/ and tests/<app>/integration/, whole-site checks in tests/site/, browser tests
   in tests/e2e/test_<area>.py with shared helpers in tests/e2e/helpers.py.
 - Tests: follow docs/testing.md (layout, test IDs, factories, fixed clock). Every new rule gets
-  tests in the same change. New catalogued tests continue at T-481 and get a row in the
+  tests in the same change. New catalogued tests continue at T-491 and get a row in the
   docs/testing.md table (D-16). Each catalogued test's docstring starts with its ID (D-17).
-- Decisions: a new decision takes the next number (D-228 …) as a new file
+- Decisions: a new decision takes the next number (D-235 …) as a new file
   docs/decisions/D-NNN-<short-title>.md (same shape as the others) plus a row in
   docs/decisions/README.md; when it changes an earlier decision, say so and link it from the
   earlier file.
@@ -263,15 +263,27 @@ package); Mailpit (installed by the owner, never by you) is the local test inbox
   before anything is sent (no row, no page); never an amount in it. PayView is append-only and
   read only in Admin → Pay views. T-402 fails for a page that shows pay without a row, and for a
   new payroll, pay or budget address that isn't classified there.
-- Real data import (D-203): every file is read by apps/directory/services/uploads.py (CSV and
-  .xlsx, columns by name) and run by data_import.py on the one page of
-  apps/directory/import_pages.py (KINDS: teams, employees, projects, pay). The rules of a file
-  are its own service's only: team_import, importer, apps/projects/services/project_import,
-  apps/compensation/services/pay_import. A new column goes into that service's REQUIRED or
-  OPTIONAL, its template in data/import-templates/ and the runbook's table in the same change
-  (T-415). Imports never email and never make accounts. Only made-up files in the repository.
+- Real data import (D-203) and Admin → Data uploads (Change 22, D-228 – D-234): every file is
+  read by apps/directory/services/uploads.py (CSV and .xlsx) and goes through the one flow of
+  apps/directory/import_pages.py (KINDS: teams, employees, projects, tasks, pay; the pages are
+  apps/directory/upload_pages.py on the Admin site; old import addresses only redirect or post
+  there): kept in upload_history first, matched by column_matching (a Spec per kind; the page
+  only when a column is unknown), checked by data_import.check (which runs, measures with
+  upload_warnings and undoes) and confirmed by data_import.confirm (refused with warnings unless
+  ticked). The rules of a file are its own service's only: team_import, importer,
+  apps/projects/services/project_import and task_import (the shared code-or-name rule is
+  file_lookup.Lookup), apps/compensation/services/pay_import; each also gives its current_rows()
+  for Download current data (downloads.py only lays out the Excel; uploaded back unchanged it must
+  change nothing, T-484). A new column goes into that service's REQUIRED or OPTIONAL, its matching
+  Spec, its template in data/import-templates/ and the runbook's table in the same change
+  (T-415). Upload history: a kept pay file only in the payroll database (PayUploadFile), files
+  removed after UPLOAD_FILES_KEEP_DAYS (remove_expired, audited); never an amount in a summary
+  or warning; a pay download or kept pay file records a Pay view first. The HR guide is
+  docs/runbooks/maintaining-data.md, shown in the Admin by services/guide.py: keep it within
+  guide.problems() (T-488); its pictures come from scripts/visual_review/test_guide_pictures.py.
+  Imports never email and never make accounts. Only made-up files in the repository.
 - The company's employee file (Change 18, D-210 – D-212): its columns are matched by HR on the
-  import page (services/column_matching.py, saved in ImportMatching, values read by
+  upload page (services/column_matching.py, saved in ImportMatching, values read by
   file_values.py: name split, date formats, the day/month question); every rule about the values
   stays in importer.import_employees. No file ever sets is_admin or is_payroll (D-211): roles
   only on the employee's Admin page; the first HR admin only by createsuperuser while no active

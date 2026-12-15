@@ -235,6 +235,7 @@ def test_axes_and_main_tables_stay_out_of_payroll_database():
         "payroll_payrollregister",
         "payroll_payrollregisterline",
         "compensation_payrecord",  # Change 17
+        "compensation_payuploadfile",  # Change 22: a kept pay file (D-232)
     }
     assert payroll_tables == {"django_migrations", *payroll_models}
     assert not payroll_models & main_tables

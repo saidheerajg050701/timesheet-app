@@ -102,3 +102,17 @@ a:focus-visible, .button:focus-visible, input:focus-visible, select:focus-visibl
 /* Projects to review (D-219): the row's buttons side by side, wrapping on a phone */
 .review-actions { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); align-items: center; }
 .review-actions form { margin: 0; }
+
+/* Data uploads (Change 22, D-228): a card per kind, side by side, one under the other on a phone;
+   the warnings before confirming (D-233); the guide's pictures (D-234) */
+.upload-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--ts-space-4); margin-bottom: var(--ts-space-5); }
+.upload-card { margin: 0; padding: 0 0 var(--ts-space-3); border: 1px solid var(--ts-border); border-radius: var(--ts-radius); }
+.upload-card h2 { margin: 0 0 var(--ts-space-2); padding: var(--ts-space-2) var(--ts-space-3); border-radius: var(--ts-radius) var(--ts-radius) 0 0; }
+.upload-card p { margin: 0 var(--ts-space-3) var(--ts-space-2); }
+.upload-card .review-actions { margin: var(--ts-space-3) var(--ts-space-3) 0; }
+.upload-warnings { margin: var(--ts-space-3) 0; padding: var(--ts-space-3); border: 1px solid var(--ts-warning-border); border-radius: var(--ts-radius-sm); background: var(--ts-warning-soft); color: var(--ts-warning-text); }
+.upload-warnings ul { margin: var(--ts-space-2) 0; }
+.upload-warnings label { color: var(--ts-text-strong); font-weight: var(--ts-weight-bold); }
+.guide-page { max-width: 760px; }
+.guide-picture { margin: var(--ts-space-3) 0 var(--ts-space-5); }
+.guide-picture img { max-width: 100%; height: auto; border: 1px solid var(--ts-border); border-radius: var(--ts-radius-sm); }

@@ -5,9 +5,9 @@ says where the decision came from, what was decided (the text as recorded), whic
 it and which code cites it. **A decision here wins over any other text in the docs.** Later
 decisions that change an earlier one say so, and the earlier file links to them.
 
-New decision: copy the shape of the latest file, take the next number (D-228, …), add a row
+New decision: copy the shape of the latest file, take the next number (D-235, …), add a row
 below. File names are padded (`D-001-…`) so they sort; the ID itself is written as the code
-and the guide write it (D-01 … D-227).
+and the guide write it (D-01 … D-234).
 
 | ID | Decision | Area | From | Status |
 |---|---|---|---|---|
@@ -238,3 +238,10 @@ and the guide write it (D-01 … D-227).
 | [D-225](D-225-change-21-hr-reviews-and-merges-tasks.md) | Change 21 – HR reviews added tasks, makes them available everywhere, merges duplicates | Data | Change 21 – employees add a missing task | Accepted |
 | [D-226](D-226-change-21-tasks-known-by-their-id.md) | Change 21 – "Code pending" for tasks; tasks known by their id | Grid | Change 21 – employees add a missing task | Accepted |
 | [D-227](D-227-change-21-projects-file-and-task-codes.md) | Change 21 – the projects file's allowed tasks and Code pending tasks | Data | Change 21 – employees add a missing task | Accepted |
+| [D-228](D-228-change-22-data-uploads-page.md) | Change 22 – one page for every upload: Admin → Data uploads | Data | Change 22 – keep the system up to date by uploading files | Accepted |
+| [D-229](D-229-change-22-column-matching-for-every-kind.md) | Change 22 – column matching for every kind; skipped when every column is known | Data | Change 22 – keep the system up to date by uploading files | Accepted |
+| [D-230](D-230-change-22-the-tasks-file.md) | Change 22 – the tasks file | Data | Change 22 – keep the system up to date by uploading files | Accepted |
+| [D-231](D-231-change-22-download-current-data.md) | Change 22 – Download current data: the round trip | Data | Change 22 – keep the system up to date by uploading files | Accepted |
+| [D-232](D-232-change-22-upload-history.md) | Change 22 – the upload history, and how long files are kept | Data | Change 22 – keep the system up to date by uploading files | Accepted |
+| [D-233](D-233-change-22-warnings-before-confirming.md) | Change 22 – warnings before confirming, and "I have checked this" | Data | Change 22 – keep the system up to date by uploading files | Accepted |
+| [D-234](D-234-change-22-the-guide-for-hr.md) | Change 22 – the guide for HR, inside the app | Documentation | Change 22 – keep the system up to date by uploading files | Accepted |

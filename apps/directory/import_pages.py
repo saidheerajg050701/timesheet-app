@@ -1,9 +1,12 @@
-"""Admin → Employees → Import data (Change 16, D-203): the four files, in the order they build on
-each other, and the one page each of them is uploaded, checked and confirmed on.
+"""Admin → Data uploads (Change 16, D-203; Change 22, D-228–D-233): the five files, in the order
+they build on each other, and the one flow each of them is uploaded, matched, checked and
+confirmed through.
 
-The employees file may be the company's own (Change 18, D-210): after the upload HR matches its
-columns to the fields (column_matching), and only then sees the preview. Who may import is
-permissions.can_import (D-211)."""
+Every file arrives in the upload history first (upload_history.start, D-232). Its columns are
+matched to the kind's fields (column_matching, D-229) — on a page when a column is unknown, or
+straight away when every column is known. The check shows what the file would do and what is big
+about it (upload_warnings, D-233); a file with warnings is imported only with "I have checked
+this". Who may upload, and download the current data, is permissions.can_import (D-211)."""
 
 import csv
 import io
@@ -19,12 +22,18 @@ from django.urls import reverse
 
 from apps.compensation.services import pay_import
 from apps.directory.forms import ImportForm
-from apps.directory.services import column_matching, data_import, importer, team_import
+from apps.directory.services import (
+    column_matching,
+    data_import,
+    importer,
+    team_import,
+    upload_history,
+)
 from apps.directory.services.data_import import Upload
 from apps.directory.services.file_values import ORDERS
 from apps.directory.services.permissions import can_import, ensure
-from apps.directory.services.uploads import ImportRefused, Sheet, read_file, read_sheet
-from apps.projects.services import project_import
+from apps.directory.services.uploads import ImportRefused, Sheet, read_sheet
+from apps.projects.services import project_import, task_import
 
 MAX_AGE = 60 * 60  # a preview can be confirmed for an hour
 TEMPLATES = settings.BASE_DIR / "data" / "import-templates"
@@ -43,26 +52,30 @@ def _upserted(result, extra=""):
 @dataclass(frozen=True)
 class Kind:
     key: str
-    title: str
+    label: str  # the card's name on Data uploads
     about: str
     required: dict  # {column: what it means}
     optional: dict
     run: Callable  # (rows, columns=, actor=, dry_run=) → result
     will: Callable  # result → "create 3, …", for the preview
     done: Callable  # result → the message after importing
-    address: str  # URL name of its page
-    back: str  # URL name of the list to go to afterwards
-    matched: bool = False  # HR matches the file's columns first (Change 18, D-210)
+    rows: Callable  # () → the current data in this file's columns (D-231)
+
+    @property
+    def title(self):
+        return f"Upload {self.label.lower()}"
 
     @property
     def url(self):
-        if self.address == "admin:directory_employee_import_kind":
-            return reverse(self.address, args=[self.key])
-        return reverse(self.address)
+        return reverse("admin:data_upload", args=[self.key])
 
     @property
     def columns(self):
         return (*self.required, *self.optional)
+
+    @property
+    def spec(self):
+        return column_matching.spec_for(self.key)
 
 
 KINDS = {
@@ -70,8 +83,8 @@ KINDS = {
     for kind in (
         Kind(
             key="teams",
-            title="Import teams",
-            about="Teams and their departments. You can skip this file when the employees file "
+            label="Teams",
+            about="Teams and their departments. You can skip this file when the people file "
             "has both columns.",
             required=team_import.REQUIRED,
             optional=team_import.OPTIONAL,
@@ -81,14 +94,14 @@ KINDS = {
                 f"Teams imported: {r.created} created, {r.updated} updated, "
                 f"{r.unchanged} unchanged."
             ),
-            address="admin:directory_employee_import_kind",
-            back="admin:directory_team_changelist",
+            rows=team_import.current_rows,
         ),
         Kind(
             key="employees",
-            title="Import employees",
+            label="People",
             about="Everyone, with their team and manager. Managers may come after their people "
-            "in the file. Nobody gets a login account by this: send invitations afterwards.",
+            "in the file. Nobody gets a login account by this: people create their own login, or "
+            "you send invitations.",
             required=importer.REQUIRED,
             optional=importer.OPTIONAL,
             run=importer.import_employees,
@@ -97,14 +110,12 @@ KINDS = {
                 f"Imported: {r.created} created, {r.updated} updated, "
                 f"{r.unchanged} unchanged, {r.teams_created} new team(s)."
             ),
-            address="admin:directory_employee_import",
-            back="admin:directory_employee_changelist",
-            matched=True,
+            rows=importer.current_rows,
         ),
         Kind(
             key="projects",
-            title="Import projects",
-            about="Projects with their budget and the tasks people may book on them.",
+            label="Projects",
+            about="Projects with their company code, budget and the tasks people may book on them.",
             required=project_import.REQUIRED,
             optional=project_import.OPTIONAL,
             run=project_import.import_projects,
@@ -113,13 +124,26 @@ KINDS = {
                 f"Projects imported: {r.created} created, {r.updated} updated, "
                 f"{r.unchanged} unchanged."
             ),
-            address="admin:directory_employee_import_kind",
-            back="admin:projects_project_changelist",
+            rows=project_import.current_rows,
+        ),
+        Kind(
+            key="tasks",
+            label="Tasks",
+            about="Tasks with their company code, and whether every new project starts with them.",
+            required=task_import.REQUIRED,
+            optional=task_import.OPTIONAL,
+            run=task_import.import_tasks,
+            will=_upserted,
+            done=lambda r: (
+                f"Tasks imported: {r.created} created, {r.updated} updated, "
+                f"{r.unchanged} unchanged."
+            ),
+            rows=task_import.current_rows,
         ),
         Kind(
             key="pay",
-            title="Import pay",
-            about="Salaries and hourly rates. Importing only adds pay records: an existing one is "
+            label="Pay",
+            about="Salaries and hourly rates. Uploading only adds pay records: an existing one is "
             "never changed, and a line identical to one is skipped.",
             required=pay_import.REQUIRED,
             optional=pay_import.OPTIONAL,
@@ -132,8 +156,7 @@ KINDS = {
                 f"Pay imported: {r.added} added ({r.corrections} correction(s)), "
                 f"{r.unchanged} unchanged."
             ),
-            address="admin:directory_employee_pay_import",
-            back="admin:directory_employee_changelist",
+            rows=pay_import.current_rows,
         ),
     )
 }
@@ -143,78 +166,85 @@ def kind_of(key):
     try:
         return KINDS[key]
     except KeyError:
-        raise Http404("No such import.") from None
+        raise Http404("No such upload.") from None
 
 
 def _salt(kind):
     return f"import-{kind.key}"  # a preview of one kind can't be confirmed as another
 
 
+def _sign(kind, value):
+    return signing.dumps(value, salt=_salt(kind), compress=True)
+
+
+def _unsign(kind, text):
+    return signing.loads(text, salt=_salt(kind), max_age=MAX_AGE)
+
+
+@dataclass
+class Step:
+    """What one request of the flow works with: the kind, who, how a page is drawn."""
+
+    request: object
+    kind: Kind
+    actor: object
+    page: Callable  # (template, title, **context) → response
+    previewed: Callable | None
+    context: dict
+
+
 def import_page(request, key, page, *, previewed=None):
-    """Upload → (match the columns) → check (nothing changes; every error with its line) →
-    confirm. `page(template, title, **context)` renders inside the Admin; `previewed(upload)` is
-    called for a preview."""
+    """Upload → match the columns (skipped when every column is known) → check (nothing
+    changes; every error with its line; warnings) → confirm. `page(template, title, **context)`
+    draws inside the Admin; `previewed(upload)` is called for a preview (pay: Pay views)."""
     kind, actor = kind_of(key), request.user.employee
     ensure(can_import(actor, kind.key))
-    context = {
-        "kind": kind,
-        "form": ImportForm(),
-        "demo": data_import.holds_demo_company(),
-    }
+    step = Step(
+        request,
+        kind,
+        actor,
+        page,
+        previewed,
+        {"kind": kind, "form": ImportForm(), "demo": data_import.holds_demo_company()},
+    )
     if "confirm" in request.POST:
-        try:
-            data = signing.loads(request.POST["payload"], salt=_salt(kind), max_age=MAX_AGE)
-        except signing.BadSignature:
-            messages.error(request, "The preview expired; upload the file again.")
-            return redirect(kind.url)
-        matching = data.pop("matching", None)
-        then = None
-        if matching:  # remember the matching with the import, in the same step
-
-            def then():
-                column_matching.save(actor, **matching)
-
-        try:
-            result = data_import.confirm(kind.key, kind.run, Upload(**data), actor=actor, then=then)
-        except ImportRefused as exc:  # something changed since the preview
-            return page("import.html", kind.title, **context, errors=exc.errors)
-        messages.success(request, kind.done(result))
-        return redirect(kind.back)
-    if kind.matched and "sheet" in request.POST:
-        return _matched(request, kind, actor, page, context, previewed)
+        return _confirm(step)
+    if "sheet" in request.POST:
+        return _matched(step)
     if request.method == "POST":
-        context["form"] = form = ImportForm(request.POST, request.FILES)
-        if form.is_valid():
-            file = form.cleaned_data["file"]
-            try:
-                if kind.matched:
-                    sheet = read_sheet(file.name, file.read())
-                    return _match_page(kind, page, context, sheet)
-                table = read_file(file.name, file.read(), kind.columns)
-                context.update(
-                    ignored=table.ignored,
-                    notes=table.notes,
-                    absent=[c for c in kind.columns if c not in table.columns],
-                )
-                upload = Upload(file.name, table.columns, table.rows)
-                context["preview"] = result = data_import.check(kind.run, upload, actor=actor)
-            except ImportRefused as exc:
-                context["errors"] = exc.errors
-            else:
-                context["will"] = kind.will(result)
-                context["payload"] = signing.dumps(vars(upload), salt=_salt(kind), compress=True)
-                if previewed:
-                    previewed(upload)
-    return page("import.html", kind.title, **context)
+        return _received(step)
+    return page("upload.html", kind.title, **step.context)
 
 
-def _match_page(kind, page, context, sheet, chosen=None, orders=None, **more):
+def _received(step):
+    """A file arrived: keep it in the history, read it, then match or check it."""
+    form = ImportForm(step.request.POST, step.request.FILES)
+    if not form.is_valid():
+        return step.page("upload.html", step.kind.title, **{**step.context, "form": form})
+    file = form.cleaned_data["file"]
+    data = file.read()
+    upload = upload_history.start(step.kind.key, file.name, data, actor=step.actor)
+    upload_history.remove_expired()
+    try:
+        sheet = read_sheet(file.name, data)
+    except ImportRefused as exc:
+        upload_history.refused(upload, exc.errors)
+        return step.page("upload.html", step.kind.title, **step.context, errors=exc.errors)
+    spec = step.kind.spec
+    saved = column_matching.saved_matching(spec)
+    chosen = column_matching.propose(spec, sheet.headings, saved)
+    orders = dict(saved.orders) if saved else {}
+    signed = _sign(step.kind, {**vars(sheet), "upload": upload.pk})
+    known = column_matching.recognised(spec, sheet.headings, saved)
+    if known and not column_matching.problems(spec, sheet.headings, chosen):
+        return _check(step, sheet, signed, upload.pk, chosen, orders, skipped=True)
+    return _match_page(step, sheet, signed, chosen, orders)
+
+
+def _match_page(step, sheet, signed, chosen, orders, **more):
     """The file's columns, each with its first values and the field it holds; the saved
-    matching and its date orders are offered for a new file (D-210)."""
-    saved = column_matching.saved_matching()
-    chosen = chosen or column_matching.propose(sheet.headings, saved)
-    if orders is None:
-        orders = dict(saved.orders) if saved else {}
+    matching and its date orders are offered (D-210, D-229)."""
+    spec = step.kind.spec
     columns = [
         {
             "index": index,
@@ -224,71 +254,144 @@ def _match_page(kind, page, context, sheet, chosen=None, orders=None, **more):
         }
         for index, heading in enumerate(sheet.headings)
     ]
-    return page(
-        "import_match.html",
-        kind.title,
-        **context,
+    return step.page(
+        "match.html",
+        step.kind.title,
+        **step.context,
         **more,
-        sheet=signing.dumps(vars(sheet), salt=_salt(kind), compress=True),
+        sheet=signed,
         columns=columns,
-        fields=column_matching.FIELDS,
+        fields=spec.fields,
+        needed=spec.needed,
         orders=orders,
         order_choices=ORDERS,
         notes=sheet.notes,
     )
 
 
-def _matched(request, kind, actor, page, context, previewed):
-    """The matching was sent: check it, ask about dates if needed, then the preview."""
-    try:
-        sheet = Sheet(**signing.loads(request.POST["sheet"], salt=_salt(kind), max_age=MAX_AGE))
-    except signing.BadSignature:
-        messages.error(request, "The file expired; upload it again.")
-        return redirect(kind.url)
-    fields = column_matching.FIELDS
-    chosen = [request.POST.get(f"column-{index}", "") for index in range(len(sheet.headings))]
+def _posted_matching(step, sheet):
+    post = step.request.POST
+    fields = step.kind.spec.fields
+    chosen = [post.get(f"column-{index}", "") for index in range(len(sheet.headings))]
     chosen = [c if c in fields else "" for c in chosen]
     orders = {
-        name: request.POST[f"order-{name}"]
-        for name in column_matching.DATES
-        if request.POST.get(f"order-{name}") in ORDERS
+        name: post[f"order-{name}"]
+        for name in step.kind.spec.dates
+        if post.get(f"order-{name}") in ORDERS
     }
-    if "rematch" in request.POST:
-        return _match_page(kind, page, context, sheet, chosen, orders)  # the preview's choice
-    if problems := column_matching.problems(sheet.headings, chosen):
-        return _match_page(kind, page, context, sheet, chosen, orders, errors=problems)
+    return chosen, orders
+
+
+def _sheet(step):
+    """(Sheet, signed text, upload number) from the posted page, or None when it expired."""
+    signed = step.request.POST.get("sheet", "")
     try:
-        applied = column_matching.apply(sheet, chosen, orders)
+        data = _unsign(step.kind, signed)
+    except signing.BadSignature:
+        return None
+    number = data.pop("upload", None)
+    return Sheet(**data), signed, number
+
+
+def _matched(step):
+    """The matching was sent: check it, ask about dates if needed, then the preview."""
+    found = _sheet(step)
+    if found is None:
+        messages.error(step.request, "The file expired; upload it again.")
+        return redirect(step.kind.url)
+    sheet, signed, number = found
+    chosen, orders = _posted_matching(step, sheet)
+    if "rematch" in step.request.POST:
+        return _match_page(step, sheet, signed, chosen, orders)  # the preview's choice
+    spec = step.kind.spec
+    if problems := column_matching.problems(spec, sheet.headings, chosen):
+        return _match_page(step, sheet, signed, chosen, orders, errors=problems)
+    return _check(step, sheet, signed, number, chosen, orders, skipped=False)
+
+
+def _check(step, sheet, signed, number, chosen, orders, *, skipped, errors=()):
+    """Apply the matching and check the file: the preview, its warnings — or its problems."""
+    kind, spec = step.kind, step.kind.spec
+    upload = upload_history.find(number)
+    try:
+        applied = column_matching.apply(spec, sheet, chosen, orders)
         if applied.question:
-            return _match_page(
-                kind, page, context, sheet, chosen, orders, question=applied.question
-            )
-        upload = Upload(sheet.name, applied.columns, applied.rows)
-        result = data_import.check(kind.run, upload, actor=actor)
+            return _match_page(step, sheet, signed, chosen, orders, question=applied.question)
+        rows = Upload(sheet.name, applied.columns, applied.rows)
+        result, warnings = data_import.check(kind.key, kind.run, rows, actor=step.actor)
     except ImportRefused as exc:
-        return _match_page(kind, page, context, sheet, chosen, orders, errors=exc.errors)
+        upload_history.refused(upload, exc.errors)
+        if skipped:
+            return step.page("upload.html", kind.title, **step.context, errors=exc.errors)
+        return _match_page(step, sheet, signed, chosen, orders, errors=exc.errors)
+    upload_history.checked(upload, result, kind.will(result), warnings)
     matching = {"headings": sheet.headings, "matching": chosen, "orders": applied.orders}
-    if previewed:
-        previewed(upload)
-    return page(
-        "import.html",
+    if step.previewed:
+        step.previewed(rows)
+    fields = spec.fields
+    return step.page(
+        "upload.html",
         kind.title,
-        **context,
+        **step.context,
+        **({"errors": list(errors)} if errors else {}),
         preview=result,
         will=kind.will(result),
+        warnings=warnings,
         ignored=applied.ignored,
         absent=[c for c in kind.columns if c not in applied.columns],
         notes=sheet.notes,
         names=applied.names,
         used=[(sheet.headings[i], fields[c]) for i, c in enumerate(chosen) if c],
         orders={fields[name]: ORDERS[order] for name, order in applied.orders.items()},
-        sheet=request.POST["sheet"],
+        sheet=signed,
         chosen=chosen,
         chosen_orders=orders,
-        payload=signing.dumps(
-            {**vars(upload), "matching": matching}, salt=_salt(kind), compress=True
+        payload=_sign(
+            kind,
+            {**vars(rows), "matching": matching, "upload": number, "warnings": warnings},
         ),
     )
+
+
+def _confirm(step):
+    kind, request = step.kind, step.request
+    try:
+        data = _unsign(kind, request.POST.get("payload", ""))
+    except signing.BadSignature:
+        messages.error(request, "The preview expired; upload the file again.")
+        return redirect(kind.url)
+    matching = data.pop("matching", None)
+    upload = upload_history.find(data.pop("upload", None))
+    warnings = data.pop("warnings", [])
+    ticked = request.POST.get("checked") == "1"
+    if warnings and not ticked and (found := _sheet(step)):  # the preview again, with the reason
+        sheet, signed, number = found
+        chosen, orders = _posted_matching(step, sheet)
+        return _check(
+            step, sheet, signed, number, chosen, orders, skipped=True,
+            errors=[data_import.UNTICKED],
+        )  # fmt: skip
+
+    def then():  # remember the matching with the import, in the same step (D-210, D-229)
+        if matching:
+            column_matching.save(step.actor, kind.key, **matching)
+
+    try:
+        result = data_import.confirm(
+            kind.key,
+            kind.run,
+            Upload(**data),
+            actor=step.actor,
+            then=then,
+            warnings=warnings,
+            ticked=ticked,
+        )
+    except ImportRefused as exc:  # something changed since the preview, or no tick
+        upload_history.refused(upload, exc.errors)
+        return step.page("upload.html", kind.title, **step.context, errors=exc.errors)
+    upload_history.imported(upload, result, kind.done(result), ticked=ticked)
+    messages.success(request, kind.done(result))
+    return redirect("admin:data_uploads")
 
 
 def template_rows(key):

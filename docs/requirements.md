@@ -271,8 +271,9 @@ Rules: [D-87](decisions/D-087-d-26-ends-for-directory-data-only.md)–[D-93](dec
 admins only; every change is audited; nothing is deleted.
 - **Employees:** add, edit, set the Payroll / Admin flags; **Deactivate / Reactivate** (asks for
   the end date, logs the person out; history stays and their weeks can still be approved and
-  paid); **Reset password**; **Export CSV** and **Import data** (teams, employees,
-  projects and pay from CSV or Excel, [D-203](decisions/D-203-change-16-real-data-import.md); a summary or the errors
+  paid); **Reset password**; **Export CSV** and **Data uploads** (teams, people, projects, tasks
+  and pay from CSV or Excel, [D-203](decisions/D-203-change-16-real-data-import.md), [D-228](decisions/D-228-change-22-data-uploads-page.md) – [D-234](decisions/D-234-change-22-the-guide-for-hr.md): every file matched, Download current
+  data, the upload history, warnings with "I have checked this", the guide for HR; a summary or the errors
   before anything changes). The **employees file may be the company's own**: HR matches its
   columns (saved and offered next time), full names are split, the usual date formats read and
   an ambiguous one asked about ([D-210](decisions/D-210-change-18-the-company-file-as-it-is.md)); **no file sets the HR admin or payroll role**

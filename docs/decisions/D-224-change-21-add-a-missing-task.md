@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Area:** Timesheets
-- **From:** Change 21 – employees add a missing task (commit pending)
+- **From:** Change 21 – employees add a missing task (commit `199aaee`)
 - **Recorded:** 2026-12-15
 
 ## Context

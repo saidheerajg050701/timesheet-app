@@ -1,6 +1,6 @@
 """import_employees <file>: create or update employees from a CSV or Excel file (B.7, D-203).
 
-The same columns and checks as Admin → Import data (docs/runbooks/real-data-import.md), without
+The same columns and checks as Admin → Data uploads (docs/runbooks/real-data-import.md), without
 the rules that need an acting admin. Also how the first admin gets into an empty app.
 """
 

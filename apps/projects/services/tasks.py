@@ -6,6 +6,8 @@ a task without the company's code makes the charge code "Code pending" — never
 (D-220, D-226). Tasks are known by their id, never by their code (D-226).
 """
 
+from django.db.models import Max
+
 from apps.projects.models import CODE_PENDING
 from apps.timesheets.models import Project, Task
 
@@ -64,6 +66,16 @@ def task_choices(projects=None):
 
 def active_tasks():
     return Task.objects.filter(active=True)
+
+
+SORT_STEP = 10  # a task added goes to the end of the lists
+SORT_MAX = 32767  # PositiveSmallIntegerField
+
+
+def next_sort_order():
+    """The sort order that puts a new task last (from a week grid, D-224; from a file, D-230)."""
+    last = Task.objects.aggregate(last=Max("sort_order"))["last"] or 0
+    return min(last + SORT_STEP, SORT_MAX)
 
 
 def standard_tasks():

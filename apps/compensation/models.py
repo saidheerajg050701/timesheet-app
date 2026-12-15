@@ -94,3 +94,16 @@ def _person(pay, name):
 def _keep(pay, name, employee):
     setattr(pay, f"{name}_id", None if employee is None else employee.pk)
     pay.__dict__[f"_{name}"] = employee
+
+
+class PayUploadFile(models.Model):
+    """A pay file uploaded on Admin → Data uploads, kept for UPLOAD_FILES_KEEP_DAYS days with its
+    history row (directory.DataUpload, by number: no links between the databases) and then
+    removed (Change 22, D-232). In the payroll database, like every amount (D-207)."""
+
+    upload_number = models.PositiveIntegerField(unique=True)  # the DataUpload's id
+    data = models.BinaryField()
+    created_at = models.DateTimeField()
+
+    def __str__(self):
+        return f"Pay file of upload {self.upload_number}"

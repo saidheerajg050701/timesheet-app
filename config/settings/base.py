@@ -173,6 +173,11 @@ TASK_ADDS_PER_DAY = int(env.str("TASK_ADDS_PER_DAY", default="") or 0)
 # Email the HR admins when someone adds a task (D-224; only while NOTIFICATIONS_ENABLED).
 NOTIFY_HR_OF_NEW_TASKS = env.bool("NOTIFY_HR_OF_NEW_TASKS", default=True)
 
+# Admin → Data uploads (Change 22): how many days an uploaded file is kept in the upload history
+# (D-232), and from what share a change is big enough to need "I have checked this" (D-233).
+UPLOAD_FILES_KEEP_DAYS = env.int("UPLOAD_FILES_KEEP_DAYS", default=30)
+UPLOAD_WARNING_PERCENT = env.int("UPLOAD_WARNING_PERCENT", default=10)
+
 # A login ends after this long without activity, and this long after logging in (D-200).
 SESSION_IDLE_MINUTES = env.int("SESSION_IDLE_MINUTES", default=30)
 SESSION_MAX_HOURS = env.int("SESSION_MAX_HOURS", default=12)

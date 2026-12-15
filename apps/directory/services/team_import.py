@@ -25,6 +25,15 @@ class TeamResult:
     changes: list = field(default_factory=list)  # [(name, "created"|"updated", {f: (old, new)})]
 
 
+def current_rows():
+    """Every team in this file's columns: what Admin → Data uploads → Download current data
+    gives (Change 22, D-231). Uploaded again unchanged, it changes nothing."""
+    return [
+        {"team": team.name, "department": team.department}
+        for team in Team.objects.order_by("name", "pk")
+    ]
+
+
 def team_problems(lines):
     """What is wrong with the teams named in a file: [(line, team, department)] → errors. Names
     that differ only in capitals are one team typed twice; one file can't give a team two

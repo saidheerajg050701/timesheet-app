@@ -57,3 +57,7 @@ from the CSV).
 ## Changed by Change 21
 
 [D-227](D-227-change-21-projects-file-and-task-codes.md): `allowed_tasks` codes are normalized like the Admin's; a Code pending task stays allowed when a file sets a project's list; a new project without the column gets the standard tasks.
+
+## Changed by Change 22
+
+[D-228](D-228-change-22-data-uploads-page.md): the import pages moved to **Admin → Data uploads** (old addresses still work), with a tasks file ([D-230](D-230-change-22-the-tasks-file.md)), column matching for every file ([D-229](D-229-change-22-column-matching-for-every-kind.md)), Download current data ([D-231](D-231-change-22-download-current-data.md)), the upload history ([D-232](D-232-change-22-upload-history.md)) and warnings before confirming ([D-233](D-233-change-22-warnings-before-confirming.md)).

@@ -33,7 +33,7 @@ Everything else follows from four ideas:
 
 The full list of what it must do is [requirements](requirements.md); how it is built is
 [architecture](architecture.md); why each rule is the way it is, is one file per decision in
-[decisions](decisions/README.md) (D-01 … D-227).
+[decisions](decisions/README.md) (D-01 … D-234).
 
 ## Start it
 
@@ -62,7 +62,7 @@ tasks.py test`), which starts the Docker database first. Either runs, in order: 
 forgotten migration", Django's system check, the unit and integration tests with coverage, and
 the browser tests (Playwright, Chromium).
 
-- **564 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
+- **574 automated tests**, about 99 % line coverage of `apps/` and `config/`, on PostgreSQL
   ([D-206](decisions/D-206-change-17-postgresql-only.md)). The unit and integration tests run with the app login's rights
   ([D-208](decisions/D-208-change-17-owner-and-app-logins.md)); one rehearses a full backup and restore.
 - **GitHub Actions** runs the same script on every push and pull request,
@@ -70,7 +70,7 @@ the browser tests (Playwright, Chromium).
   packages and a build of the Docker images — with no stored secret
   ([D-187](decisions/D-187-refactor-r4a-package-updates-pre-commit-and-ci.md)).
 - [Testing guide](testing.md): how the tests are laid out, how to write one, and the
-  catalogue of every rule's test (T-01 … T-480).
+  catalogue of every rule's test (T-01 … T-490).
 
 **What the tests cover:** every business rule in the services (entry rules, deadlines and
 locking, approvals, payroll publish / supersede / adjustments / registers, pay and costs,
@@ -276,6 +276,16 @@ add a missing task on their project, or use an existing task there; HR reviews t
 Projects → Tasks → Tasks to review, can make one available on all projects, and merges duplicates
 (D-223 – D-226). New projects start with the **standard** tasks (the nine you have). The daily
 limit is `TASK_ADDS_PER_DAY` (off at the start).
+
+**Day-to-day maintenance is uploads, not a developer** (Change 22): HR keeps people, teams,
+projects, tasks and pay current on **Admin → Data uploads** — Download current data, change it in
+Excel, upload it back; every file is checked first, big changes need "I have checked this", and
+everything is in the Upload history (D-228 – D-233). Give HR the guide that is on that page,
+[maintaining the data](runbooks/maintaining-data.md) (D-234). Decide with the company how long an
+uploaded file is kept (`UPLOAD_FILES_KEEP_DAYS`, 30 at the start; files hold names and, for pay,
+amounts) and from what share a change warns (`UPLOAD_WARNING_PERCENT`, 10). Old files are removed
+whenever someone opens Data uploads; a scheduler, if the company adds one, can run
+`manage.py remove_old_upload_files` too.
 
 ## Keeping it healthy
 

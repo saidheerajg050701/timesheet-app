@@ -82,6 +82,28 @@ def export_pay(actor):
     return out.getvalue()
 
 
+def current_rows():
+    """One line per person and date — the pay that stands there after any correction — in this
+    file's columns: what Admin → Data uploads → Download current data gives (Change 22, D-231).
+    The full history (export_pay) can hold a correction next to the record it corrects, and this
+    file refuses two lines for one person and date; uploaded again unchanged, this one changes
+    nothing. Admins with pay access only — the view checks it and records the view (D-202)."""
+    codes = dict(Employee.objects.values_list("pk", "employee_code"))  # main database (D-207)
+    standing = {}
+    for pay in PayRecord.objects.order_by("pk"):  # the newest record of a date wins (D-166)
+        standing[pay.employee_id, pay.effective_from] = pay
+    return [
+        {
+            "employee_code": codes[pay.employee_id],
+            "pay_type": pay.pay_type,
+            "annual_salary": pay.annual_salary,
+            "hourly_rate": pay.hourly_rate,
+            "effective_from": pay.effective_from,
+        }
+        for pay in sorted(standing.values(), key=lambda p: (codes[p.employee_id], p.effective_from))
+    ]
+
+
 def _same(pay, existing):
     return (pay.pay_type, pay.annual_salary, pay.hourly_rate) == (
         existing.pay_type,

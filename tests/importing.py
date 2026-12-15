@@ -1,4 +1,5 @@
-"""Test helper for the employees import's column-matching step (Change 18, D-210)."""
+"""Test helpers for an upload's column-matching step and its confirm (Change 18, D-210;
+Change 22, D-229, D-233)."""
 
 
 def choose(client, url, page, matching=None, orders=None):
@@ -14,3 +15,20 @@ def choose(client, url, page, matching=None, orders=None):
     for name, order in {**page.context.get("orders", {}), **(orders or {})}.items():
         data[f"order-{name}"] = order
     return client.post(url, data)
+
+
+def rematch(client, url, page):
+    """On a preview: "Change column matching" — back to the match page with its choices
+    (Change 22, D-229)."""
+    data = {"sheet": page.context["sheet"], "rematch": "1"}
+    data.update({f"column-{i}": c for i, c in enumerate(page.context["chosen"])})
+    data.update({f"order-{n}": o for n, o in page.context["chosen_orders"].items()})
+    return client.post(url, data)
+
+
+def confirm(client, url, page):
+    """Confirm a preview; a file with warnings with "I have checked this" ticked (D-233)."""
+    data = {"confirm": "1", "payload": page.context["payload"]}
+    if page.context.get("warnings"):
+        data["checked"] = "1"
+    return client.post(url, data, follow=True)

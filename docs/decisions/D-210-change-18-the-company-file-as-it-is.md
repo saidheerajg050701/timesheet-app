@@ -48,3 +48,7 @@ names, so HR would have had to edit the file.
 - **Checked by:** [T-430](../testing.md#t-430), [T-431](../testing.md#t-431), [T-432](../testing.md#t-432), [T-433](../testing.md#t-433), [T-434](../testing.md#t-434), [T-443](../testing.md#t-443)
 - **Cited in code:** [`apps/directory/services/column_matching.py`](../../apps/directory/services/column_matching.py), [`apps/directory/services/file_values.py`](../../apps/directory/services/file_values.py), [`apps/directory/import_pages.py`](../../apps/directory/import_pages.py), [`apps/directory/services/uploads.py`](../../apps/directory/services/uploads.py)
 - **Related decisions:** [D-203](D-203-change-16-real-data-import.md), [D-211](D-211-change-18-roles-never-from-a-file.md), [D-212](D-212-change-18-leavers-from-a-file.md)
+
+## Changed by Change 22
+
+[D-229](D-229-change-22-column-matching-for-every-kind.md): every kind of file is matched the same way, and the matching page is skipped when every column is known — also for the people file; **Change column matching** on the check opens it.

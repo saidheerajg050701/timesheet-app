@@ -1,0 +1,6 @@
+{% extends "admin/data_uploads/_page.html" %}
+{# The guide for HR (Change 22, D-234): docs/runbooks/maintaining-data.md as a page, through services/guide.py. #}
+{% block content %}
+<div class="guide-page" id="guide">{{ guide }}</div>
+<p><a href="{% url 'admin:data_uploads' %}">Data uploads</a></p>
+{% endblock %}
